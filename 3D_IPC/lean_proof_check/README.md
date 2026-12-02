@@ -1,0 +1,159 @@
+# Checked mathematics for CCD trust regions
+
+The following lemmas and theorems are formalized and checked in Lean:
+
+| Kind | Lemma or theorem | Lean file |
+| --- | --- | --- |
+| Lemma | Completeness of pair registration | [P06Registration](Proofs/P06Registration.lean) |
+| Lemma | Safety of one color update | [P07ColorUpdate](Proofs/P07ColorUpdate.lean) |
+| Theorem | Collision-free invariant | [P08CollisionFreeInvariant](Proofs/P08CollisionFreeInvariant.lean) |
+| Theorem | Completeness under convex hull culling | [P09ConvexHullCulling](Proofs/P09ConvexHullCulling.lean) |
+| Lemma | Safety of barrier filtering | [P10BarrierFiltering](Proofs/P10BarrierFiltering.lean) |
+| Lemma | Safety of swept-AABB culling | [P11SweptAABB](Proofs/P11SweptAABB.lean) |
+| Lemma | Conservative rigid body blue boxes | [P20RigidBlueBox](Proofs/P20RigidBlueBox.lean) |
+| Lemma | Containment of the accepted rotational trajectory | [P21RigidArcContainment](Proofs/P21RigidArcContainment.lean) |
+
+**The core mathematical ideas represented here have machine-checked proofs in
+Lean.** Each proof establishes the precise property stated in its file from the
+listed assumptions, using exact real arithmetic and Euclidean geometry. This
+provides a mathematical foundation for the approach; conservative CCD, trajectory
+enclosures, complete registration and valid coloring remain explicit conditions
+that a solver must satisfy.
+
+## What each file checks
+
+Each numbered file begins with the property being checked, its mathematical
+statement, its assumptions and scope, and its Lean declaration. References use
+lemma/theorem names, labels and section titles so they remain useful when a
+document is edited. The project is self-contained and requires no manuscript
+source file.
+
+The following supporting properties are also checked:
+
+| Property | Lean file |
+| --- | --- |
+| Vertex–triangle affine coplanarity for all four choices of moving vertex | [P01VertexTriangle](Proofs/P01VertexTriangle.lean) |
+| Edge–edge affine coplanarity for one moving endpoint | [P02EdgeEdge](Proofs/P02EdgeEdge.lean) |
+| Unique root, no root and persistent coplanarity cases | [P03CoplanarityTime](Proofs/P03CoplanarityTime.lean) |
+| Coplanar nonparallel supporting-line intersection formulas | [P04EdgeParameters](Proofs/P04EdgeParameters.lean) |
+| Strictly stopping before every confirmed impact time | [P05StepFiltering](Proofs/P05StepFiltering.lean) |
+| Displacement bounds and reuse of separation certificates | [P12SeparationReuse](Proofs/P12SeparationReuse.lean) |
+| Barycentric characterization of finite primitives | [P13BarycentricContainment](Proofs/P13BarycentricContainment.lean) |
+| AABB and supporting-plane/line distance lower bounds | [P14SupportingDistanceBounds](Proofs/P14SupportingDistanceBounds.lean) |
+| Positive clearance from separated swept containers | [P15SweptClearance](Proofs/P15SweptClearance.lean) |
+| Linear-trajectory enclosure from its endpoints | [P16LinearTrajectory](Proofs/P16LinearTrajectory.lean) |
+| Original vertex velocities imply the four relative-motion cases | [P17SingleVertexKinematics](Proofs/P17SingleVertexKinematics.lean) |
+| General cubic coplanarity expansion | [P18CubicExpansion](Proofs/P18CubicExpansion.lean) |
+| Continuity of finite-primitive Euclidean distance | [P19DistanceContinuity](Proofs/P19DistanceContinuity.lean) |
+| Conservative spherical-cap coordinate bounds | [P22SphericalCapBounds](Proofs/P22SphericalCapBounds.lean) |
+| Mesh-friction filtering with a zero current barrier normal force | [P23FrictionFiltering](Proofs/P23FrictionFiltering.lean) |
+| Rigid translational CCD coplanarity | [P24RigidTranslationCCD](Proofs/P24RigidTranslationCCD.lean) |
+| Entire-prefix safety of the first-exit arc clipping formula | [P25ArcFirstExit](Proofs/P25ArcFirstExit.lean) |
+| First collision on a finite continuous pair-distance path | [P26FirstCollision](Proofs/P26FirstCollision.lean) |
+
+[manifest.json](manifest.json) records these statements, their stable references
+and the corresponding Lean declarations. Its `source_revision.sha256` identifies
+the newly supplied version without keeping a manuscript copy.
+
+The actual formal proof is the indented block after `:= by`. The lemma/theorem
+files also contain **Proof correspondence** paragraphs showing how the revised
+mathematical argument is represented. For example, P08 implements induction over
+updates, P20 derives the rigid blue-box enclosure, and P21 proves whole-prefix
+angular and vertex containment. The Python runner asks Lean to check those proof
+bodies; it does not directly validate prose or LaTeX.
+
+## Review of the formalizations
+
+[PROPERTY_AUDIT.md](PROPERTY_AUDIT.md) reviews the meaning of each statement and
+its definitions, including assumptions and the scope of its conclusion. This
+review is separate from Lean's verification of the proofs themselves.
+
+[PropertyAudit.lean](Proofs/PropertyAudit.lean) adds independent checks connecting
+the coordinate operations to Mathlib's standard dot and cross products and the
+signed-volume determinant, and connecting singleton-region distance to Euclidean
+distance. It also checks a nonzero CCD motion, the supporting-line interpretation
+of the edge formulas, and a counterexample showing why simultaneous updates need
+the coloring condition even when both individual paths are safe. Further checks
+instantiate the revised safety factor `gamma = 0.9`, identify quaternion conjugation
+with the stated quadratic rotation map, and exhibit a long arc whose endpoints
+are admissible while an intermediate orientation is outside the trust region.
+
+## Check one proof at a time
+
+Open this folder in VS Code. The pinned versions are Lean **4.36.0** and Mathlib
+**v4.36.0**; dependency revisions are recorded in `lake-manifest.json`.
+
+Check one proof from this folder:
+
+```sh
+python3 check_proofs.py P20
+```
+
+Check every numbered proof sequentially, followed by the interpretation checks:
+
+```sh
+python3 check_proofs.py
+```
+
+Each file gets a separate fresh Lean invocation after building its imports. The
+runner checks declaration identities, agreement between comments and the property
+catalog, complete coverage of the listed lemmas/theorems, and transitive axioms.
+Only Lean's standard `propext`, `Classical.choice` and `Quot.sound` are allowed;
+proof holes and additional axioms fail the checks.
+
+[results/report.md](results/report.md) summarizes the latest invocation, with
+separate logs in [results/](results/) and source hashes in
+[results/report.json](results/report.json). A single-file run reports only the
+selected proof; the full run also checks `PropertyAudit.lean`. Results are rejected
+if the checked sources change during the run.
+
+To invoke Lean manually:
+
+```sh
+lake build Proofs.P06Registration
+lake env lean Proofs/P06Registration.lean
+```
+
+On a fresh machine, install Lean/Elan, then run `lake update` and
+`lake exe cache get`. Dependencies and build products live in the ignored `.lake/`
+directory; generated `.log` files are also ignored by Git. The proof sources,
+dependency pins, checker, documentation and report summaries are kept for review.
+The runner recognizes `~/.elan/bin/lake` when Lake is absent from PATH.
+
+## Mathematical model and solver conditions
+
+[Geometry.lean](Proofs/Geometry.lean) defines finite primitives as convex hulls of
+their vertices in Euclidean three-space. It proves compactness, minimum-distance
+attainment, monotonicity under enclosing sets and inclusion in a cube expansion.
+[Algebra.lean](Proofs/Algebra.lean) defines the coordinate dot, cross and triple
+products used by CCD.
+
+[Solver.lean](Proofs/Solver.lean) supplies the local-distance interface and
+`geometricCollisionModel`, which constructs it from actual mesh primitives and
+proves that pair distances depend only on incident vertices. The color-update and
+invariant proofs require a collision-free initial configuration, box-valid paths,
+complete retained pairs, compatible coloring, and CCD or separation certificates
+for each relevant actual block path.
+
+The supporting-line formulas require coplanarity and a nonzero denominator;
+segment containment requires additional parameter bounds. Persistent coplanarity,
+degeneracy and rigid rotational CCD require their own conservative treatment.
+Swept-container proofs assume enclosure of the entire actual trajectory. These
+conditions are explicit; implementation behavior and floating-point tolerances
+are outside the formalized mathematical model.
+
+## Scope of the revised material
+
+The checked geometric additions are Conservative rigid body blue boxes and
+Containment of the accepted rotational trajectory, together with their cap and
+first-exit inequalities. The new friction result uses the current scalar barrier
+derivative to define the normal force; it does not justify skipping a frozen
+nonzero normal force from an earlier configuration. The general step-filtering
+proof is instantiated at the revised `gamma = 9/10`.
+
+The rigid-body inertial predictor, quaternion differential formulas and energy
+gradient/Hessian derivations remain outside this pass. The rotational-CCD
+paragraph in the supplied version is a placeholder; conservative rotational CCD
+therefore remains a solver premise. Spherical-cap formulas are proved as
+conservative bounds, without claiming extremizer attainment. All of these limits
+are also recorded in the property catalog and audit.

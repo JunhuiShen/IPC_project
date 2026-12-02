@@ -8,6 +8,7 @@ further processing; it does not open a viewer.
 
 ## Contents
 
+- [Mathematical verification in Lean](#mathematical-verification-in-lean)
 - [Getting started](#getting-started)
 - [Components and versions](#components-and-versions)
 - [Built-in scenes](#built-in-scenes)
@@ -19,6 +20,12 @@ further processing; it does not open a viewer.
 - [Troubleshooting](#troubleshooting)
 - [Source guide](#source-guide)
 - [Acknowledgments](#acknowledgments)
+
+## Mathematical verification in Lean
+
+Core lemmas and theorems, including the collision-free invariant, completeness of
+pair registration, and safety of contact culling, are formalized and checked in
+[Lean 4](lean_proof_check/README.md) under their stated mathematical assumptions.
 
 ## Getting started
 
@@ -767,6 +774,8 @@ fixtures; it is not needed to run simulations.
 - [jacobi_step.cpp](jacobi_step.cpp): frozen deformable Jacobi proposals.
 - [output.cpp](output.cpp) and [state_io.cpp](state_io.cpp): exports and restart state.
 - [CMakeLists.txt](CMakeLists.txt): build options and dependencies.
+- [lean_proof_check/](lean_proof_check/README.md): Lean proofs of the core
+  mathematical properties, their assumptions, property audit and check results.
 
 ## Acknowledgments
 

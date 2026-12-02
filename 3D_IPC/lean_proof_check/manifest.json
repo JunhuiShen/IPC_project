@@ -1,0 +1,368 @@
+{
+  "schema_version": 2,
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "mathlib_tag": "v4.36.0",
+  "proofs": [
+    {
+      "id": "P01",
+      "file": "Proofs/P01VertexTriangle.lean",
+      "theorem": "ProofCheck.vertex_triangle_linear",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Linearity of vertex–triangle coplanarity for one moving vertex",
+      "checked_statement": "If the relative displacements dp, dq and dr satisfy OneMovingVertex, the cubic and quadratic coplanarity coefficients are zero, and triple(p + t*dp, q + t*dq, r + t*dr) = triple(p,q,r) + linearCoeff*t for every real t.",
+      "scope": "The four allowed relative-motion cases are connected to original vertex velocities by single_vertex_kinematics in P17. This statement concerns the coplanarity polynomial.",
+      "source_reference": "Linear Continuous Collision Detection / Vertex–triangle"
+    },
+    {
+      "id": "P02",
+      "file": "Proofs/P02EdgeEdge.lean",
+      "theorem": "ProofCheck.edge_edge_linear",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Linearity of edge–edge coplanarity for one moving endpoint",
+      "checked_statement": "For fixed edge direction b, offset r, initial direction a and moving-endpoint displacement v, triple(a - t*v, b, r - t*v) = triple(a,b,r) + (-triple(a,b,v) - triple(v,b,r))*t for every real t.",
+      "scope": "The identity proves cancellation of the quadratic term in the scalar coplanarity equation.",
+      "source_reference": "Linear Continuous Collision Detection / Edge–edge"
+    },
+    {
+      "id": "P03",
+      "file": "Proofs/P03CoplanarityTime.lean",
+      "theorem": "ProofCheck.linear_coplanarity_roots",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Complete classification of roots of the affine coplanarity equation",
+      "checked_statement": "The equation d + c*t = 0 holds exactly when either c is nonzero and t = -d/c, or c = 0 and d = 0. Thus a nonzero c gives one candidate, c = 0 with d nonzero gives none, and c = d = 0 gives every real t.",
+      "scope": "An accepted collision additionally requires a time in [0,1] and primitive containment. Persistent coplanarity requires a separate geometric test.",
+      "source_reference": "Linear Continuous Collision Detection / affine coplanarity candidate equation"
+    },
+    {
+      "id": "P04",
+      "file": "Proofs/P04EdgeParameters.lean",
+      "theorem": "ProofCheck.edge_parameters",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Correctness of the coplanar nonparallel supporting-line intersection formulas",
+      "checked_statement": "Let e and h be edge directions, w the offset between their starting points, n = cross3(e,h), and D = dot3(n,n). Assuming triple(e,h,w) = 0 and D is nonzero, alpha = dot3(cross3(w,h),n)/D and beta = dot3(cross3(w,e),n)/D satisfy alpha*e - beta*h = w.",
+      "scope": "This is the supporting-line equation. A segment intersection also requires alpha and beta to lie in [0,1].",
+      "source_reference": "Linear Continuous Collision Detection / Edge–edge"
+    },
+    {
+      "id": "P05",
+      "file": "Proofs/P05StepFiltering.lean",
+      "theorem": "ProofCheck.step_filtering",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Strictly stopping before every confirmed impact time",
+      "checked_statement": "For a finite set T of confirmed times in (0,1] and a safety factor 0 < gamma < 1, define s = gamma*min(T) when T is nonempty and s = 1 otherwise. Then 0 < s <= 1 and s < tau for every tau in T.",
+      "scope": "The theorem checks the step filter relative to supplied confirmed times. Completeness of CCD is a separate solver condition. The revised paper value gamma = 0.9 is defined as 9/10 and checked separately in PropertyAudit.lean.",
+      "source_reference": "Linear Continuous Collision Detection / CCD step size limitation"
+    },
+    {
+      "id": "P06",
+      "file": "Proofs/P06Registration.lean",
+      "theorem": "ProofCheck.registration_complete",
+      "manuscript_label": "lem:registration_complete",
+      "claim_kind": "lemma",
+      "claim_name": "Completeness of pair registration",
+      "checked_statement": "For nonempty compact primitives A and B contained in reachable sets R and S, distance(A,B) <= dhat implies that R intersects the expansion of S by the axis-aligned cube [-dhat,dhat]^3.",
+      "scope": "The container inclusions express box validity. The result applies to both vertex–triangle and edge–edge pairs, using the registration overlap criterion.",
+      "source_reference": "Collision-Free Guarantee / Conservative Pair Registration",
+      "proof_correspondence": "Realize the minimum distance by two primitive points; use their reachable-container membership; convert the Euclidean norm bound into coordinate bounds; obtain the overlap used for registration. These are the vertex–triangle and edge–edge arguments in one compact-set proof."
+    },
+    {
+      "id": "P07",
+      "file": "Proofs/P07ColorUpdate.lean",
+      "theorem": "ProofCheck.color_update_safe",
+      "manuscript_label": "lem:color_update_safe",
+      "claim_kind": "lemma",
+      "claim_name": "Safety of one color update",
+      "checked_statement": "Starting from a collision-free configuration, every point of a simultaneous color update is collision-free if trajectories remain box-valid, the retained pair set is complete, other blocks stay fixed, each retained pair has at most one updated block, and every relevant single-block path is certified collision-free.",
+      "scope": "ColorUpdateConditions states each premise explicitly. The theorem proves that independently certified block paths compose safely. It accepts the actual paths of rigid and deformable blocks as inputs.",
+      "source_reference": "Collision-Free Guarantee / Safety of Parallel Updates",
+      "proof_correspondence": "For each pair and time, split retained from unretained pairs. A retained pair has either no updated block, so locality preserves initial safety, or one updated block, so locality reduces it to its certified single-block path. Coloring excludes two updated blocks. Completeness excludes any unretained colliding pair. The text selects a first collision; this file applies the same cases at arbitrary time, and P26 separately proves the first-time existence step."
+    },
+    {
+      "id": "P08",
+      "file": "Proofs/P08CollisionFreeInvariant.lean",
+      "theorem": "ProofCheck.collision_free_invariant",
+      "manuscript_label": "thm:collision_free_invariant",
+      "claim_kind": "theorem",
+      "claim_name": "Collision-free invariant",
+      "checked_statement": "If the initial configuration is collision-free, each color-update path has a ColorUpdateConditions certificate, and each path ends at the next iterate, then every iterate and every intermediate point of every update path is collision-free.",
+      "scope": "Boxes, pair sets, colors and step sizes may vary between updates. The proof applies color_update_safe by induction; it assumes the CCD and enclosure conditions in each certificate.",
+      "source_reference": "Collision-Free Guarantee / Safety of Parallel Updates",
+      "proof_correspondence": "Flatten the ordered color updates of all sweeps into an index k. The base case is the assumed safe initial configuration. The induction step applies P07, then identifies the endpoint with the next iterate. Finally apply P07 at every intermediate time. Rebuilding boxes, registration or colors is represented by changing the certificate while keeping the linked configuration fixed."
+    },
+    {
+      "id": "P09",
+      "file": "Proofs/P09ConvexHullCulling.lean",
+      "theorem": "ProofCheck.convex_hull_culling",
+      "manuscript_label": "thm:pruning_complete",
+      "claim_kind": "theorem",
+      "claim_name": "Completeness under convex hull culling",
+      "checked_statement": "Suppose A is contained in H, B in K, and H and K lie in convex hulls whose projections along a nonzero n have bounds [Lp,Up] and [Lq,Uq]. With g = max(Lp-Uq,Lq-Up), distance(A,B) >= distance(H,K) >= g/||n||. If original registration is complete, every pair with distance(A,B) <= dhat remains registered and fails the culling test g > ||n||*dhat.",
+      "scope": "The projection bounds and original-registration implication are premises. The geometric distance bound and preservation under culling are proved. P06 supplies the separate registration argument.",
+      "source_reference": "Conservative Contact Culling / Convex Hull Culling",
+      "proof_correspondence": "Extend valid linear projection bounds from the union of vertex boxes to its convex hull. Apply Cauchy–Schwarz to bound every hull-point distance, then minimize. Enclosing-set monotonicity gives the primitive-distance bound. Combine it with the previously established registration implication to show that a near pair fails the strict culling test."
+    },
+    {
+      "id": "P10",
+      "file": "Proofs/P10BarrierFiltering.lean",
+      "theorem": "ProofCheck.barrier_filtering",
+      "manuscript_label": "lem:barrier_filtering",
+      "claim_kind": "lemma",
+      "claim_name": "Safety of barrier filtering",
+      "checked_statement": "If a distance function delta is continuous at x, dhat > 0, and a valid lower bound D satisfies dhat < D <= delta(x), then the IPC barrier composed with delta has value zero and zero first and second Frechet derivatives at x.",
+      "scope": "These zero derivatives represent zero gradient and Hessian in Euclidean configuration coordinates. P19 establishes continuity for the finite-primitive distance model.",
+      "source_reference": "Conservative Contact Culling / Barrier Filtering",
+      "proof_correspondence": "Strict separation and continuity give a neighborhood above activation. The IPC energy is identically zero there; equality with the constant zero function proves the first and second derivatives vanish. P14 checks the geometric lower bounds used in the first part of the text, and P23 checks the added friction-filtering implication."
+    },
+    {
+      "id": "P11",
+      "file": "Proofs/P11SweptAABB.lean",
+      "theorem": "ProofCheck.swept_aabb_culling",
+      "manuscript_label": "lem:swept_culling",
+      "claim_kind": "lemma",
+      "claim_name": "Safety of swept-AABB culling",
+      "checked_statement": "If convex swept containers S and T are disjoint and contain every vertex of their respective primitives at every time in [0,1], the Euclidean distance between those primitives is strictly positive at every such time.",
+      "scope": "The theorem applies to AABBs and more general convex containers. Full-trajectory containment is an explicit premise, including for rigid rotational arcs.",
+      "source_reference": "Conservative Contact Culling / CCD Culling",
+      "proof_correspondence": "Convexity and containment of all moving vertices imply containment of both whole primitives in their swept sets at every time. A common point would violate disjointness. Compactness of finite primitives and an attained minimum yield strictly positive distance."
+    },
+    {
+      "id": "P12",
+      "file": "Proofs/P12SeparationReuse.lean",
+      "theorem": "ProofCheck.separation_reuse",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Reuse of separation certificates for a single-vertex correction",
+      "checked_statement": "When one vertex moves by alpha*delta with 0 <= alpha <= 1 and the other primitive B stays fixed, distance(A_alpha,B) >= distance(A_0,B) - alpha*||delta||. Consequently D <= distance(A_0,B) and D > ||delta|| + epsilon imply distance(A_alpha,B) > epsilon.",
+      "scope": "The point-displacement bound is derived from nonnegative barycentric weights that sum to one. Setting epsilon = 0 gives collision exclusion.",
+      "source_reference": "Conservative Contact Culling / Reuse of separation certificates"
+    },
+    {
+      "id": "P13",
+      "file": "Proofs/P13BarycentricContainment.lean",
+      "theorem": "ProofCheck.barycentric_containment",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Barycentric characterization of primitive containment",
+      "checked_statement": "A point x belongs to the convex hull of finitely many primitive vertices v_i exactly when there are weights w_i >= 0 with sum(w_i) = 1 and sum(w_i*v_i) = x.",
+      "scope": "The finite family is nonempty. One, two and three vertices give a point, segment and triangle; degenerate primitives are included.",
+      "source_reference": "Linear Continuous Collision Detection / Vertex–triangle; Conservative Contact Culling / Convex Hull Culling"
+    },
+    {
+      "id": "P14",
+      "file": "Proofs/P14SupportingDistanceBounds.lean",
+      "theorem": "ProofCheck.supporting_distance_bounds",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Validity of AABB and supporting-plane or supporting-line distance bounds",
+      "checked_statement": "If A is contained in H and B in K, distance(H,K) <= distance(A,B). If a nonzero n is orthogonal to every a-a0 in A and b-b0 in B, then |inner(n,a0-b0)|/||n|| is also a lower bound on distance(A,B).",
+      "scope": "AABBs are enclosing-set instances. Point–plane and nonparallel supporting-line tests are instances of the stated orthogonality conditions.",
+      "source_reference": "Conservative Contact Culling / Barrier Filtering"
+    },
+    {
+      "id": "P15",
+      "file": "Proofs/P15SweptClearance.lean",
+      "theorem": "ProofCheck.swept_positive_clearance",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Positive clearance from separated swept containers",
+      "checked_statement": "If nonempty compact convex swept containers S and T contain every primitive vertex throughout [0,1] and distance(S,T) > epsilon, then the primitive distance is greater than epsilon throughout [0,1].",
+      "scope": "For positive epsilon this certifies positive clearance. The formal inequality also holds for any real epsilon satisfying the separation premise.",
+      "source_reference": "Conservative Contact Culling / CCD Culling / Positive clearance"
+    },
+    {
+      "id": "P16",
+      "file": "Proofs/P16LinearTrajectory.lean",
+      "theorem": "ProofCheck.linear_trajectory_containment",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Containment of a complete linear trajectory from its endpoints",
+      "checked_statement": "If a convex set C contains x and x+delta, then C contains x+t*delta for every t in [0,1].",
+      "scope": "This justifies endpoint bounds for linear motion. AABB convexity is a sufficient instance; rotational arcs require bounds on their actual paths.",
+      "source_reference": "Conservative Contact Culling / CCD Culling / Linear trajectory bounds"
+    },
+    {
+      "id": "P17",
+      "file": "Proofs/P17SingleVertexKinematics.lean",
+      "theorem": "ProofCheck.single_vertex_kinematics",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Original single-vertex motion implies the relative-motion cases",
+      "checked_statement": "If all but one of four original vertex displacements v_j are zero, then dp = v_2-v_1, dq = v_3-v_1 and dr = v_0-v_1 satisfy OneMovingVertex.",
+      "scope": "Index 0 is the isolated vertex, index 1 the triangle anchor, and indices 2 and 3 the remaining triangle vertices. This connects the physical motion condition to P01.",
+      "source_reference": "Linear Continuous Collision Detection / Vertex–triangle"
+    },
+    {
+      "id": "P18",
+      "file": "Proofs/P18CubicExpansion.lean",
+      "theorem": "ProofCheck.cubic_coplanarity_expansion",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "General cubic expansion of the coplanarity polynomial",
+      "checked_statement": "For arbitrary p,q,r,dp,dq,dr and real t, triple(p+t*dp,q+t*dq,r+t*dr) = triple(p,q,r) + linearCoeff*t + quadraticCoeff*t^2 + cubicCoeff*t^3, with the coefficient definitions in Algebra.lean.",
+      "scope": "No single-moving-vertex assumption is made in this identity. P01 proves the higher-order coefficients vanish under that additional condition.",
+      "source_reference": "Linear Continuous Collision Detection / Vertex–triangle"
+    },
+    {
+      "id": "P19",
+      "file": "Proofs/P19DistanceContinuity.lean",
+      "theorem": "ProofCheck.primitive_distance_continuous",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Continuity of Euclidean distance between finite primitives",
+      "checked_statement": "The Euclidean distance between the convex hulls of two nonempty finite vertex families is a continuous function of all vertex coordinates.",
+      "scope": "The proof derives a Lipschitz bound with constant 2 for the product sup norm. Degenerate primitives are included, providing the distance-continuity premise used by P10.",
+      "source_reference": "Conservative Contact Culling / Barrier Filtering"
+    },
+    {
+      "id": "P20",
+      "file": "Proofs/P20RigidBlueBox.lean",
+      "theorem": "ProofCheck.rigid_blue_box_conservative",
+      "manuscript_label": "lem:rigid_blue_box",
+      "claim_kind": "lemma",
+      "claim_name": "Conservative rigid body blue boxes",
+      "checked_statement": "For unit anchor and current quaternions q0 and q, a center c in its translation box and angularDistance(q0,q) <= theta imply c + rotate(q,X) belongs to the spherical-cap blue box for every material offset X. The zero-offset, zero-angle and unrestricted-angle cases are included.",
+      "scope": "Rotation is actual native-quaternion conjugation in Euclidean three-space. Its agreement with the stated quadratic rotation map is checked in PropertyAudit.lean. The enclosure is derived from pose constraints, not supplied as a premise.",
+      "source_reference": "Rigid Body Trust Regions / Spherical-Cap Bounding Boxes",
+      "proof_correspondence": "Use quaternion conjugation to derive the Rodrigues lower bound on the inner product of the anchor and rotated unit radial directions. P22 proves the stated cap coordinate bounds using the angle-triangle/Cauchy–Schwarz geometry. Scale them by the material offset norm and add the center-of-mass intervals. Handle zero offsets and unrestricted angles explicitly. The needed conservative inequalities are checked; the text’s separate extremizer-attainment discussion is not asserted."
+    },
+    {
+      "id": "P21",
+      "file": "Proofs/P21RigidArcContainment.lean",
+      "theorem": "ProofCheck.rigid_arc_containment",
+      "manuscript_label": "lem:rigid_arc_containment",
+      "claim_kind": "lemma",
+      "claim_name": "Containment of the accepted rotational trajectory",
+      "checked_statement": "Starting at an admissible unit quaternion q and a center c inside its translation box, construct the stated quaternion arc from an explicit unit axis and original nonnegative arc length Theta. The computed first-exit fraction lies in [0,1], and every point of that entire prefix satisfies the angular constraint and puts every rigid vertex in its blue box.",
+      "scope": "Only the anchor sign is aligned; the moving quaternion and original arc length are retained. Prefix containment covers further CCD truncation. An axis must be supplied for a well-defined arc; deriving one from ambiguous antipodal endpoints is not asserted.",
+      "source_reference": "Rigid Body Trust Regions / Angular Trust Region Step Size Limitation",
+      "proof_correspondence": "Prove that the explicit quaternion arc remains unit length. Align only the anchor sign and convert the angular constraint to an absolute dot-product threshold. P25 proves the amplitude/phase first-exit prefix bound. Convert that bound back to the original angular constraint and apply P20 at every point of the prefix. Zero motion and unrestricted angular regions are included; shortening the prefix preserves the result."
+    },
+    {
+      "id": "P22",
+      "file": "Proofs/P22SphericalCapBounds.lean",
+      "theorem": "ProofCheck.spherical_cap_coordinate_bounds",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Conservative spherical-cap coordinate bounds",
+      "checked_statement": "For unit directions u0 and u and theta >= 0, if theta < pi implies cos(theta) <= inner(u0,u), every coordinate u_k lies between capLower(u0_k,theta) and capUpper(u0_k,theta), using the stated piecewise formulas and full-sphere bounds when theta >= pi.",
+      "scope": "The result proves a universal conservative bound, including theta = 0 and theta >= pi. It does not assert attainment or optimality of the extrema.",
+      "source_reference": "Rigid Body Trust Regions / Spherical-Cap Bounding Boxes / eq:supp_cap_extrema"
+    },
+    {
+      "id": "P23",
+      "file": "Proofs/P23FrictionFiltering.lean",
+      "theorem": "ProofCheck.friction_filtering",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Safety of mesh-friction filtering with a zero barrier normal force",
+      "checked_statement": "Define the contact normal force from the derivative of the current scalar IPC barrier, and use the stated regularized Coulomb energy. If the continuous current distance has a valid lower bound strictly above the positive activation threshold, the friction energy and its first two Frechet derivatives are zero.",
+      "scope": "The force is kappa times the absolute scalar barrier derivative at the same current distance. The theorem does not justify discarding a frozen nonzero force from an earlier configuration or verify the general friction Hessian approximation.",
+      "source_reference": "Conservative Contact Culling / Barrier Filtering / mesh friction"
+    },
+    {
+      "id": "P24",
+      "file": "Proofs/P24RigidTranslationCCD.lean",
+      "theorem": "ProofCheck.rigid_translation_coplanarity",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Affine coplanarity for rigid translational CCD",
+      "checked_statement": "A triangle whose vertices share one translation keeps both edge directions fixed; its coplanarity polynomial against a fixed vertex is affine and uses the inverse relative translation. An edge whose endpoints share one translation also gives an affine coplanarity polynomial against a fixed edge.",
+      "scope": "The result checks the exact signed-volume identities. Finite-primitive intersection classification and conservative handling of degeneracy remain separate requirements.",
+      "source_reference": "Rigid Body Continuous Collision Detection / Translational CCD"
+    },
+    {
+      "id": "P25",
+      "file": "Proofs/P25ArcFirstExit.lean",
+      "theorem": "ProofCheck.first_exit_arc_prefix",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Containment of the first-exit-clipped trigonometric arc",
+      "checked_statement": "For c0 > 0, A >= c0 and Theta >= 0, set M = sqrt(A^2+B^2), phi = atan2(B,A) and sTR = min(1,2*(phi+arccos(c0/M))/Theta), with sTR = 1 for zero motion. Then sTR lies in [0,1] and A*cos(s*Theta/2)+B*sin(s*Theta/2) >= c0 for every s in [0,sTR].",
+      "scope": "The amplitude is the complex norm and the phase is Complex.arg(A+iB), which implements the stated atan2 branch when A is positive. The safe prefix is proved from these definitions and trigonometric inequalities.",
+      "source_reference": "Rigid Body Trust Regions / Angular Trust Region Step Size Limitation / eq:supp_arc_clip"
+    },
+    {
+      "id": "P26",
+      "file": "Proofs/P26FirstCollision.lean",
+      "theorem": "ProofCheck.first_collision_exists",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Existence of a first collision on a continuous finite-pair path",
+      "checked_statement": "For finitely many continuous nonnegative pair distances on [0,1], if all distances are initially positive and a collision occurs, there is a first positive collision time, some pair has distance zero there, and every pair distance is positive at every earlier time.",
+      "scope": "Continuity is required only on the interval itself. Finiteness and continuity are the conditions used in the revised prose first-collision argument. P07 retains a more general pointwise case proof that does not require selecting a first time.",
+      "source_reference": "Collision-Free Guarantee / Safety of Parallel Updates / first-collision argument"
+    }
+  ],
+  "source_title": "Supplementary Material: Continuous Collision Detection Trust Regions for Cloth Simulation",
+  "named_claims": [
+    {
+      "label": "lem:registration_complete",
+      "kind": "lemma",
+      "name": "Completeness of pair registration"
+    },
+    {
+      "label": "lem:color_update_safe",
+      "kind": "lemma",
+      "name": "Safety of one color update"
+    },
+    {
+      "label": "thm:collision_free_invariant",
+      "kind": "theorem",
+      "name": "Collision-free invariant"
+    },
+    {
+      "label": "thm:pruning_complete",
+      "kind": "theorem",
+      "name": "Completeness under convex hull culling"
+    },
+    {
+      "label": "lem:barrier_filtering",
+      "kind": "lemma",
+      "name": "Safety of barrier filtering"
+    },
+    {
+      "label": "lem:swept_culling",
+      "kind": "lemma",
+      "name": "Safety of swept-AABB culling"
+    },
+    {
+      "label": "lem:rigid_blue_box",
+      "kind": "lemma",
+      "name": "Conservative rigid body blue boxes"
+    },
+    {
+      "label": "lem:rigid_arc_containment",
+      "kind": "lemma",
+      "name": "Containment of the accepted rotational trajectory"
+    }
+  ],
+  "property_audit": {
+    "file": "Proofs/PropertyAudit.lean",
+    "theorems": [
+      "ProofCheck.PropertyAudit.coordinate_products_are_standard",
+      "ProofCheck.PropertyAudit.triple_is_signed_volume_determinant",
+      "ProofCheck.PropertyAudit.singleton_distance_is_euclidean",
+      "ProofCheck.PropertyAudit.nonzero_vertex_motion_is_affine",
+      "ProofCheck.PropertyAudit.edge_formula_meets_supporting_lines",
+      "ProofCheck.PropertyAudit.coloring_is_essential",
+      "ProofCheck.PropertyAudit.paper_ccd_safety_factor",
+      "ProofCheck.PropertyAudit.rotation_matches_quadratic_map",
+      "ProofCheck.PropertyAudit.endpoint_only_arc_test_is_insufficient"
+    ]
+  },
+  "source_revision": {
+    "sha256": "f34c928554a14f1ac994e5a246e97edb51ad3c557c77815c8124c05fe30a2a05",
+    "description": "New user-supplied supplementary material with rigid-body trust-region lemmas"
+  },
+  "coverage_exclusions": [
+    "Rigid-body inertial predictor, quaternion differential formulas, and energy gradient/Hessian derivations.",
+    "Rotational CCD algorithm: the supplied paragraph is a placeholder, and conservative rotational CCD remains an explicit solver premise.",
+    "Floating-point implementation and tolerance correctness.",
+    "Optimality/attainment of the spherical-cap extrema; their conservative coordinate inequalities are proved."
+  ]
+}
