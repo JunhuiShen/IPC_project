@@ -66,6 +66,10 @@ def _fraction(value):
 
 def signature(payload, solver_mode="ipc"):
     immutable = {key: value for key, value in payload.items() if key != "output"}
+    params = immutable.get("params", {})
+    if solver_mode == "dat" and params.get("enable_color_ccd") and params.get("motion_box_pruning") is False:
+        # A checkpoint from before pruning was introduced used the full pair list.
+        immutable["params"] = {key: value for key, value in params.items() if key != "motion_box_pruning"}
     immutable["_gpu_solver"] = solver_mode
     return hashlib.sha256(json.dumps(immutable, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
 
@@ -268,6 +272,8 @@ def main(argv=None):
                         help="with --solver dat --no-planar-dat --build-broad-phase-boxes, color candidate pairs and use combined colors for VBD sweeps")
     parser.add_argument("--color-ccd", action="store_true",
                         help="with --solver dat --no-planar-dat --build-broad-phase-boxes --color-barrier-pairs, clip actual VBD color updates with independent per-vertex FP32 CCD")
+    parser.add_argument("--motion-box-pruning", action=argparse.BooleanOptionalAction,
+                        help="with --color-ccd, skip pairs certified separated throughout their motion boxes (default: enabled)")
     parser.add_argument("--color-ccd-method", choices=("direct_rounding", "direct_rounding_multi_axis", "motion_projection", "plane"), default="direct_rounding",
                         help="per-color CCD method, independent of --ccd-method (default: direct_rounding)")
     parser.add_argument("--color-ccd-accept-uncertified", action="store_true",
@@ -317,6 +323,8 @@ def main(argv=None):
             raise ValueError("--color-ccd requires --solver dat --no-planar-dat --build-broad-phase-boxes --color-barrier-pairs")
         if options.color_ccd_method != "direct_rounding" and not options.color_ccd:
             raise ValueError(f"--color-ccd-method {options.color_ccd_method} requires --color-ccd")
+        if options.motion_box_pruning is not None and not options.color_ccd:
+            raise ValueError("Motion-box pruning options require --color-ccd")
         if options.color_ccd_accept_uncertified and (not options.color_ccd or options.color_ccd_method != "plane"):
             raise ValueError("--color-ccd-accept-uncertified requires --color-ccd --color-ccd-method plane")
         if options.color_ccd_contact_forces and not options.color_ccd:
@@ -359,6 +367,7 @@ def main(argv=None):
                            enable_broad_phase_boxes=options.build_broad_phase_boxes,
                            enable_barrier_coloring=options.color_barrier_pairs,
                            enable_color_ccd=options.color_ccd,
+                           **({"motion_box_pruning": options.motion_box_pruning} if options.motion_box_pruning is not None else {}),
                            **({"color_ccd_method": options.color_ccd_method} if options.color_ccd_method != "direct_rounding" else {}),
                            **({"color_ccd_accept_uncertified": True} if options.color_ccd_accept_uncertified else {}),
                            vertex_contact_capacity=options.vertex_contact_capacity,
@@ -392,6 +401,10 @@ def main(argv=None):
             if options.color_ccd:
                 exporter.scene["params"].update({"enable_color_ccd": True,
                     "solver_collision_processing": True, "collision_processing": True})
+                if options.motion_box_pruning is None:
+                    exporter.scene["params"].setdefault("motion_box_pruning", True)
+                else:
+                    exporter.scene["params"]["motion_box_pruning"] = options.motion_box_pruning
             if options.color_ccd_method != "direct_rounding":
                 exporter.scene["params"]["color_ccd_method"] = options.color_ccd_method
             if options.color_ccd_accept_uncertified:
@@ -416,6 +429,8 @@ def main(argv=None):
                                   "enable_collisions": not options.no_collisions}
             if options.color_ccd_method != "direct_rounding":
                 solver_options["color_ccd_method"] = options.color_ccd_method
+            if options.color_ccd:
+                solver_options["motion_box_pruning"] = model.ipc.params["motion_box_pruning"]
             if options.color_ccd_accept_uncertified:
                 solver_options["color_ccd_accept_uncertified"] = True
             if options.color_ccd_contact_forces:

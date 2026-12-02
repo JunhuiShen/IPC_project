@@ -250,8 +250,11 @@ class PlanarCliTests(unittest.TestCase):
             if color_ccd:
                 self.assertIs(payload["params"]["enable_color_ccd"], True)
                 self.assertIs(payload["params"]["solver_collision_processing"], True)
+                self.assertIs(payload["params"]["motion_box_pruning"], True)
+                self.assertIs(solver.call_args.kwargs["motion_box_pruning"], True)
             else:
                 self.assertNotIn("enable_color_ccd", payload["params"])
+                self.assertNotIn("motion_box_pruning", solver.call_args.kwargs)
             signatures.append(run.signature(payload, "dat"))
         self.assertEqual(len(set(signatures)), 5)
 
@@ -346,20 +349,21 @@ class PlanarCliTests(unittest.TestCase):
              patch.object(solver_dat, "SolverDAT", return_value=solver) as construct, \
              patch.object(dat_twist, "run", side_effect=run_example), redirect_stdout(output):
             self.assertEqual(dat_twist.run_own([], enable_planar_dat=False, enable_broad_phase_boxes=True,
-                enable_barrier_coloring=True, enable_color_ccd=True,
+                enable_barrier_coloring=True, enable_color_ccd=True, motion_box_pruning=False,
                 vertex_contact_capacity=48, edge_contact_capacity=96), 0)
         construct.assert_called_once_with(model, enable_planar_dat=False, enable_broad_phase_boxes=True,
-            enable_barrier_coloring=True, enable_color_ccd=True,
+            enable_barrier_coloring=True, enable_color_ccd=True, motion_box_pruning=False,
             iterations=4, particle_vertex_contact_buffer_size=48,
             particle_edge_contact_buffer_size=96)
         solver.check_status.assert_called_once_with()
         solver.barrier_coloring.statistics.assert_called_once_with()
         self.assertEqual(json.loads(output.getvalue())["barrier_coloring_statistics"], statistics)
+        self.assertIs(json.loads(output.getvalue())["motion_box_pruning_enabled"], False)
         self.assertIs(newton.solvers.SolverVBD, original)
 
     def _export_mock_trajectory(self, coloring,guess=False,cap=2,fraction=.9,method="interval",color_ccd=False,
                                 contact_forces=False,k_barrier=100.,friction=.2,color_method="direct_rounding",
-                                accept_uncertified=False):
+                                accept_uncertified=False, motion_box_pruning=None):
         import numpy as np
         import newton.examples
         import newton.solvers
@@ -425,6 +429,8 @@ class PlanarCliTests(unittest.TestCase):
                                    "--colored-ccd-guess-fraction",str(fraction)]
                 if method != "interval":extra += ["--ccd-method",method]
                 if color_ccd:extra.append("--color-ccd")
+                if motion_box_pruning is not None:
+                    extra.append("--motion-box-pruning" if motion_box_pruning else "--no-motion-box-pruning")
                 if color_method != "direct_rounding":extra += ["--color-ccd-method",color_method]
                 if accept_uncertified:extra.append("--color-ccd-accept-uncertified")
                 if contact_forces:extra.append("--color-ccd-contact-forces")
@@ -436,6 +442,7 @@ class PlanarCliTests(unittest.TestCase):
             construct.assert_called_once_with(model, enable_planar_dat=False,
                                                enable_broad_phase_boxes=True, enable_barrier_coloring=coloring,
                                                enable_color_ccd=color_ccd,
+                                               **({"motion_box_pruning":motion_box_pruning} if motion_box_pruning is not None else {}),
                                                **({"color_ccd_method":color_method} if color_method != "direct_rounding" else {}),
                                                **({"color_ccd_accept_uncertified":True} if accept_uncertified else {}),
                                                iterations=4,
@@ -448,6 +455,7 @@ class PlanarCliTests(unittest.TestCase):
             for key in ("planar_dat_enabled", "sdf_collision_energies_enabled"):
                 self.assertIs(metadata[key], False)
             self.assertIs(metadata["color_ccd_contact_forces_enabled"],contact_forces)
+            self.assertIs(metadata["motion_box_pruning_enabled"],color_ccd and motion_box_pruning is not False)
             self.assertEqual(metadata["contact_precision"], "float64" if contact_forces else None)
             self.assertIs(metadata["mesh_collision_energies_enabled"],contact_forces and k_barrier>0.)
             self.assertIs(metadata["friction_enabled"],contact_forces and k_barrier>0. and friction>0.)
@@ -565,11 +573,38 @@ class PlanarCliTests(unittest.TestCase):
              patch.object(dat_twist, "run_own", return_value=0) as own, redirect_stdout(io.StringIO()):
             self.assertEqual(run.main(["--solver", "dat", "--stock-cloth-twist", "--no-planar-dat",
                 "--build-broad-phase-boxes", "--color-barrier-pairs", "--color-ccd",
-                "--color-ccd-method", "plane", "--level-based-ccd-guess", "--ccd-method", "direct_rounding"]), 0)
+                "--color-ccd-method", "plane", "--level-based-ccd-guess", "--ccd-method", "direct_rounding",
+                "--no-motion-box-pruning"]), 0)
         self.assertEqual(own.call_args.kwargs["color_ccd_method"], "plane")
         self.assertEqual(own.call_args.kwargs["ccd_method"], "direct_rounding")
         self.assertNotIn("--color-ccd-method", own.call_args.args[0])
         self.assertNotIn("--ccd-method", own.call_args.args[0])
+        self.assertIs(own.call_args.kwargs["motion_box_pruning"], False)
+        self.assertNotIn("--no-motion-box-pruning", own.call_args.args[0])
+
+    def test_native_motion_box_selection_and_legacy_restart(self):
+        flags = ["--solver", "dat", "--no-planar-dat", "--build-broad-phase-boxes",
+                 "--color-barrier-pairs", "--color-ccd"]
+        for extra, expected in (([], False), (["--motion-box-pruning"], True), (["--no-motion-box-pruning"], False)):
+            payload = {"params": {"d_hat": .002, "max_global_iters": 4, "motion_box_pruning": False}}
+            manager = MagicMock()
+            manager.__enter__.return_value = SimpleNamespace(scene=payload)
+            with self.subTest(extra=extra), patch.object(run, "_runtime", side_effect=self.runtime), \
+                 patch.object(scene, "find_exporter", return_value="unused"), \
+                 patch.object(scene, "SceneExporter", return_value=manager), \
+                 patch.object(scene, "create_model", return_value=SimpleNamespace(ipc=SimpleNamespace(params=payload["params"]))), \
+                 patch.object(solver_dat, "SolverDAT") as solver, \
+                 patch.object(run, "run_simulation", return_value=0), redirect_stdout(io.StringIO()):
+                self.assertEqual(run.main([*flags, *extra]), 0)
+            self.assertIs(solver.call_args.kwargs["motion_box_pruning"], expected)
+            self.assertIs(payload["params"]["motion_box_pruning"], expected)
+            signature = run.signature(payload, "dat")
+            legacy = copy.deepcopy(payload)
+            del legacy["params"]["motion_box_pruning"]
+            self.assertEqual(signature == run.signature(legacy, "dat"), not expected)
+
+    def test_exporter_motion_box_pruning_opt_out(self):
+        self._export_mock_trajectory(True, color_ccd=True, contact_forces=True, motion_box_pruning=False)
 
     def test_plane_color_selection_changes_native_restart_signature(self):
         signatures = []
@@ -616,6 +651,17 @@ class PlanarCliTests(unittest.TestCase):
         self.assertIs(own.call_args.kwargs["enable_planar_dat"],False)
         self.assertNotIn("--color-ccd-contact-forces",own.call_args.args[0])
 
+    def test_motion_box_pruning_options_require_color_ccd(self):
+        for option in ("--motion-box-pruning", "--no-motion-box-pruning"):
+            with self.subTest(option=option), patch.object(run, "_runtime") as runtime, redirect_stderr(io.StringIO()):
+                self.assertEqual(run.main(["--solver", "dat", option]), 1)
+                runtime.assert_not_called()
+            with self.subTest(exporter=option), patch("gpu.select_newton_runtime") as runtime, \
+                 redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
+                export_twist_trajectory.main(["--variant", "own", "--output", "/tmp/unused.npz", option])
+            self.assertEqual(caught.exception.code, 2)
+            runtime.assert_not_called()
+
     def test_native_contact_forces_changes_checkpoint_signature(self):
         signatures=[]
         for enabled in (False,True):
@@ -660,7 +706,8 @@ class PlanarCliTests(unittest.TestCase):
 
     def test_exporter_provenance_includes_actual_color_ccd_sources(self):
         sources = export_twist_trajectory._source_hashes(Path(__file__).resolve().parents[2])
-        for name in ("gpu/dat_color_ccd.py", "gpu/ccd_direct_fp32.cuh", "gpu/dat_color_contacts.py"):
+        for name in ("gpu/dat_color_ccd.py", "gpu/ccd_direct_fp32.cuh", "gpu/dat_color_contacts.py",
+                     "gpu/contact_box_pruning.py", "gpu/original_contact.cuh"):
             self.assertIn(name, sources)
             self.assertEqual(len(sources[name]), 64)
 

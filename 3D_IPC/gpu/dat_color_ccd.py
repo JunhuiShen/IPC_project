@@ -19,7 +19,8 @@ from .ccd import (configure_module, direct_pair_proposal, direct_pair_certificat
                   direct_multi_axis_pair_proposal, direct_multi_axis_pair_certificate,
                   plane_pair_proposal, plane_pair_certificate,
                   _plane_mover, radius_float32, round_inside, get_independent_shortener)
-from .ccd_defaults import MOTION_PROJECTION_POINT_GAP
+from .ccd_defaults import LINEAR_CCD_GAP_FLOOR, MOTION_PROJECTION_POINT_GAP
+from . import contact_box_pruning
 from .query_groups import _unique_groups
 from .warp_build import configure_module as configure_headers
 
@@ -87,6 +88,14 @@ def _motion_projection_certificate(q: wp.array[wp.vec3], candidate: wp.array[wp.
     return direct_multi_axis_pair_certificate(q, candidate, nodes, kind)
 
 
+@wp.func
+def _count_pair_colors(nodes: wp.vec4i, colors: wp.array[int], counts: wp.array[int], error: wp.array[int]):
+    keys = _unique_groups(nodes, colors, error)
+    for corner in range(4):
+        if keys[corner] >= 0:
+            wp.atomic_add(counts, keys[corner], 1)
+
+
 @wp.kernel(module="unique", enable_backward=False)
 def _count_pairs(nodes: wp.array[wp.vec4i], count: wp.array[int], colors: wp.array[int],
                  workers: int, counts: wp.array[int], error: wp.array[int]):
@@ -95,18 +104,40 @@ def _count_pairs(nodes: wp.array[wp.vec4i], count: wp.array[int], colors: wp.arr
             wp.atomic_max(error, 0, 12)
         else:
             for pair in range(wp.tid(), count[0], workers):
-                keys = _unique_groups(nodes[pair], colors, error)
-                for corner in range(4):
-                    if keys[corner] >= 0:
-                        wp.atomic_add(counts, keys[corner], 1)
+                _count_pair_colors(nodes[pair], colors, counts, error)
+
+
+@wp.kernel(module="unique", enable_backward=False)
+def _count_retained_pairs(nodes: wp.array[wp.vec4i], count: wp.array[int], colors: wp.array[int],
+                          workers: int, primitive_offsets: wp.array[int], centers: wp.array[wp.vec3],
+                          lower: wp.array[wp.vec3], upper: wp.array[wp.vec3], gap: wp.float64,
+                          keep: wp.array[wp.uint8], counts: wp.array[int], error: wp.array[int]):
+    if error[0] == 0:
+        first_ee = primitive_offsets[colors.shape[0]]
+        if count[0] < 0 or count[0] > nodes.shape[0] or first_ee < 0 or first_ee > count[0]:
+            wp.atomic_max(error, 0, 12)
+        else:
+            for pair in range(wp.tid(), count[0], workers):
+                corners = nodes[pair]
+                separated = contact_box_pruning.boxes_separated(
+                    centers, lower, upper, corners, int(pair >= first_ee), gap)
+                keep[pair] = wp.uint8(not separated)
+                if not separated:
+                    _count_pair_colors(corners, colors, counts, error)
+
+
+contact_box_pruning.configure_module(_count_retained_pairs)
 
 
 @wp.kernel(module="unique", enable_backward=False)
 def _fill_pairs(nodes: wp.array[wp.vec4i], count: wp.array[int], colors: wp.array[int],
-                workers: int, offsets: wp.array[int], cursors: wp.array[int],
+                workers: int, keep: wp.array[wp.uint8], offsets: wp.array[int], cursors: wp.array[int],
                 ids: wp.array[int], error: wp.array[int]):
     if error[0] == 0:
         for pair in range(wp.tid(), count[0], workers):
+            if keep.shape[0] != 0:
+                if keep[pair] == wp.uint8(0):
+                    continue
             keys = _unique_groups(nodes[pair], colors, error)
             for corner in range(4):
                 color = keys[corner]
@@ -264,7 +295,10 @@ class ColorCcd:
     publishes graph.current_color, and runs entirely on the selected device.
     """
 
-    def __init__(self, model, boxes, graph, error, *, method="direct_rounding", accept_uncertified=False):
+    def __init__(self, model, boxes, graph, error, *, method="direct_rounding", accept_uncertified=False,
+                 motion_box_pruning=True):
+        if not isinstance(motion_box_pruning, bool):
+            raise TypeError("motion_box_pruning must be a bool")
         if not isinstance(accept_uncertified, bool):
             raise TypeError("accept_uncertified must be a bool")
         if accept_uncertified and method != "plane":
@@ -290,6 +324,8 @@ class ColorCcd:
         self.fractions = wp.ones(n, float, device=d)
         self.rejected = wp.zeros(n, int, device=d)
         self.pair_ids = wp.empty(4 * graph.capacity, int, device=d)
+        self.motion_box_pruning = motion_box_pruning
+        self.keep_pairs = wp.empty(graph.capacity if motion_box_pruning else 0, wp.uint8, device=d)
         self.offsets = wp.zeros(n + 1, int, device=d)
         self._counts = wp.zeros_like(self.offsets)
         self._cursors = wp.zeros_like(self.offsets)
@@ -319,11 +355,21 @@ class ColorCcd:
         self._cursors.zero_()
         if g.capacity:
             args = [g.candidate_nodes, g.candidate_count, g.colors, self.workers]
-            wp.launch(_count_pairs, self.workers, args + [self._counts, self.error], device=d)
+            if self.motion_box_pruning:
+                # Forces use float32(d_hat), while boxes store a double. Cover
+                # both cutoffs and the clearances used by the CCD kernels.
+                gap = self.boxes.d_hat
+                self.box_pruning_gap = max(gap, float(np.float32(gap)), LINEAR_CCD_GAP_FLOOR,
+                                           MOTION_PROJECTION_POINT_GAP if self.method == "motion_projection" else 0.)
+                wp.launch(_count_retained_pairs, self.workers,
+                          args + [g.candidate_offsets, self.center, self.boxes.node_lower, self.boxes.node_upper,
+                                  self.box_pruning_gap, self.keep_pairs, self._counts, self.error], device=d)
+            else:
+                wp.launch(_count_pairs, self.workers, args + [self._counts, self.error], device=d)
         wp.utils.array_scan(self._counts, self.offsets, inclusive=False)
         if g.capacity:
             wp.launch(_fill_pairs, self.workers,
-                      args + [self.offsets, self._cursors, self.pair_ids, self.error], device=d)
+                      args + [self.keep_pairs, self.offsets, self._cursors, self.pair_ids, self.error], device=d)
         self._ready = True
 
     def apply(self, q, reference, displacement):
