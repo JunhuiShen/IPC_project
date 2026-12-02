@@ -157,6 +157,43 @@ TEST_F(RigidLevelGuess, RotationalArcHitsAfterTranslationWithBothEndpointsClear)
     expect_consistent_pose(0);
 }
 
+TEST_F(RigidLevelGuess, ParallelRotationClipsToTheSameFirstContactAsSerial) {
+    const double pi = std::acos(-1.0);
+    add_triangle({Vec3(0, -2, 0), Vec3(0, 1, -.03), Vec3(0, 1, .03)},
+        Vec3::Zero(), Vec3(0, 0, pi / params.dt()), Mode::OrientationOnly);
+
+    // The tip sweeps through a stack of parallel faces. Put the first impact
+    // last in mesh order so reducing the pair results must consider every range.
+    std::vector<Vec3> wall;
+    for (int i = 191; i >= 0; --i) {
+        const double y = .001 * i;
+        const int first = static_cast<int>(state.deformed_positions.size() + wall.size());
+        wall.emplace_back(1.6, y, -.5);
+        wall.emplace_back(2.4, y, -.5);
+        wall.emplace_back(2, y, .5);
+        mesh.tris.insert(mesh.tris.end(), {first, first + 1, first + 2});
+    }
+    create_rigid_body(wall, Vec3::Zero(), Vec4(1, 0, 0, 0), Vec3::Zero(), 1,
+        mesh, state, Mode::None);
+
+    params.use_parallel = false;
+    predict();
+    int tip_face_pairs = 0;
+    for (const auto& pair : phase.cache().nt_pairs)
+        if (pair.node == 0) ++tip_face_pairs;
+    ASSERT_GE(tip_face_pairs, 128);
+    ASSERT_NEAR(omega[0].z() * params.dt(), .9 * pi / 2, 2e-10);
+    const auto serial_orientation = orientations;
+    const auto serial_omega = omega;
+    const auto serial_positions = positions;
+
+    params.use_parallel = true;
+    predict();
+    EXPECT_EQ(orientations, serial_orientation);
+    EXPECT_EQ(omega, serial_omega);
+    EXPECT_EQ(positions, serial_positions);
+}
+
 TEST_F(RigidLevelGuess, FullTurnsCheckTheSecondHalfOfTheArc) {
     const double pi = std::acos(-1.0);
     add_triangle({Vec3(0, -2, 0), Vec3(0, 1, -.03), Vec3(0, 1, .03)},

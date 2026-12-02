@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
+#include <omp.h>
 #include <stdexcept>
 #include <vector>
 
@@ -15,7 +17,7 @@
 static void predict_rigid_rotation(const RefMesh& mesh, const DeformedState& state,
     const BroadPhase::Cache& contacts, const std::vector<int>& nt, const std::vector<int>& ss,
     int body, const Vec3& center, double dt, double angle, std::vector<Vec3>& positions,
-    Vec4& orientation, Vec3& angular_iterate) {
+    Vec4& orientation, Vec3& angular_iterate, bool cooperative) {
     const double pi = std::acos(-1.0);
     const double checked_angle = std::min(angle, 2.0 * pi);
     const int pieces = checked_angle > pi ? 2 : 1;
@@ -41,7 +43,7 @@ static void predict_rigid_rotation(const RefMesh& mesh, const DeformedState& sta
         const double end = end_fraction * (i + 1) / pieces;
         const Vec4 target = pose_at(end * spin);
         const double alpha = per_rigid_body_rotation_safe_step(mesh, contacts, nt, ss,
-            positions, body, center, orientation, target, 0.9);
+            positions, body, center, orientation, target, 0.9, cooperative);
         if (alpha < 1.0) {
             // Apply the same tiny-step pose/proxy safeguard as the rigid GS
             // update. The test uses this segment, whose axis is unambiguous.
@@ -124,10 +126,38 @@ void collision_colored_ccd_initial_guess_rigid_level_based(const RefMesh& mesh,
     std::vector<std::vector<int>> nt, ss;
     build_rb_contact_incidence(phase.cache(), mesh.node_to_rb, static_cast<int>(bodies), nt, ss);
     // Commit each body before checking the next one against its neighbors.
-    for (std::size_t b = 0; b < bodies; ++b) {
-        if (angles[b] > 0.0)
-            predict_rigid_rotation(mesh, state, phase.cache(), nt[b], ss[b],
-                static_cast<int>(b), centers[b], dt, angles[b], positions,
-                orientations[b], angular_iterates[b]);
+    // A single leader owns the poses. Its CCD tasks read the same positions
+    // and join in contact order before it publishes the rotation.
+    const auto rotate_bodies = [&](bool cooperative) {
+        for (std::size_t b = 0; b < bodies; ++b) {
+            if (angles[b] > 0.0)
+                predict_rigid_rotation(mesh, state, phase.cache(), nt[b], ss[b],
+                    static_cast<int>(b), centers[b], dt, angles[b], positions,
+                    orientations[b], angular_iterates[b], cooperative);
+        }
+    };
+    constexpr std::size_t min_team_pairs = 128;
+    bool use_team = false;
+    if (params.use_parallel && omp_get_max_threads() > 1 && !omp_in_parallel()) {
+        for (std::size_t b = 0; b < bodies; ++b) {
+            if (angles[b] > 0.0 && nt[b].size() + ss[b].size() >= min_team_pairs) {
+                use_team = true;
+                break;
+            }
+        }
     }
+    if (!use_team) {
+        rotate_bodies(false);
+        return;
+    }
+    std::exception_ptr failure;
+    #pragma omp parallel
+    {
+        #pragma omp master
+        {
+            try { rotate_bodies(true); }
+            catch (...) { failure = std::current_exception(); }
+        }
+    }
+    if (failure) std::rethrow_exception(failure);
 }
