@@ -8,8 +8,7 @@ The following lemmas and theorems are formalized and checked in Lean:
 | Lemma | Safety of one color update | [P07ColorUpdate](Proofs/P07ColorUpdate.lean) |
 | Theorem | Collision-free invariant | [P08CollisionFreeInvariant](Proofs/P08CollisionFreeInvariant.lean) |
 | Theorem | Completeness under convex hull culling | [P09ConvexHullCulling](Proofs/P09ConvexHullCulling.lean) |
-| Lemma | Safety of barrier filtering | [P10BarrierFiltering](Proofs/P10BarrierFiltering.lean) |
-| Lemma | Safety of swept-AABB culling | [P11SweptAABB](Proofs/P11SweptAABB.lean) |
+| Lemma | Conservative barrier and friction filtering | [P10BarrierFiltering](Proofs/P10BarrierFiltering.lean) |
 | Lemma | Conservative rigid body blue boxes | [P20RigidBlueBox](Proofs/P20RigidBlueBox.lean) |
 | Lemma | Containment of the accepted rotational trajectory | [P21RigidArcContainment](Proofs/P21RigidArcContainment.lean) |
 
@@ -39,7 +38,7 @@ The following supporting properties are also checked:
 | Strictly stopping before every confirmed impact time | [P05StepFiltering](Proofs/P05StepFiltering.lean) |
 | Displacement bounds and reuse of separation certificates | [P12SeparationReuse](Proofs/P12SeparationReuse.lean) |
 | Barycentric characterization of finite primitives | [P13BarycentricContainment](Proofs/P13BarycentricContainment.lean) |
-| AABB and supporting-plane/line distance lower bounds | [P14SupportingDistanceBounds](Proofs/P14SupportingDistanceBounds.lean) |
+| Vertex–triangle and edge–edge geometric distance lower bounds | [P14SupportingDistanceBounds](Proofs/P14SupportingDistanceBounds.lean) |
 | Positive clearance from separated swept containers | [P15SweptClearance](Proofs/P15SweptClearance.lean) |
 | Linear-trajectory enclosure from its endpoints | [P16LinearTrajectory](Proofs/P16LinearTrajectory.lean) |
 | Original vertex velocities imply the four relative-motion cases | [P17SingleVertexKinematics](Proofs/P17SingleVertexKinematics.lean) |
@@ -53,7 +52,8 @@ The following supporting properties are also checked:
 
 [manifest.json](manifest.json) records these statements, their stable references
 and the corresponding Lean declarations. Its `source_revision.sha256` identifies
-the newly supplied version without keeping a manuscript copy.
+the base supplied version without keeping a manuscript copy; later amendments
+are recorded alongside that fingerprint.
 
 The actual formal proof is the indented block after `:= by`. The lemma/theorem
 files also contain **Proof correspondence** paragraphs showing how the revised
@@ -77,6 +77,10 @@ the coloring condition even when both individual paths are safe. Further checks
 instantiate the revised safety factor `gamma = 0.9`, identify quaternion conjugation
 with the stated quadratic rotation map, and exhibit a long arc whose endpoints
 are admissible while an intermediate orientation is outside the trust region.
+The geometric filtering checks also use explicit triangle and edge examples
+whose lower bounds equal their actual distances, and a counterexample showing
+why an earlier frozen friction force cannot be discarded merely because the
+current barrier is inactive.
 
 ## Check one proof at a time
 
@@ -86,7 +90,7 @@ Open this folder in VS Code. The pinned versions are Lean **4.36.0** and Mathlib
 Check one proof from this folder:
 
 ```sh
-python3 check_proofs.py P20
+python3 check_proofs.py P10
 ```
 
 Check every numbered proof sequentially, followed by the interpretation checks:
@@ -157,3 +161,25 @@ paragraph in the supplied version is a placeholder; conservative rotational CCD
 therefore remains a solver premise. Spherical-cap formulas are proved as
 conservative bounds, without claiming extremizer attainment. All of these limits
 are also recorded in the property catalog and audit.
+
+## Combined barrier and friction filtering
+
+[P10BarrierFiltering.lean](Proofs/P10BarrierFiltering.lean) now checks the revised
+lemma **Conservative barrier and friction filtering** as one result. Its two
+independently quantified cases prove the actual vertex–triangle point–plane bound
+and the edge–edge supporting-line bound, then establish zero barrier and friction
+contributions when the corresponding bound strictly exceeds the activation
+distance. The values and first two derivatives are checked, with actual derivative-existence
+witnesses rather than only equalities involving a total derivative function.
+
+[SupportingGeometry.lean](Proofs/SupportingGeometry.lean) derives triangle-plane
+containment, bounded segment parameters, computed-cross-product orthogonality,
+and continuity of the two actual primitive distances.
+[ContactPotentials.lean](Proofs/ContactPotentials.lean) contains the shared IPC and
+friction definitions and the inactive-neighborhood derivative proof. Friction
+uses the current barrier-derived normal force; a nonzero force frozen from an
+earlier configuration requires a separate condition.
+
+The separate elementary swept-AABB culling lemma was removed as requested. Proof
+IDs remain stable, so P11 is intentionally absent. The source-revision metadata
+records this removal and the amended filtering lemma.

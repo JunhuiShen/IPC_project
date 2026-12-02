@@ -21,8 +21,7 @@ CORE_CLAIMS = {
     "lem:color_update_safe": ("lemma", "Safety of one color update"),
     "thm:collision_free_invariant": ("theorem", "Collision-free invariant"),
     "thm:pruning_complete": ("theorem", "Completeness under convex hull culling"),
-    "lem:barrier_filtering": ("lemma", "Safety of barrier filtering"),
-    "lem:swept_culling": ("lemma", "Safety of swept-AABB culling"),
+    "lem:barrier_filtering": ("lemma", "Conservative barrier and friction filtering"),
     "lem:rigid_blue_box": ("lemma", "Conservative rigid body blue boxes"),
     "lem:rigid_arc_containment": ("lemma", "Containment of the accepted rotational trajectory"),
 }
@@ -189,9 +188,14 @@ def save_report(report, results):
     pending.replace(results / "report.json")
     lines = ["# Individual Lean checks", "", f"Status: **{report['status']}**", "",
              f"Toolchain: `{report['toolchain']}`", "",
-             f"Input revision SHA-256: `{report['source_revision']['sha256']}`", "",
+             f"Base input revision SHA-256: `{report['source_revision']['sha256']}`", "",
              "Each row used a separate, fresh Lean invocation after building its imports.", "",
              "| File | Result | Axioms | Log |", "| --- | --- | --- | --- |"]
+    amendments = report["source_revision"].get("amendments", [])
+    if amendments:
+        insertion = ["Current amendments:", ""] + [f"- {note}" for note in amendments] + [""]
+        position = lines.index("Each row used a separate, fresh Lean invocation after building its imports.")
+        lines[position:position] = insertion
     for entry in report["proofs"]:
         axioms = ", ".join(entry.get("axioms", [])) or "—"
         lines.append(f"| [{Path(entry['file']).name}](../{entry['file']}) | "

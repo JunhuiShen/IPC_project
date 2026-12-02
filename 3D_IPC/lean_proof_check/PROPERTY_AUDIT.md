@@ -48,17 +48,15 @@ checked separately.
 | P07 | Initial safety, box validity, retained-set completeness, stationary other blocks, coloring and individually certified actual paths are premises. The proof derives simultaneous safety by incident-vertex locality. It does not take simultaneous safety as a premise. |
 | P08 | The initial iterate is safe, each step has the P07 premises and consecutive endpoints agree. Induction establishes all iterates, then P07 establishes every point along each update. Boxes and colors can vary between steps. |
 | P09 | Enclosing-set monotonicity and the projection-gap lower bound are proved in the correct direction. Any valid projection bounds and nonzero direction suffice. Original registration completeness is an explicit prerequisite; the conclusion proves that the near pair cannot be removed by this culling test. P06 is the separate geometric registration result. |
-| P10 | The supplied lower bound lies strictly above a positive activation threshold and below the continuous distance at the evaluation point. The proof obtains a neighborhood where the actual IPC function is identically zero and uses that neighborhood to prove zero derivatives. P19 supplies geometric continuity. |
-| P11 | Convex swept containers enclose all vertices at every time, so they enclose the whole finite primitives. Disjointness excludes a common closest point, and compactness gives strictly positive distance. Full-path containment is a premise. |
+| P10 | The revised lemma couples both actual geometric bounds to barrier and friction filtering. The triangle normal needs only to be nonzero and orthogonal to its two edges; supporting-plane containment is derived. The EE normal is the computed cross product and both orthogonality identities are proved. Actual primitive-distance continuity is derived, then strict separation gives a locally zero scaled barrier and current-force friction energy, with zero first two derivatives. |
 | P12 | Exactly one vertex receives `alpha*delta` and the other primitive is fixed. Unit-sum nonnegative weights bound the moving barycentric point's displacement; the triangle inequality then gives the claimed distance loss. The reused lower-bound and clearance inequalities have the intended strict direction. |
 | P13 | The result is an equivalence between convex-hull membership and nonnegative weights summing to one over the same vertices. It does not require affine independence, so it includes degenerate primitives. |
-| P14 | Enclosing-set distances are lower bounds. The supporting-geometry bound requires a nonzero normal and orthogonality to both supporting geometries; Cauchy–Schwarz gives the absolute projected separation divided by the normal norm. The theorem assumes those normal conditions rather than verifying a runtime normal calculation. |
+| P14 | The VT and EE claims quantify their configurations independently. Barycentric membership puts every triangle point in its plane and gives segment parameters in [0,1]. Cauchy–Schwarz bounds every point-pair separation by its constant projection; infimum minimization yields the exact lower-bound formulas. Edge orthogonality is proved for the actual cross product instead of assumed. |
 | P15 | The separation threshold applies to actual distance between swept containers; enclosure implies the actual primitives have at least that distance at every time. Positive thresholds give positive clearance. |
 | P16 | Convexity, both endpoints and `0 <= t <= 1` imply containment of the entire affine path. The statement applies to linear motion; it makes no endpoint-only claim about rotation. |
 | P17 | Vertex indices distinguish the isolated vertex, common triangle anchor and remaining triangle vertices. All but one original displacement vanish. The relative displacements match P01's definitions in each possible moving-index case. |
 | P18 | Constant, linear, quadratic and cubic coefficients match the explicit trilinear expansion for arbitrary moving vectors. Cancellation requires P01's additional motion hypothesis. |
 | P19 | Continuity is proved for actual Euclidean distances of the two finite convex hulls, rather than for an unrelated scalar function. Barycentric correspondence bounds movement of closest points, giving a Lipschitz estimate on all vertex coordinates. |
-
 | P20 | Unit native quaternions act by conjugation on pure vector quaternions; this is checked against the paper's quadratic rotation map. The relative-rotation inner-product lower bound gives cap membership, P22 gives coordinate bounds, and scaling plus center-of-mass interval addition yields the blue box. Zero offsets and unrestricted angles are handled in the proof. |
 | P21 | The proposed non-shortened quaternion arc stays unit length. Only the anchor sign is aligned. P25 derives its safe trigonometric prefix; the absolute dot-product constraint is recovered for the original anchor, and P20 encloses every vertex at every prefix parameter. Zero motion and unrestricted angular trust regions are included. |
 | P22 | The piecewise cap bounds hold for every unit cap point, including zero and unrestricted angles. The angle-triangle inequality packages the projection/Cauchy–Schwarz geometry. This proves the inequalities needed by P20; exact attainment/optimality of the extrema is not asserted. |
@@ -90,6 +88,13 @@ checked separately.
    trust region while leaving that region in between, demonstrating why the
    whole-prefix clipping proof is needed.
 
+10. An explicit point above a triangle has distance equal to its plane lower
+    bound for every height, including either side of the plane.
+11. An explicit pair of orthogonal edges has distance equal to the supporting-line
+    lower bound for every signed separation.
+12. An inactive current barrier and zero current normal force do not cancel a
+    positive frozen friction force, making the force-evaluation assumption explicit.
+
 ## Correspondence to the revised proof arguments
 
 The following outlines record how the supplied arguments are represented. Lean
@@ -104,9 +109,9 @@ the translation decisions rather than making the prose itself executable.
 
 **Completeness under convex hull culling** (`ProofCheck.convex_hull_culling`). Extend valid linear projection bounds from the union of vertex boxes to its convex hull. Apply Cauchy–Schwarz to bound every hull-point distance, then minimize. Enclosing-set monotonicity gives the primitive-distance bound. Combine it with the previously established registration implication to show that a near pair fails the strict culling test.
 
-**Safety of barrier filtering** (`ProofCheck.barrier_filtering`). Strict separation and continuity give a neighborhood above activation. The IPC energy is identically zero there; equality with the constant zero function proves the first and second derivatives vanish. P14 checks the geometric lower bounds used in the first part of the text, and P23 checks the added friction-filtering implication.
+**Conservative barrier and friction filtering** (`ProofCheck.conservative_barrier_friction_filtering`). P14 proves the two geometric inequalities: every triangle point lies in the plane; cross-product orthogonality makes edge projected separation constant; Cauchy–Schwarz and minimization yield the bounds. Strict activation separation then implies a gap for the actual continuous distance. ContactPotentials.lean derives a locally zero barrier, zero current normal force, and locally zero friction energy, so the values and first two derivatives are zero. The two pair cases are quantified independently and do not require each other’s geometric assumptions.
 
-**Safety of swept-AABB culling** (`ProofCheck.swept_aabb_culling`). Convexity and containment of all moving vertices imply containment of both whole primitives in their swept sets at every time. A common point would violate disjointness. Compactness of finite primitives and an attained minimum yield strictly positive distance.
+
 
 **Conservative rigid body blue boxes** (`ProofCheck.rigid_blue_box_conservative`). Use quaternion conjugation to derive the Rodrigues lower bound on the inner product of the anchor and rotated unit radial directions. P22 proves the stated cap coordinate bounds using the angle-triangle/Cauchy–Schwarz geometry. Scale them by the material offset norm and add the center-of-mass intervals. Handle zero offsets and unrestricted angles explicitly. The needed conservative inequalities are checked; the text’s separate extremizer-attainment discussion is not asserted.
 
@@ -133,3 +138,22 @@ rotational-CCD paragraph remains unspecified in the supplied revision, so its
 conservativeness cannot be derived from that text and remains an explicit premise.
 The cap inequalities are checked as conservative bounds; extremizer attainment
 is outside the present statement.
+
+## Current filtering amendment and removal
+
+The latest amendment replaces the earlier generic barrier-filtering statement
+with the combined geometric and analytic result. In P10, neither the desired
+primitive-distance bound nor continuity of that actual distance is an assumption:
+SupportingGeometry.lean proves them from the vertex positions and stated normal
+conditions. FilteredPairAt explicitly states zero value and actual `HasFDerivAt` witnesses for the zero first and
+second derivatives of both the stiffness-scaled barrier and regularized friction
+energy.
+
+The friction force is kappa times the absolute derivative of the current scalar
+barrier. A frozen force is not silently treated as this function; the independent
+counterexample shows the consequence would fail in that case.
+
+The standalone swept-AABB culling lemma was removed at the user's request as an
+elementary CCD-pruning observation. It is no longer included in the proof catalog
+or verification totals. The general enclosing-set and trajectory lemmas used
+elsewhere remain available.

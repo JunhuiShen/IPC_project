@@ -1,44 +1,47 @@
 module
-public import Proofs.Geometry
+public import Proofs.SupportingGeometry
 
 @[expose] public section
 namespace ProofCheck
 
-open scoped InnerProductSpace
+open scoped RealInnerProductSpace
 
 /-!
-This Lean file checks the following property: Validity of AABB and supporting-plane or
-supporting-line distance bounds.
+This Lean file checks the following property: Vertex–triangle and edge–edge geometric
+distance lower bounds.
 
-Statement checked: If A is contained in H and B in K, distance(H,K) <= distance(A,B). If a
-nonzero n is orthogonal to every a-a0 in A and b-b0 in B, then |inner(n,a0-b0)|/||n|| is
-also a lower bound on distance(A,B).
+Statement checked: For an actual four-vertex vertex–triangle configuration and a nonzero
+triangle normal, orthogonality to the two triangle edges implies the point–plane
+expression bounds the primitive distance from below. Independently, for an edge–edge
+configuration with nonzero computed cross product, the supporting-line expression bounds
+its primitive distance from below.
 
-Scope and assumptions: AABBs are enclosing-set instances. Point–plane and nonparallel
-supporting-line tests are instances of the stated orthogonality conditions.
+Scope and assumptions: SupportingGeometry.lean derives triangle-plane containment from
+barycentric membership and segment parameters from convex-hull membership. The edge normal
+is computed with Mathlib’s cross product and its orthogonality identities are proved.
+Validity of the desired lower bound is not an input.
+
+Proof correspondence: For every triangle point use the supplied normal on the two edges,
+extend by barycentric weights, and apply Cauchy–Schwarz to the constant projected
+query-point separation. For edges derive y_e = a+s*u and y_f = b+t*v from membership,
+compute n = u cross v, prove both dot products zero, and apply the same norm bound. Taking
+the infimum over actual primitive points gives the two inequalities.
 
 Lean declaration: `ProofCheck.supporting_distance_bounds`.
 
 Reference: Conservative Contact Culling / Barrier Filtering.
 -/
-theorem supporting_distance_bounds (A B H K : Region)
-    (hAH : A.points ⊆ H.points) (hBK : B.points ⊆ K.points)
-    (n a₀ b₀ : Space) (hn : n ≠ 0)
-    (hA : ∀ a ∈ A.points, ⟪n, a - a₀⟫_ℝ = 0)
-    (hB : ∀ b ∈ B.points, ⟪n, b - b₀⟫_ℝ = 0) :
-    distance H K ≤ distance A B ∧ |⟪n, a₀ - b₀⟫_ℝ| / ‖n‖ ≤ distance A B := by
-  refine ⟨distance_mono A B H K hAH hBK, ?_⟩
-  apply le_distance A B
-  intro a ha b hb
-  have hpa := hA a ha
-  have hpb := hB b hb
-  have heq : ⟪n, a - b⟫_ℝ = ⟪n, a₀ - b₀⟫_ℝ := by
-    simp only [inner_sub_right] at hpa hpb ⊢
-    linarith
-  have hcs := abs_real_inner_le_norm n (a - b)
-  rw [heq] at hcs
-  apply (div_le_iff₀ (norm_pos_iff.mpr hn)).2
-  nlinarith
+theorem supporting_distance_bounds :
+    (∀ (z : ContactConfiguration) (n : Space), n ≠ 0 →
+      ⟪n, z 2 - z 1⟫ = 0 → ⟪n, z 3 - z 1⟫ = 0 →
+      vertexTriangleBound z n ≤ vertexTriangleDistance z) ∧
+    (∀ z : ContactConfiguration, edgeEdgeNormal z ≠ 0 →
+      edgeEdgeBound z ≤ edgeEdgeDistance z) := by
+  constructor
+  · intro z n hn hb hc
+    exact vertex_triangle_bound_le z n hn hb hc
+  · intro z hn
+    exact edge_edge_bound_le z hn
 
 #print axioms supporting_distance_bounds
 end ProofCheck

@@ -4,7 +4,12 @@ Status: **PASS**
 
 Toolchain: `leanprover/lean4:v4.36.0`
 
-Input revision SHA-256: `f34c928554a14f1ac994e5a246e97edb51ad3c557c77815c8124c05fe30a2a05`
+Base input revision SHA-256: `f34c928554a14f1ac994e5a246e97edb51ad3c557c77815c8124c05fe30a2a05`
+
+Current amendments:
+
+- Replace lem:barrier_filtering with Conservative barrier and friction filtering, including the explicit point–plane and edge–edge bounds.
+- Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request.
 
 Each row used a separate, fresh Lean invocation after building its imports.
 
@@ -20,7 +25,6 @@ Each row used a separate, fresh Lean invocation after building its imports.
 | [P08CollisionFreeInvariant.lean](../Proofs/P08CollisionFreeInvariant.lean) | PASS | propext, Classical.choice, Quot.sound | [P08](P08.log) |
 | [P09ConvexHullCulling.lean](../Proofs/P09ConvexHullCulling.lean) | PASS | propext, Classical.choice, Quot.sound | [P09](P09.log) |
 | [P10BarrierFiltering.lean](../Proofs/P10BarrierFiltering.lean) | PASS | propext, Classical.choice, Quot.sound | [P10](P10.log) |
-| [P11SweptAABB.lean](../Proofs/P11SweptAABB.lean) | PASS | propext, Classical.choice, Quot.sound | [P11](P11.log) |
 | [P12SeparationReuse.lean](../Proofs/P12SeparationReuse.lean) | PASS | propext, Classical.choice, Quot.sound | [P12](P12.log) |
 | [P13BarycentricContainment.lean](../Proofs/P13BarycentricContainment.lean) | PASS | propext, Classical.choice, Quot.sound | [P13](P13.log) |
 | [P14SupportingDistanceBounds.lean](../Proofs/P14SupportingDistanceBounds.lean) | PASS | propext, Classical.choice, Quot.sound | [P14](P14.log) |
@@ -50,6 +54,9 @@ Status: **PASS**. [Lean audit module](../Proofs/PropertyAudit.lean); [log](prope
 - `ProofCheck.PropertyAudit.paper_ccd_safety_factor`
 - `ProofCheck.PropertyAudit.rotation_matches_quadratic_map`
 - `ProofCheck.PropertyAudit.endpoint_only_arc_test_is_insufficient`
+- `ProofCheck.PropertyAudit.vertex_triangle_plane_bound_matches_distance`
+- `ProofCheck.PropertyAudit.edge_edge_line_bound_matches_distance`
+- `ProofCheck.PropertyAudit.inactive_barrier_does_not_cancel_a_frozen_force`
 
 The descriptions and assumptions were reviewed in [PROPERTY_AUDIT.md](../PROPERTY_AUDIT.md).
 

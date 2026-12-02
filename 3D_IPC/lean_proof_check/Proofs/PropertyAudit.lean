@@ -4,12 +4,14 @@ public import Proofs.P04EdgeParameters
 public import Proofs.P07ColorUpdate
 public import Proofs.P05StepFiltering
 public import Proofs.P21RigidArcContainment
+public import Proofs.P10BarrierFiltering
 public import Mathlib.LinearAlgebra.CrossProduct
 
 @[expose] public section
 namespace ProofCheck.PropertyAudit
 
 open Matrix
+open scoped InnerProductSpace
 
 /-!
 These checks supplement the review in PROPERTY_AUDIT.md. They connect the
@@ -133,6 +135,69 @@ theorem endpoint_only_arc_test_is_insufficient :
   rw [hend, hmid, Real.cos_zero, hcos, Real.cos_pi_div_two]
   norm_num
 
+theorem vertex_triangle_plane_bound_matches_distance (h : ℝ) :
+    vertexTriangleDistance
+      ![h • EuclideanSpace.single 2 1, 0, EuclideanSpace.single 0 1,
+        EuclideanSpace.single 1 1] = |h| := by
+  let e : Space := EuclideanSpace.single 2 1
+  let z : ContactConfiguration :=
+    ![h • e, 0, EuclideanSpace.single 0 1, EuclideanSpace.single 1 1]
+  have he : ‖e‖ = 1 := by simp [e, EuclideanSpace.single, PiLp.norm_single]
+  have hne : e ≠ 0 := by intro hz; simp [hz] at he
+  have hb : ⟪e, z 2 - z 1⟫_ℝ = 0 := by
+    simp [z, e, EuclideanSpace.inner_single_left]
+  have hc : ⟪e, z 3 - z 1⟫_ℝ = 0 := by
+    simp [z, e, EuclideanSpace.inner_single_left]
+  have hlo := ((conservative_barrier_friction_filtering (fun _ => 0)
+    1 1 1 1 (by norm_num)).1 z e hne hb hc).1
+  have hD : vertexTriangleBound z e = |h| := by
+    simp [vertexTriangleBound, z, e, EuclideanSpace.inner_single_left,
+      EuclideanSpace.single, PiLp.norm_single]
+  rw [hD] at hlo
+  have hv : z 0 ∈ (vertexRegion (z 0)).points := by simp [vertexRegion, primitiveRegion]
+  have ht : z 1 ∈ (triangleRegion (z 1) (z 2) (z 3)).points :=
+    subset_convexHull ℝ _ (Set.mem_range_self (0 : Fin 3))
+  have hup := distance_le (vertexRegion (z 0)) (triangleRegion (z 1) (z 2) (z 3)) hv ht
+  have hup' : vertexTriangleDistance z ≤ |h| := by
+    simpa [vertexTriangleDistance, z, norm_smul, he, Real.norm_eq_abs] using hup
+  exact le_antisymm hup' hlo
+
+theorem edge_edge_line_bound_matches_distance (h : ℝ) :
+    edgeEdgeDistance ![0, EuclideanSpace.single 0 1, h • EuclideanSpace.single 2 1,
+      h • EuclideanSpace.single 2 1 + EuclideanSpace.single 1 1] = |h| := by
+  let e : Space := EuclideanSpace.single 2 1
+  let z : ContactConfiguration :=
+    ![0, EuclideanSpace.single 0 1, h • e, h • e + EuclideanSpace.single 1 1]
+  have he : ‖e‖ = 1 := by simp [e, EuclideanSpace.single, PiLp.norm_single]
+  have hnormal : edgeEdgeNormal z = e := by
+    ext i
+    fin_cases i <;> simp [edgeEdgeNormal, crossSpace, cross_apply, z, e,
+      EuclideanSpace.single]
+  have hne : edgeEdgeNormal z ≠ 0 := by
+    rw [hnormal]
+    intro hz
+    simp [hz] at he
+  have hlo := ((conservative_barrier_friction_filtering (fun _ => 0)
+    1 1 1 1 (by norm_num)).2 z hne).1
+  have hD : edgeEdgeBound z = |h| := by
+    simp [edgeEdgeBound, hnormal, z, e, EuclideanSpace.inner_single_left,
+      EuclideanSpace.single, PiLp.norm_single]
+  rw [hD] at hlo
+  have ha : z 0 ∈ (edgeRegion (z 0) (z 1)).points :=
+    subset_convexHull ℝ _ (Set.mem_range_self (0 : Fin 2))
+  have hb : z 2 ∈ (edgeRegion (z 2) (z 3)).points :=
+    subset_convexHull ℝ _ (Set.mem_range_self (0 : Fin 2))
+  have hup := distance_le (edgeRegion (z 0) (z 1)) (edgeRegion (z 2) (z 3)) ha hb
+  have hup' : edgeEdgeDistance z ≤ |h| := by
+    simpa [edgeEdgeDistance, z, norm_smul, he, Real.norm_eq_abs] using hup
+  exact le_antisymm hup' hlo
+
+theorem inactive_barrier_does_not_cancel_a_frozen_force :
+    ipcBarrier 2 1 = 0 ∧ barrierNormalForce 1 1 2 = 0 ∧
+      0 < (1 : ℝ) * 1 * frictionRegularizer 1 1 := by
+  refine ⟨by norm_num [ipcBarrier], barrierNormalForce_zero_above 1 1 2 (by norm_num), ?_⟩
+  norm_num [frictionRegularizer]
+
 #print axioms coordinate_products_are_standard
 #print axioms triple_is_signed_volume_determinant
 #print axioms singleton_distance_is_euclidean
@@ -142,4 +207,7 @@ theorem endpoint_only_arc_test_is_insufficient :
 #print axioms paper_ccd_safety_factor
 #print axioms rotation_matches_quadratic_map
 #print axioms endpoint_only_arc_test_is_insufficient
+#print axioms vertex_triangle_plane_bound_matches_distance
+#print axioms edge_edge_line_bound_matches_distance
+#print axioms inactive_barrier_does_not_cancel_a_frozen_force
 end ProofCheck.PropertyAudit

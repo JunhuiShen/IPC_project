@@ -1,61 +1,68 @@
 module
-public import Proofs.Geometry
-public import Mathlib.Analysis.Calculus.FDeriv.Congr
-public import Mathlib.Analysis.Calculus.FDeriv.Const
-public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+public import Proofs.P14SupportingDistanceBounds
+public import Proofs.ContactPotentials
 
-@[expose] public section
+@[expose] public noncomputable section
 namespace ProofCheck
 
-open Filter
-open scoped Topology
-
-/-- The IPC barrier on its physical domain delta>0; the value outside that
-domain is irrelevant to this theorem, whose neighborhood lies above dhat>0. -/
-noncomputable def ipcBarrier (δ dhat : ℝ) : ℝ :=
-  if 0 < δ ∧ δ < dhat then -(δ - dhat)^2 * Real.log (δ / dhat) else 0
+open scoped RealInnerProductSpace
 
 /-!
-This Lean file checks the following lemma: Safety of barrier filtering.
+This Lean file checks the following lemma: Conservative barrier and friction filtering.
 
-Statement checked: If a distance function delta is continuous at x, dhat > 0, and a valid
-lower bound D satisfies dhat < D <= delta(x), then the IPC barrier composed with delta has
-value zero and zero first and second Frechet derivatives at x.
+Statement checked: For a vertex–triangle pair, a nonzero normal orthogonal to the two
+triangle edges gives |inner(n,x_i-x_a)|/||n|| as a lower bound on the actual primitive
+distance. For an edge–edge pair, the nonzero cross product of the actual edge directions
+gives the stated supporting-line lower bound. In each independent case, if that bound
+strictly exceeds dhat > 0, the scaled IPC barrier and current-force regularized friction
+energies and their first two Frechet derivatives vanish.
 
-Scope and assumptions: These zero derivatives represent zero gradient and Hessian in
-Euclidean configuration coordinates. P19 establishes continuity for the finite-primitive
-distance model.
+Scope and assumptions: The primitives are actual nonempty finite convex hulls of the four
+vertex positions. Triangle-plane containment, cross-product orthogonality, segment
+parameterizations and continuity of both primitive distances are derived. Friction uses
+the current scalar barrier derivative as its normal force; a frozen nonzero force from an
+earlier configuration is outside this result. FilteredPairAt records actual HasFDerivAt
+witnesses, so existence of the first and second derivatives is proved as well as their
+zero values.
 
-Proof correspondence: Strict separation and continuity give a neighborhood above
-activation. The IPC energy is identically zero there; equality with the constant zero
-function proves the first and second derivatives vanish. P14 checks the geometric lower
-bounds used in the first part of the text, and P23 checks the added friction-filtering
-implication.
+Proof correspondence: P14 proves the two geometric inequalities: every triangle point lies
+in the plane; cross-product orthogonality makes edge projected separation constant;
+Cauchy–Schwarz and minimization yield the bounds. Strict activation separation then
+implies a gap for the actual continuous distance. ContactPotentials.lean derives a locally
+zero barrier, zero current normal force, and locally zero friction energy, so the values
+and first two derivatives are zero. The two pair cases are quantified independently and do
+not require each other’s geometric assumptions.
 
-Lean declaration: `ProofCheck.barrier_filtering`.
+Lean declaration: `ProofCheck.conservative_barrier_friction_filtering`.
 
 Reference: Conservative Contact Culling / Barrier Filtering / `lem:barrier_filtering`.
 -/
-theorem barrier_filtering {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
-    (δ : V → ℝ) (x : V) (dhat D : ℝ)
-    (_hdhat : 0 < dhat) (hcont : ContinuousAt δ x)
-    (hbound : D ≤ δ x) (hgap : dhat < D) :
-    let E := fun y => ipcBarrier (δ y) dhat
-    E x = 0 ∧ fderiv ℝ E x = 0 ∧ fderiv ℝ (fun y => fderiv ℝ E y) x = 0 := by
-  dsimp
-  have hnear : ∀ᶠ y in 𝓝 x, dhat < δ y :=
-    continuousAt_const.eventually_lt hcont (lt_of_lt_of_le hgap hbound)
-  have hz : (fun y => ipcBarrier (δ y) dhat) =ᶠ[𝓝 x] (fun _ => (0 : ℝ)) := by
-    filter_upwards [hnear] with y hy
-    simp [ipcBarrier, not_lt.mpr hy.le]
-  have hgradNear :
-      (fun y => fderiv ℝ (fun z => ipcBarrier (δ z) dhat) y) =ᶠ[𝓝 x]
-        (fun _ => (0 : V →L[ℝ] ℝ)) := by
-    filter_upwards [hz.fderiv (𝕜 := ℝ)] with y hy
-    simpa only [fderiv_const_apply] using hy
-  refine ⟨hz.eq_of_nhds, ?_, ?_⟩
-  · simpa only [fderiv_const_apply] using (hz.fderiv_eq (𝕜 := ℝ))
-  · simpa only [fderiv_const_apply] using (hgradNear.fderiv_eq (𝕜 := ℝ))
+theorem conservative_barrier_friction_filtering
+    (tangent : ContactConfiguration → Space) (dhat κ μ ε : ℝ) (hdhat : 0 < dhat) :
+    (∀ (z : ContactConfiguration) (n : Space), n ≠ 0 →
+      ⟪n, z 2 - z 1⟫ = 0 → ⟪n, z 3 - z 1⟫ = 0 →
+      vertexTriangleBound z n ≤ vertexTriangleDistance z ∧
+        (dhat < vertexTriangleBound z n →
+          FilteredPairAt vertexTriangleDistance tangent z dhat κ μ ε)) ∧
+    (∀ z : ContactConfiguration, edgeEdgeNormal z ≠ 0 →
+      edgeEdgeBound z ≤ edgeEdgeDistance z ∧
+        (dhat < edgeEdgeBound z → FilteredPairAt edgeEdgeDistance tangent z dhat κ μ ε)) := by
+  constructor
+  · intro z n hn hb hc
+    -- Every triangle point lies in the plane; minimize the Cauchy--Schwarz bound.
+    have hbound := supporting_distance_bounds.1 z n hn hb hc
+    refine ⟨hbound, ?_⟩
+    intro hgap
+    -- Strict separation and continuity give a whole inactive neighborhood.
+    exact filtered_pair_of_gap vertexTriangleDistance tangent z dhat κ μ ε hdhat
+      continuous_vertexTriangleDistance.continuousAt (lt_of_lt_of_le hgap hbound)
+  · intro z hn
+    -- Cross-product orthogonality makes the projected separation constant.
+    have hbound := supporting_distance_bounds.2 z hn
+    refine ⟨hbound, ?_⟩
+    intro hgap
+    exact filtered_pair_of_gap edgeEdgeDistance tangent z dhat κ μ ε hdhat
+      continuous_edgeEdgeDistance.continuousAt (lt_of_lt_of_le hgap hbound)
 
-#print axioms barrier_filtering
+#print axioms conservative_barrier_friction_filtering
 end ProofCheck

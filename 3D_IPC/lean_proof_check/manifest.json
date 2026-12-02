@@ -109,26 +109,14 @@
     {
       "id": "P10",
       "file": "Proofs/P10BarrierFiltering.lean",
-      "theorem": "ProofCheck.barrier_filtering",
+      "theorem": "ProofCheck.conservative_barrier_friction_filtering",
       "manuscript_label": "lem:barrier_filtering",
       "claim_kind": "lemma",
-      "claim_name": "Safety of barrier filtering",
-      "checked_statement": "If a distance function delta is continuous at x, dhat > 0, and a valid lower bound D satisfies dhat < D <= delta(x), then the IPC barrier composed with delta has value zero and zero first and second Frechet derivatives at x.",
-      "scope": "These zero derivatives represent zero gradient and Hessian in Euclidean configuration coordinates. P19 establishes continuity for the finite-primitive distance model.",
+      "claim_name": "Conservative barrier and friction filtering",
+      "checked_statement": "For a vertex–triangle pair, a nonzero normal orthogonal to the two triangle edges gives |inner(n,x_i-x_a)|/||n|| as a lower bound on the actual primitive distance. For an edge–edge pair, the nonzero cross product of the actual edge directions gives the stated supporting-line lower bound. In each independent case, if that bound strictly exceeds dhat > 0, the scaled IPC barrier and current-force regularized friction energies and their first two Frechet derivatives vanish.",
+      "scope": "The primitives are actual nonempty finite convex hulls of the four vertex positions. Triangle-plane containment, cross-product orthogonality, segment parameterizations and continuity of both primitive distances are derived. Friction uses the current scalar barrier derivative as its normal force; a frozen nonzero force from an earlier configuration is outside this result. FilteredPairAt records actual HasFDerivAt witnesses, so existence of the first and second derivatives is proved as well as their zero values.",
       "source_reference": "Conservative Contact Culling / Barrier Filtering",
-      "proof_correspondence": "Strict separation and continuity give a neighborhood above activation. The IPC energy is identically zero there; equality with the constant zero function proves the first and second derivatives vanish. P14 checks the geometric lower bounds used in the first part of the text, and P23 checks the added friction-filtering implication."
-    },
-    {
-      "id": "P11",
-      "file": "Proofs/P11SweptAABB.lean",
-      "theorem": "ProofCheck.swept_aabb_culling",
-      "manuscript_label": "lem:swept_culling",
-      "claim_kind": "lemma",
-      "claim_name": "Safety of swept-AABB culling",
-      "checked_statement": "If convex swept containers S and T are disjoint and contain every vertex of their respective primitives at every time in [0,1], the Euclidean distance between those primitives is strictly positive at every such time.",
-      "scope": "The theorem applies to AABBs and more general convex containers. Full-trajectory containment is an explicit premise, including for rigid rotational arcs.",
-      "source_reference": "Conservative Contact Culling / CCD Culling",
-      "proof_correspondence": "Convexity and containment of all moving vertices imply containment of both whole primitives in their swept sets at every time. A common point would violate disjointness. Compactness of finite primitives and an attained minimum yield strictly positive distance."
+      "proof_correspondence": "P14 proves the two geometric inequalities: every triangle point lies in the plane; cross-product orthogonality makes edge projected separation constant; Cauchy–Schwarz and minimization yield the bounds. Strict activation separation then implies a gap for the actual continuous distance. ContactPotentials.lean derives a locally zero barrier, zero current normal force, and locally zero friction energy, so the values and first two derivatives are zero. The two pair cases are quantified independently and do not require each other’s geometric assumptions."
     },
     {
       "id": "P12",
@@ -158,10 +146,11 @@
       "theorem": "ProofCheck.supporting_distance_bounds",
       "manuscript_label": null,
       "claim_kind": "property",
-      "claim_name": "Validity of AABB and supporting-plane or supporting-line distance bounds",
-      "checked_statement": "If A is contained in H and B in K, distance(H,K) <= distance(A,B). If a nonzero n is orthogonal to every a-a0 in A and b-b0 in B, then |inner(n,a0-b0)|/||n|| is also a lower bound on distance(A,B).",
-      "scope": "AABBs are enclosing-set instances. Point–plane and nonparallel supporting-line tests are instances of the stated orthogonality conditions.",
-      "source_reference": "Conservative Contact Culling / Barrier Filtering"
+      "claim_name": "Vertex–triangle and edge–edge geometric distance lower bounds",
+      "checked_statement": "For an actual four-vertex vertex–triangle configuration and a nonzero triangle normal, orthogonality to the two triangle edges implies the point–plane expression bounds the primitive distance from below. Independently, for an edge–edge configuration with nonzero computed cross product, the supporting-line expression bounds its primitive distance from below.",
+      "scope": "SupportingGeometry.lean derives triangle-plane containment from barycentric membership and segment parameters from convex-hull membership. The edge normal is computed with Mathlib’s cross product and its orthogonality identities are proved. Validity of the desired lower bound is not an input.",
+      "source_reference": "Conservative Contact Culling / Barrier Filtering",
+      "proof_correspondence": "For every triangle point use the supplied normal on the two edges, extend by barycentric weights, and apply Cauchy–Schwarz to the constant projected query-point separation. For edges derive y_e = a+s*u and y_f = b+t*v from membership, compute n = u cross v, prove both dot products zero, and apply the same norm bound. Taking the infimum over actual primitive points gives the two inequalities."
     },
     {
       "id": "P15",
@@ -262,7 +251,8 @@
       "claim_name": "Safety of mesh-friction filtering with a zero barrier normal force",
       "checked_statement": "Define the contact normal force from the derivative of the current scalar IPC barrier, and use the stated regularized Coulomb energy. If the continuous current distance has a valid lower bound strictly above the positive activation threshold, the friction energy and its first two Frechet derivatives are zero.",
       "scope": "The force is kappa times the absolute scalar barrier derivative at the same current distance. The theorem does not justify discarding a frozen nonzero force from an earlier configuration or verify the general friction Hessian approximation.",
-      "source_reference": "Conservative Contact Culling / Barrier Filtering / mesh friction"
+      "source_reference": "Conservative Contact Culling / Barrier Filtering / mesh friction",
+      "proof_correspondence": "The analytic inactive-neighborhood argument is shared in ContactPotentials.lean to avoid a circular import. The combined named lemma in P10 couples it to the two actual geometric certificates; this file retains its generic current-force friction consequence."
     },
     {
       "id": "P24",
@@ -323,12 +313,7 @@
     {
       "label": "lem:barrier_filtering",
       "kind": "lemma",
-      "name": "Safety of barrier filtering"
-    },
-    {
-      "label": "lem:swept_culling",
-      "kind": "lemma",
-      "name": "Safety of swept-AABB culling"
+      "name": "Conservative barrier and friction filtering"
     },
     {
       "label": "lem:rigid_blue_box",
@@ -352,12 +337,19 @@
       "ProofCheck.PropertyAudit.coloring_is_essential",
       "ProofCheck.PropertyAudit.paper_ccd_safety_factor",
       "ProofCheck.PropertyAudit.rotation_matches_quadratic_map",
-      "ProofCheck.PropertyAudit.endpoint_only_arc_test_is_insufficient"
+      "ProofCheck.PropertyAudit.endpoint_only_arc_test_is_insufficient",
+      "ProofCheck.PropertyAudit.vertex_triangle_plane_bound_matches_distance",
+      "ProofCheck.PropertyAudit.edge_edge_line_bound_matches_distance",
+      "ProofCheck.PropertyAudit.inactive_barrier_does_not_cancel_a_frozen_force"
     ]
   },
   "source_revision": {
     "sha256": "f34c928554a14f1ac994e5a246e97edb51ad3c557c77815c8124c05fe30a2a05",
-    "description": "New user-supplied supplementary material with rigid-body trust-region lemmas"
+    "description": "New user-supplied supplementary material with rigid-body trust-region lemmas",
+    "amendments": [
+      "Replace lem:barrier_filtering with Conservative barrier and friction filtering, including the explicit point–plane and edge–edge bounds.",
+      "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request."
+    ]
   },
   "coverage_exclusions": [
     "Rigid-body inertial predictor, quaternion differential formulas, and energy gradient/Hessian derivations.",
