@@ -1,11 +1,12 @@
 #include "initial_guess.h"
 #include "initial_guess_internal.h"
 #include "ccd.h"
-#include "parallel_helper.h"
 #include "safe_step.h"
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
+#include <omp.h>
 #include <stdexcept>
 #include <vector>
 
@@ -14,14 +15,13 @@
 // entire path without asking endpoint quaternions to encode a full turn.
 static void predict_rigid_rotation(const RefMesh& mesh, const DeformedState& state,
     const BroadPhase::Cache& contacts, const std::vector<int>& nt, const std::vector<int>& ss,
-    int body, const Vec3& center, double dt, double angle, std::vector<Vec3>& positions,
-    Vec4& orientation, Vec3& angular_iterate) {
+    int body, const Vec3& center, const Vec3& spin, double dt, double angle, std::vector<Vec3>& positions,
+    Vec4& orientation, Vec3& angular_iterate, bool cooperative) {
     const double pi = std::acos(-1.0);
     const double checked_angle = std::min(angle, 2.0 * pi);
     const int pieces = checked_angle > pi ? 2 : 1;
     const double end_fraction = checked_angle / angle;
     const Vec4& initial = state.orientations[body];
-    const Vec3& spin = state.omega[body];
     const auto pose_at = [&](const Vec3& omega) {
         return quaternion_normalize(quaternion_from_angular_velocity(initial, omega, dt));
     };
@@ -41,7 +41,7 @@ static void predict_rigid_rotation(const RefMesh& mesh, const DeformedState& sta
         const double end = end_fraction * (i + 1) / pieces;
         const Vec4 target = pose_at(end * spin);
         const double alpha = per_rigid_body_rotation_safe_step(mesh, contacts, nt, ss,
-            positions, body, center, orientation, target, 0.9);
+            positions, body, center, orientation, target, 0.9, cooperative);
         if (alpha < 1.0) {
             // Apply the same tiny-step pose/proxy safeguard as the rigid GS
             // update. The test uses this segment, whose axis is unambiguous.
@@ -86,7 +86,7 @@ void collision_colored_ccd_initial_guess_rigid_level_based(const RefMesh& mesh,
         if (updates_rigid_translation(mesh.rb_update_modes[b]))
             body_targets[b] += fraction * dt * state.v_coms[b];
         if (updates_rigid_orientation(mesh.rb_update_modes[b])) {
-            angles[b] = dt * state.omega[b].norm();
+            angles[b] = dt * (params.colored_ccd_guess_rotation_fraction * state.omega[b]).norm();
             if (!std::isfinite(angles[b]))
                 throw std::invalid_argument("Rigid level-based CCD predictor requires a finite rotation");
         }
@@ -96,38 +96,51 @@ void collision_colored_ccd_initial_guess_rigid_level_based(const RefMesh& mesh,
             targets[n] = fraction == 1.0 ? deformable_targets[n]
                 : Vec3(positions[n] + fraction * (deformable_targets[n] - positions[n]));
     }
-    predict_level_based_translations(mesh, params, state.deformed_positions, targets,
-        body_targets, positions, centers, phase);
+    predict_level_based_motion(mesh, state, params, targets, body_targets, angles,
+        positions, centers, orientations, angular_iterates, phase);
+}
 
-    if (std::none_of(angles.begin(), angles.end(), [](double angle) { return angle > 0; }))
-        return;
-    std::vector<AABB> boxes;
-    boxes.reserve(nodes);
-    for (const auto& p : positions) boxes.emplace_back(p, p);
-    build_blue_boxes_rb(centers, orientations, angles, std::vector<double>(bodies, 0.0),
-        mesh, boxes);
-    for (std::size_t b = 0; b < bodies; ++b) {
-        for (std::size_t j = 0; j < mesh.rb_nodes[b].size(); ++j) {
-            const int n = mesh.rb_nodes[b][j];
-            // Translation CCD may preserve a rounded world-space proxy. Its
-            // offset from the canonical proxy has constant norm under rotation.
-            const Vec3 canonical = world_space_position(mesh.ref_positions[b][j],
-                centers[b], orientations[b]);
-            const double offset = (positions[n] - canonical).norm();
-            boxes[n].min.array() -= offset;
-            boxes[n].max.array() += offset;
-            boxes[n].expand(positions[n]);
+void sweep_guess_rotations(const RefMesh& mesh, const DeformedState& state,
+    const SimParams& params, const BroadPhase::Cache& contacts,
+    const std::vector<std::vector<int>>& body_nt, const std::vector<std::vector<int>>& body_ss,
+    const std::vector<int>& body_order, const std::vector<double>& angles,
+    const std::vector<Vec3>& centers, std::vector<Vec3>& positions,
+    std::vector<Vec4>& orientations, std::vector<Vec3>& angular_iterates) {
+    if (body_order.empty()) return;
+    const double dt = params.dt();
+    // Commit each body before checking the next one against its neighbors.
+    // A single leader owns the poses. Its CCD tasks read the same positions
+    // and join in contact order before it publishes the rotation.
+    const auto rotate_bodies = [&](bool cooperative) {
+        for (const int b : body_order) {
+            const Vec3 target_spin = params.colored_ccd_guess_rotation_fraction * state.omega[b];
+            predict_rigid_rotation(mesh, state, contacts, body_nt[b], body_ss[b],
+                b, centers[b], target_spin, dt, angles[b], positions, orientations[b],
+                angular_iterates[b], cooperative);
+        }
+    };
+    constexpr std::size_t min_team_pairs = 128;
+    bool use_team = false;
+    if (params.use_parallel && omp_get_max_threads() > 1 && !omp_in_parallel()) {
+        for (const int b : body_order) {
+            if (body_nt[b].size() + body_ss[b].size() >= min_team_pairs) {
+                use_team = true;
+                break;
+            }
         }
     }
-    phase.initialize_surface_nodes(boxes, mesh, params.d_hat,
-        BroadPhase::InitializationMode::GeneralSolver, /*retain_solver_data=*/false);
-    std::vector<std::vector<int>> nt, ss;
-    build_rb_contact_incidence(phase.cache(), mesh.node_to_rb, static_cast<int>(bodies), nt, ss);
-    // Commit each body before checking the next one against its neighbors.
-    for (std::size_t b = 0; b < bodies; ++b) {
-        if (angles[b] > 0.0)
-            predict_rigid_rotation(mesh, state, phase.cache(), nt[b], ss[b],
-                static_cast<int>(b), centers[b], dt, angles[b], positions,
-                orientations[b], angular_iterates[b]);
+    if (!use_team) {
+        rotate_bodies(false);
+        return;
     }
+    std::exception_ptr failure;
+    #pragma omp parallel
+    {
+        #pragma omp master
+        {
+            try { rotate_bodies(true); }
+            catch (...) { failure = std::current_exception(); }
+        }
+    }
+    if (failure) std::rethrow_exception(failure);
 }

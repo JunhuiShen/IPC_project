@@ -71,6 +71,7 @@ struct SimParams {
     bool   use_colored_ccd_guess_level_based; // alternative: discarded trial sweep, then level/color-ordered CCD
     int    colored_ccd_guess_iters; // colored predictor or inner Jacobi-CCD updating sweeps; excludes level trial (0 keeps positions)
     double colored_ccd_guess_fraction; // fraction of xhat-x^n used only for either colored predictor's fixed target
+    double colored_ccd_guess_rotation_fraction = 1.0; // fraction of rigid angular motion in the level-based predictor
     bool   use_ogc; // dedicated isotropic OGC solver for cloth/solid
     bool   fixed_iters;          // if true, run exactly max_global_iters sweeps with no tolerance / convergence check
     bool   verbose;              // print cache rebuilds and per-iteration residuals when available
@@ -161,6 +162,9 @@ struct SimParams {
         if (!std::isfinite(colored_ccd_guess_fraction)
             || colored_ccd_guess_fraction < 0.0 || colored_ccd_guess_fraction > 1.0)
             throw std::invalid_argument("--colored_ccd_guess_fraction must be finite and in [0, 1]");
+        if (!std::isfinite(colored_ccd_guess_rotation_fraction)
+            || colored_ccd_guess_rotation_fraction < 0.0 || colored_ccd_guess_rotation_fraction > 1.0)
+            throw std::invalid_argument("--colored_ccd_guess_rotation_fraction must be finite and in [0, 1]");
         if (!use_colored_ccd_guess && !use_colored_ccd_guess_level_based) return;
         if (colored_ccd_guess_iters < 0)
             throw std::invalid_argument("--colored_ccd_guess_iters must be nonnegative (0 keeps the current positions)");

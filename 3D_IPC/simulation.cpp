@@ -224,9 +224,11 @@ int main(int argc, char** argv) {
             std::cout << ", sweeps=" << params.colored_ccd_guess_iters;
             if (params.use_colored_ccd_guess_level_based && params.colored_ccd_guess_iters > 0)
                 std::cout << " (plus one discarded trial sweep)";
-            if (has_rigid) std::cout << (params.use_colored_ccd_guess_level_based
-                ? " (body translations use one step per body, followed by rotational CCD from omega_n)"
-                : " (rigid bodies fixed during guess)");
+            if (has_rigid && params.use_colored_ccd_guess_level_based)
+                std::cout << " (body translations use one step per body, followed by rotational CCD from "
+                          << params.colored_ccd_guess_rotation_fraction << " * omega_n)";
+            else if (has_rigid)
+                std::cout << " (rigid bodies fixed during guess)";
             std::cout << "\n";
         }
     }
