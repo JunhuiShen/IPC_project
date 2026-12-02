@@ -1153,16 +1153,21 @@ TEST_P(CollisionColoredCCDInitialGuessDriver, GeneralInitialGuessUsesXhatForBoth
                 scene.params.colored_ccd_guess_iters = sweeps;
                 scene.state.velocities.assign(scene.mesh.num_positions, Vec3(0.02, 0.04, -0.02));
                 const auto before = scene.state.deformed_positions;
-                const auto before_com = scene.state.x_coms;
+                auto expected_com = scene.state.x_coms;
                 const auto before_q = scene.state.orientations;
                 std::vector<Vec3> expected = before;
                 if (sweeps != 0) {
                     for (int node = 0; node < 5; ++node)
                         expected[node] += scene.params.dt() * scene.state.velocities[node];
                 }
+                if (mixed && GetParam() && sweeps > 0) {
+                    const Vec3 shift = scene.params.dt() * scene.state.v_coms[0];
+                    expected_com[0] += shift;
+                    for (int n : scene.mesh.rb_nodes[0]) expected[n] += expected_com[0] - scene.state.x_coms[0];
+                }
                 ASSERT_TRUE(scene.advance().converged);
                 expect_positions_identical(scene.state.deformed_positions, expected);
-                expect_positions_identical(scene.state.x_coms, before_com);
+                expect_positions_identical(scene.state.x_coms, expected_com);
                 ASSERT_EQ(scene.state.orientations.size(), before_q.size());
                 for (std::size_t rb = 0; rb < before_q.size(); ++rb)
                     EXPECT_EQ(std::memcmp(scene.state.orientations[rb].data(),
@@ -1172,7 +1177,7 @@ TEST_P(CollisionColoredCCDInitialGuessDriver, GeneralInitialGuessUsesXhatForBoth
     }
 }
 
-TEST_P(CollisionColoredCCDInitialGuessDriver, GeneralFractionScalesDeformablesAndKeepsRigidProxiesFixed) {
+TEST_P(CollisionColoredCCDInitialGuessDriver, GeneralFractionScalesTheActiveTranslationTargets) {
     double maximum_target_error = 0.0;
     for (bool simd : {false, true}) {
         for (bool mixed : {false, true}) {
@@ -1189,7 +1194,7 @@ TEST_P(CollisionColoredCCDInitialGuessDriver, GeneralFractionScalesDeformablesAn
                     scene.state.velocities.assign(scene.mesh.num_positions,
                         Vec3(0.02, 0.04, -0.02));
                     const auto before = scene.state.deformed_positions;
-                    const auto before_com = scene.state.x_coms;
+                    auto expected_com = scene.state.x_coms;
                     const auto before_q = scene.state.orientations;
                     std::vector<Vec3> xhat, displacement(before.size(), Vec3::Zero());
                     std::vector<Vec3> analytic_target = before;
@@ -1202,15 +1207,22 @@ TEST_P(CollisionColoredCCDInitialGuessDriver, GeneralFractionScalesDeformablesAn
                     }
                     auto reference_params = scene.params;
                     reference_params.colored_ccd_guess_fraction = 1.0;
-                    const auto expected = expected_guess(before, displacement,
+                    auto expected = expected_guess(before, displacement,
                         scene.mesh, reference_params, sweeps);
+                    if (mixed && GetParam()) {
+                        expected_com[0] += fraction * scene.params.dt() * scene.state.v_coms[0];
+                        for (int n : scene.mesh.rb_nodes[0]) {
+                            analytic_target[n] += expected_com[0] - scene.state.x_coms[0];
+                            expected[n] = analytic_target[n];
+                        }
+                    }
                     ASSERT_TRUE(scene.advance().converged);
                     expect_fraction_reference_identical(scene.state.deformed_positions, expected);
                     expect_fraction_target_near(scene.state.deformed_positions,
                         analytic_target, maximum_target_error);
                     if (fraction == 0.0 || fraction == 1.0)
                         expect_positions_identical(scene.state.deformed_positions, analytic_target);
-                    expect_positions_identical(scene.state.x_coms, before_com);
+                    expect_positions_identical(scene.state.x_coms, expected_com);
                     ASSERT_EQ(scene.state.orientations.size(), before_q.size());
                     for (std::size_t rb = 0; rb < before_q.size(); ++rb)
                         EXPECT_EQ(std::memcmp(scene.state.orientations[rb].data(),

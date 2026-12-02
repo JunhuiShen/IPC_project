@@ -251,7 +251,7 @@ def run(arguments, *, enable_collision_pipeline=True):
 def run_own(arguments, *, enable_planar_dat=True, enable_broad_phase_boxes=False,
             enable_barrier_coloring=False, enable_color_ccd=False,
             enable_color_ccd_contact_forces=False,color_ccd_method="direct_rounding",
-            color_ccd_accept_uncertified=False,
+            color_ccd_accept_uncertified=False,motion_box_pruning=True,
             vertex_contact_capacity=None, edge_contact_capacity=None,
             level_based_ccd_guess=False,colored_ccd_guess_iters=1,colored_ccd_guess_fraction=1.,ccd_method=None):
     from .solver_dat import SolverDAT
@@ -276,6 +276,7 @@ def run_own(arguments, *, enable_planar_dat=True, enable_broad_phase_boxes=False
                            enable_broad_phase_boxes=enable_broad_phase_boxes,
                            enable_barrier_coloring=enable_barrier_coloring,
                            enable_color_ccd=enable_color_ccd,
+                           **({"motion_box_pruning": motion_box_pruning} if motion_box_pruning is not True else {}),
                            **({"color_ccd_method": color_ccd_method} if color_ccd_method != "direct_rounding" else {}),
                            **({"color_ccd_accept_uncertified": True} if color_ccd_accept_uncertified else {}),
                            **({"enable_color_ccd_contact_forces": True} if enable_color_ccd_contact_forces else {}),
@@ -293,7 +294,10 @@ def run_own(arguments, *, enable_planar_dat=True, enable_broad_phase_boxes=False
             solver.check_status()
             coloring = getattr(solver, "barrier_coloring", None) if enable_barrier_coloring else None
             if coloring is not None:
-                print(json.dumps({"barrier_coloring_statistics": coloring.statistics()}), flush=True)
+                report = {"barrier_coloring_statistics": coloring.statistics()}
+                if enable_color_ccd:
+                    report["motion_box_pruning_enabled"] = motion_box_pruning
+                print(json.dumps(report), flush=True)
         return 0
     finally:
         newton.solvers.SolverVBD = original_solver

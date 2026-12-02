@@ -232,6 +232,8 @@ class ColorContactForces:
         if self.n == 0 or self.graph.capacity == 0:
             return
         g, c = self.graph, self.color_ccd
+        if c.motion_box_pruning and self.context.parameters.d_hat > c.box_pruning_gap:
+            raise ValueError("Contact distance exceeds the radius used to prune the current movement boxes")
         self.pending_count.zero_()
         wp.launch(self.kernel, c.workers,
                   [q, previous_q, self.model.tri_indices, self.model.edge_indices,

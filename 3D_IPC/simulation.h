@@ -140,6 +140,7 @@ inline SolverResult advance_one_frame_rb(DeformedState& state, const RefMesh& re
     validate_jacobi_level_based_ccd_scene(ref_mesh, params);
     if (params.use_jacobi_level_based_ccd)
         throw std::invalid_argument("advance_one_frame_rb does not support Jacobi level-based CCD; use a deformable frame driver");
+    if (params.use_colored_ccd_guess_level_based) params.validate_colored_ccd_guess_parameters();
     SolverResult agg;
     const double dt = params.dt();
     broad_phase.invalidate_mesh_topology();
@@ -150,12 +151,13 @@ inline SolverResult advance_one_frame_rb(DeformedState& state, const RefMesh& re
         if (driven_params) driven_params->rigid_pin_time =
             ((frame_index - 1) * params.substeps + sub + 1) * dt;
         const SimParams& active_params = driven_params ? *driven_params : params;
-        // Start at the previous pose with zero displacement/angular increment.
-        // Physical velocities remain in state and still drive rigid inertia.
+        // The predictor modifies only the initial solver iterate.
         std::vector<Vec3> x_com_new = state.x_coms;
         std::vector<Vec4> q_new = state.orientations;
         std::vector<Vec3> omega_new(state.omega.size(), Vec3::Zero());
 
+        const bool predict_rigid = params.use_colored_ccd_guess_level_based
+            && !params.use_dat && !params.use_ogc && params.colored_ccd_guess_iters > 0;
         std::vector<Vec3> accepted_rigid_positions;
         SolverResult sub_result;
         if (params.use_dat) {
@@ -171,7 +173,7 @@ inline SolverResult advance_one_frame_rb(DeformedState& state, const RefMesh& re
         } else {
             sub_result = global_gauss_seidel_solver_rb(ref_mesh, state,
                 active_params, x_com_new, q_new, omega_new,
-                active_params.use_simd ? &accepted_rigid_positions : nullptr,
+                (active_params.use_simd || predict_rigid) ? &accepted_rigid_positions : nullptr,
                 &broad_phase);
         }
         accumulate_solver_result(agg, sub_result, sub == 0);
@@ -180,7 +182,7 @@ inline SolverResult advance_one_frame_rb(DeformedState& state, const RefMesh& re
             return agg;
 
         commit_rigid_body_solver_state(ref_mesh, state, x_com_new, q_new, omega_new, dt,
-            (active_params.use_dat || active_params.use_simd)
+            (active_params.use_dat || active_params.use_simd || predict_rigid)
                 ? &accepted_rigid_positions : nullptr);
 
         if (on_substep) {
@@ -242,16 +244,15 @@ inline SolverResult advance_one_frame_general(
                 xhat[node] = state.deformed_positions[node];
         }
 
-        // DAT/OGC filter their inertial predictors internally. Start their
-        // input iterate at the physical previous configuration and retain xhat.
-        // The opt-in guess moves cloth/solid nodes only. Rigid proxies remain
-        // at their previous positions and participate as fixed CCD obstacles;
-        // COM/orientation are left to the general solver. Legacy particle
-        // guesses remain disabled here because they do not preserve rigidity.
         std::vector<Vec3> xnew = state.deformed_positions;
-        if (!params.use_dat && !params.use_jacobi_level_based_ccd
-            && (params.use_colored_ccd_guess || params.use_colored_ccd_guess_level_based)
-            && !params.use_ogc) {
+        std::vector<Vec3> x_com_new = state.x_coms;
+        std::vector<Vec4> q_new = state.orientations;
+        std::vector<Vec3> omega_new(state.omega.size(), Vec3::Zero());
+        const bool gs_guess = !params.use_dat && !params.use_ogc && !params.use_jacobi_level_based_ccd;
+        // With rigid bodies the general solver predicts the joint particle/body
+        // iterate once it has all generalized coordinates and surface positions.
+        if (gs_guess && (params.use_colored_ccd_guess || (params.use_colored_ccd_guess_level_based
+            && ref_mesh.rb_nodes.empty()))) {
             std::vector<Vec3> intended_displacement(nv, Vec3::Zero());
             for (int node = 0; node < nv; ++node) {
                 if (ref_mesh.node_to_rb[node] < 0) {
@@ -267,10 +268,6 @@ inline SolverResult advance_one_frame_general(
                 intended_displacement, ref_mesh, params, params.colored_ccd_guess_iters,
                 &broad_phase, nullptr, &xnew);
         }
-        std::vector<Vec3> x_com_new = state.x_coms;
-        std::vector<Vec4> q_new = state.orientations;
-        std::vector<Vec3> omega_new(state.omega.size(), Vec3::Zero());
-
         SolverResult substep_result;
         if (params.use_dat)
             substep_result = global_gauss_seidel_solver_dat(ref_mesh, state, adj, pins,

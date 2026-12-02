@@ -5139,7 +5139,7 @@ TEST(ChainNetBallExample, RebuildClearsDeformableDataPinsAndAnalyticColliders) {
     EXPECT_TRUE(params.sdf_spheres.empty());
     EXPECT_FALSE(params.use_ccd_guess);
     EXPECT_FALSE(params.use_colored_ccd_guess);
-    EXPECT_FALSE(params.use_colored_ccd_guess_level_based);
+    EXPECT_TRUE(params.use_colored_ccd_guess_level_based);
     EXPECT_TRUE(params.use_ogc);
 }
 
@@ -5939,7 +5939,7 @@ TEST(RigidObjectsInBoxExample, ThreeHundredMixedBodiesStartSeparatedAboveOneOpen
     EXPECT_TRUE(params.sdf_spheres.empty());
     EXPECT_FALSE(params.use_ccd_guess);
     EXPECT_FALSE(params.use_colored_ccd_guess);
-    EXPECT_FALSE(params.use_colored_ccd_guess_level_based);
+    EXPECT_TRUE(params.use_colored_ccd_guess_level_based);
     EXPECT_TRUE(params.use_ogc);
     // Preserve the explicit solver choice, then reject this unsupported rigid
     // scene in the driver before changing state or publishing any substep.

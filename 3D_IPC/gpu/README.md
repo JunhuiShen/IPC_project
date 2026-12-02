@@ -302,6 +302,21 @@ vertex does not shorten unrelated vertices in its color. CCD clips actual
 VBD updates. By default, contact forces, friction, SDF terms and planar DAT
 limits remain off. The material local solve and combined color order are unchanged.
 
+With `--color-ccd`, motion-box pruning is enabled by default. At each box
+refresh, the solver uses the full BVH candidate list to color the vertices.
+It then tests each point–triangle and edge–edge pair along the direction
+between its closest points, projecting the four vertices' entire motion boxes
+in binary64. If the projected gap exceeds the required clearance plus a
+roundoff allowance, the pair stays out of the per-color CCD, barrier and
+friction work lists until the next refresh. Inconclusive pairs stay in the
+lists. The level-based predictor uses its own candidates.
+
+Add `--no-motion-box-pruning` to the same command to run with the full
+per-color pair lists or to resume a native-scene color-CCD checkpoint created
+before pruning was introduced. The trajectory exporter accepts the same flag
+and records `motion_box_pruning_enabled` in its JSON metadata. For native
+scenes the setting appears in `solver_configuration.color_ccd.motion_box_pruning`.
+
 For experiments with `--color-ccd-method plane`, add
 `--color-ccd-accept-uncertified` to publish the original box-clamped proposal
 when per-color CCD would leave a vertex stationary. Certified partial steps

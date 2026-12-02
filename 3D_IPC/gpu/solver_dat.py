@@ -230,7 +230,8 @@ class SolverDAT(SolverVBD):
                  contact_precision='float32',enable_planar_dat=True,enable_broad_phase_boxes=False,
                  enable_barrier_coloring=False,enable_color_ccd=False,
                  enable_color_ccd_contact_forces=False,color_ccd_method='direct_rounding',
-                 color_ccd_accept_uncertified=False,local_solve='native',local_solve_damping=None,**stock_options):
+                 color_ccd_accept_uncertified=False,motion_box_pruning=True,
+                 local_solve='native',local_solve_damping=None,**stock_options):
         if local_solve not in ('native','cpu_fp32'):
             raise ValueError("local_solve must be 'native' or 'cpu_fp32'")
         self.local_solve=local_solve
@@ -240,6 +241,8 @@ class SolverDAT(SolverVBD):
             raise ValueError(f'color_ccd_method={color_ccd_method} requires enable_color_ccd=True')
         if not isinstance(color_ccd_accept_uncertified, bool):
             raise TypeError('color_ccd_accept_uncertified must be a bool')
+        if not isinstance(motion_box_pruning, bool):
+            raise TypeError('motion_box_pruning must be a bool')
         if color_ccd_accept_uncertified and (not enable_color_ccd or color_ccd_method != 'plane'):
             raise ValueError("color_ccd_accept_uncertified requires enable_color_ccd=True and color_ccd_method='plane'")
         if not isinstance(enable_color_ccd_contact_forces,bool):
@@ -364,7 +367,8 @@ class SolverDAT(SolverVBD):
             if enable_color_ccd:
                 from .dat_color_ccd import ColorCcd
                 self.color_ccd=ColorCcd(model,self.broad_phase_boxes,self.barrier_coloring,self.error,
-                                        method=color_ccd_method, accept_uncertified=color_ccd_accept_uncertified)
+                                        method=color_ccd_method, accept_uncertified=color_ccd_accept_uncertified,
+                                        motion_box_pruning=motion_box_pruning)
                 if enable_color_ccd_contact_forces:
                     from .dat_color_contacts import ColorContactForces
                     self.color_contact_forces=ColorContactForces(
@@ -479,7 +483,8 @@ class SolverDAT(SolverVBD):
         if enable_color_ccd:
             self.configuration['color_ccd'].update({
                 'method':color_ccd_method,'precision':'float32','gap_floor':LINEAR_CCD_GAP_FLOOR,
-                'reduction':'per-vertex atomic minimum over all incident current-color pairs',
+                'reduction':'per-vertex atomic minimum over scheduled incident current-color pairs',
+                'motion_box_pruning':motion_box_pruning,
                 'accept_uncertified':color_ccd_accept_uncertified,
                 'uncertain_policy':('publish the box-clamped proposal when CCD leaves the vertex stationary'
                     if color_ccd_accept_uncertified else 'rounded-endpoint certificate or stationary update'),

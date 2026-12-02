@@ -51,6 +51,7 @@ def _source_hashes(root):
         "gpu/dat_initial_guess.py", "gpu/initial_guess_schedule.py",
         "gpu/dat_energies.py", "gpu/broad_phase_boxes.py", "gpu/barrier_coloring.py",
         "gpu/dat_color_schedule.py", "gpu/dat_color_ccd.py", "gpu/dat_color_contacts.py",
+        "gpu/contact_box_pruning.py", "gpu/original_contact.cuh",
         "gpu/contact.py", "gpu/contact.cuh", "gpu/contact_exact.cuh",
         "gpu/solver.py",
         "gpu/ccd.py", "gpu/ccd.cuh", "gpu/ccd_fp32.cuh", "gpu/ccd_plane_fp32.cuh", "gpu/ccd_direct_fp32.cuh",
@@ -96,6 +97,8 @@ def main(argv=None):
                         help="with --variant own --no-planar-dat --build-broad-phase-boxes, color candidate pairs and use combined colors for VBD sweeps")
     parser.add_argument("--color-ccd", action="store_true",
                         help="with --variant own --no-planar-dat --build-broad-phase-boxes --color-barrier-pairs, clip actual VBD color updates with independent per-vertex FP32 CCD")
+    parser.add_argument("--motion-box-pruning", action=argparse.BooleanOptionalAction,
+                        help="with --color-ccd, skip pairs certified separated throughout their motion boxes (default: enabled)")
     parser.add_argument("--color-ccd-method", choices=("direct_rounding", "direct_rounding_multi_axis", "motion_projection", "plane"), default="direct_rounding",
                         help="per-color CCD acceptance, independent of initial-guess --ccd-method (default: direct_rounding)")
     parser.add_argument("--color-ccd-accept-uncertified", action="store_true",
@@ -132,6 +135,8 @@ def main(argv=None):
         parser.error("--color-ccd requires --variant own --no-planar-dat --build-broad-phase-boxes --color-barrier-pairs")
     if args.color_ccd_method != "direct_rounding" and not args.color_ccd:
         parser.error(f"--color-ccd-method {args.color_ccd_method} requires --color-ccd")
+    if args.motion_box_pruning is not None and not args.color_ccd:
+        parser.error("Motion-box pruning options require --color-ccd")
     if args.color_ccd_accept_uncertified and (not args.color_ccd or args.color_ccd_method != "plane"):
         parser.error("--color-ccd-accept-uncertified requires --color-ccd --color-ccd-method plane")
     if args.color_ccd_contact_forces and not args.color_ccd:
@@ -143,6 +148,7 @@ def main(argv=None):
         parser.error("contact capacities must be positive integers")
     collision_processing_enabled = not (args.no_planar_dat or args.no_collisions)
     solver_collision_processing_enabled = collision_processing_enabled or args.color_ccd
+    motion_box_pruning_enabled = args.color_ccd and args.motion_box_pruning is not False
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root))
     import gpu
@@ -192,6 +198,7 @@ def main(argv=None):
                                    enable_broad_phase_boxes=args.build_broad_phase_boxes,
                                    enable_barrier_coloring=args.color_barrier_pairs,
                                    enable_color_ccd=args.color_ccd,
+                                   **({"motion_box_pruning": args.motion_box_pruning} if args.motion_box_pruning is not None else {}),
                                    **({"color_ccd_method": args.color_ccd_method} if args.color_ccd_method != "direct_rounding" else {}),
                                    **({"color_ccd_accept_uncertified": True} if args.color_ccd_accept_uncertified else {}),
                                    **({"enable_color_ccd_contact_forces": True} if args.color_ccd_contact_forces else {}),
@@ -235,6 +242,7 @@ def main(argv=None):
                           "combined_coloring_enabled": args.color_barrier_pairs,
                           "use_colors_for_sweeps": args.color_barrier_pairs,
                           "color_ccd_enabled": args.color_ccd,
+                          "motion_box_pruning_enabled": motion_box_pruning_enabled,
                           "color_ccd_contact_forces_enabled": args.color_ccd_contact_forces,
                           "mesh_collision_energies_enabled": barrier_enabled,
                           "friction_enabled": friction_enabled,
@@ -305,6 +313,7 @@ def main(argv=None):
             "combined_coloring_enabled": args.color_barrier_pairs,
             "use_colors_for_sweeps": args.color_barrier_pairs,
             "color_ccd_enabled": args.color_ccd,
+            "motion_box_pruning_enabled": motion_box_pruning_enabled,
             "color_ccd_contact_forces_enabled": args.color_ccd_contact_forces,
             "color_ccd_method": args.color_ccd_method if args.color_ccd else None,
             "color_ccd_accept_uncertified": args.color_ccd_accept_uncertified,

@@ -67,3 +67,12 @@ std::vector<Vec3> collision_colored_ccd_initial_guess_level_based(
     const RefMesh& ref_mesh, const SimParams& params, int ccd_iterations,
     BroadPhase* scratch_broad_phase = nullptr, ColoredCCDGuessTrace* trace = nullptr,
     std::vector<Vec3>* recycled_result = nullptr);
+
+// CPU Gauss-Seidel predictor for rigid and mixed scenes. deformable_targets holds
+// unscaled xhat (can be empty for rigid-only). Translation sweeps precede swept
+// rotational CCD from the previous orientation using the physical angular velocity.
+void collision_colored_ccd_initial_guess_rigid_level_based(
+    const RefMesh& mesh, const DeformedState& state, const SimParams& params,
+    const std::vector<Vec3>& deformable_targets, std::vector<Vec3>& positions,
+    std::vector<Vec3>& centers, std::vector<Vec4>& orientations,
+    std::vector<Vec3>& angular_iterates, BroadPhase& phase);

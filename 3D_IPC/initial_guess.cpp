@@ -1,4 +1,4 @@
-#include "initial_guess.h"
+#include "initial_guess_internal.h"
 
 #include "broad_phase.h"
 #include "ccd.h"
@@ -36,7 +36,7 @@ static ColoredCCDGuessWorkspace& colored_ccd_guess_workspace() {
 
 struct ColoredCCDLevelGuessWorkspace {
     std::vector<double> first_sweep_movement;
-    std::vector<int> levels, colors, component, queue, ordered_vertices, level_order_scratch;
+    std::vector<int> levels, colors, ordered_vertices, level_order_scratch;
     std::vector<std::size_t> group_offsets, level_offsets;
 };
 
@@ -79,15 +79,15 @@ static void finish_colored_guess_trace_sweep(ColoredCCDGuessTrace& trace,
             trace.first_sweep_movement[vertex] = (positions[vertex] - initial[vertex]).stableNorm();
 }
 
-static void discard_separated_guess_contacts(BroadPhase& broad_phase,
-    const std::vector<Vec3>& x, bool parallel, ColoredCCDGuessWorkspace& workspace,
-    double minimum_separation, bool exact_computation_fallback,
-    bool exact_computation_fallback_2) {
+void prune_guess_contacts(BroadPhase& broad_phase, const std::vector<Vec3>& x,
+    const SimParams& params, double minimum_separation,
+    std::vector<std::vector<int>>* body_nt, std::vector<std::vector<int>>* body_ss) {
+    auto& workspace = colored_ccd_guess_workspace();
     const auto& cache = broad_phase.cache();
     workspace.nt_separated.resize(cache.nt_pairs.size());
     workspace.ss_separated.resize(cache.ss_pairs.size());
     const std::size_t count = cache.nt_pairs.size() + cache.ss_pairs.size();
-    #pragma omp parallel for schedule(static) if(parallel && count >= 128)
+    #pragma omp parallel for schedule(static) if(params.use_parallel && count >= 128)
     for (std::size_t entry = 0; entry < count; ++entry) {
         const bool segment = entry >= cache.nt_pairs.size();
         const std::size_t index = segment ? entry - cache.nt_pairs.size() : entry;
@@ -107,11 +107,11 @@ static void discard_separated_guess_contacts(BroadPhase& broad_phase,
         }
         auto& separated = segment ? workspace.ss_separated : workspace.nt_separated;
         separated[index] = solver_detail::contact_boxes_separated(
-            positions, boxes, segment, minimum_separation, exact_computation_fallback,
-            exact_computation_fallback_2);
+            positions, boxes, segment, minimum_separation, params.exact_computation_fallback,
+            params.exact_computation_fallback_2);
     }
     broad_phase.discard_separated_contact_incidence(
-        workspace.nt_separated, workspace.ss_separated, parallel);
+        workspace.nt_separated, workspace.ss_separated, params.use_parallel, body_nt, body_ss);
 }
 
 static double guess_point_triangle_distance(
@@ -198,6 +198,19 @@ static void preserve_guess_separation(const BroadPhase::Cache& cache,
         }
     }
     x[vertex] = best;
+}
+
+int advance_colored_guess_vertex(const BroadPhase& phase, std::vector<Vec3>& positions,
+    int vertex, const Vec3& target, const SimParams& params, std::vector<double>& required_distances) {
+    const Vec3 before = positions[vertex];
+    const double step = per_vertex_safe_step(phase, positions, vertex, target, 0.9, true, false,
+        nullptr, params.exact_computation_fallback, params.exact_computation_fallback_2,
+        params.ccd_exact_step_bound);
+    if (!params.exact_computation_fallback && step > 0.0)
+        preserve_guess_separation(phase.cache(), positions, vertex, before, required_distances);
+    const bool moved = (positions[vertex].array() != before.array()).any();
+    const bool reached = (target - positions[vertex]).squaredNorm() < 1e-28;
+    return (moved ? 1 : 0) | (reached ? 0 : 2);
 }
 
 std::vector<Vec3> collision_colored_ccd_initial_guess(
@@ -304,9 +317,7 @@ std::vector<Vec3> collision_colored_ccd_initial_guess(
     // A supporting-plane certificate covers every position in all four swept
     // boxes, so these pairs need neither read dependencies nor gap/CCD queries.
     // Checking just their current distances would not justify this pruning.
-    discard_separated_guess_contacts(broad_phase, x, params.use_parallel, workspace,
-        minimum_separation, params.exact_computation_fallback,
-        params.exact_computation_fallback_2);
+    prune_guess_contacts(broad_phase, x, params, minimum_separation);
     auto& contact_adjacency = workspace.contact_adjacency;
     auto& color_groups = workspace.color_groups;
     build_contact_adj(broad_phase.cache(), nv, contact_adjacency);
@@ -352,19 +363,8 @@ std::vector<Vec3> collision_colored_ccd_initial_guess(
                 for (int index = 0; index < static_cast<int>(group.size()); ++index) {
                     const int vertex = group[index];
                     if (is_rigid(vertex)) continue;
-                    const Vec3 before = xnew[vertex];
-                    const double step = per_vertex_safe_step(broad_phase, xnew, vertex, targets[vertex],
-                        /*safety=*/0.9, /*clip_ccd=*/true, /*cooperative=*/false, nullptr,
-                        params.exact_computation_fallback, params.exact_computation_fallback_2,
-                        params.ccd_exact_step_bound);
-                    if (!params.exact_computation_fallback && step > 0.0)
-                        preserve_guess_separation(broad_phase.cache(), xnew,
-                            vertex, before, required_distances);
-                    if ((xnew[vertex].array() != before.array()).any()) sweep_status |= 1;
-                    // Predictor convergence tolerance only; safe_step itself
-                    // still allows smaller, representable separating updates.
-                    if (!((targets[vertex] - xnew[vertex]).squaredNorm() < 1e-28))
-                        sweep_status |= 2;
+                    sweep_status |= advance_colored_guess_vertex(broad_phase, xnew, vertex,
+                        targets[vertex], params, required_distances);
                 }
                 if (trace) {
                     #pragma omp single
@@ -393,6 +393,52 @@ std::vector<Vec3> collision_colored_ccd_initial_guess(
         }
     }
     return xnew;
+}
+
+void build_colored_guess_levels(const std::vector<std::vector<int>>& adjacency,
+    const std::vector<double>& movement, std::vector<int>& levels) {
+    static thread_local std::vector<int> component;
+    static thread_local std::vector<int> queue;
+    levels.assign(movement.size(), -2); // -2: undiscovered; -1: component found, no level yet.
+    for (int start = 0; start < static_cast<int>(movement.size()); ++start) {
+        if (levels[start] != -2) continue;
+        component.clear();
+        component.push_back(start);
+        levels[start] = -1;
+        for (std::size_t head = 0; head < component.size(); ++head) {
+            for (const int neighbor : adjacency[component[head]]) {
+                if (levels[neighbor] != -2) continue;
+                levels[neighbor] = -1;
+                component.push_back(neighbor);
+            }
+        }
+
+        // Trial absolute distance moved, not intended distance or remaining
+        // distance. Seed every exact tie. Each disconnected component needs
+        // its own seeds, including components with zero first-sweep movement.
+        double largest_movement = -1.0;
+        for (const int vertex : component)
+            largest_movement = std::max(largest_movement, movement[vertex]);
+        queue.clear();
+        for (const int vertex : component) {
+            if (movement[vertex] >= 0.0 && movement[vertex] == largest_movement) {
+                levels[vertex] = 0;
+                queue.push_back(vertex);
+            }
+        }
+        if (queue.empty()) { // Entirely rigid component: no updates to schedule.
+            for (const int vertex : component) levels[vertex] = 0;
+            continue;
+        }
+        for (std::size_t head = 0; head < queue.size(); ++head) {
+            const int vertex = queue[head];
+            for (const int neighbor : adjacency[vertex]) {
+                if (levels[neighbor] != -1) continue;
+                levels[neighbor] = levels[vertex] + 1;
+                queue.push_back(neighbor);
+            }
+        }
+    }
 }
 
 std::vector<Vec3> collision_colored_ccd_initial_guess_level_based(
@@ -449,49 +495,9 @@ std::vector<Vec3> collision_colored_ccd_initial_guess_level_based(
             adjacency[neighbor].push_back(vertex);
 
     auto& levels = workspace.levels;
-    auto& component = workspace.component;
-    auto& queue = workspace.queue;
-    levels.assign(x.size(), -2); // -2: undiscovered; -1: component found, no level yet.
-    for (int start = 0; start < nv; ++start) {
-        if (levels[start] != -2) continue;
-        component.clear();
-        component.push_back(start);
-        levels[start] = -1;
-        for (std::size_t head = 0; head < component.size(); ++head) {
-            for (const int neighbor : adjacency[component[head]]) {
-                if (levels[neighbor] != -2) continue;
-                levels[neighbor] = -1;
-                component.push_back(neighbor);
-            }
-        }
-
-        // Trial absolute distance moved, not intended distance or remaining
-        // distance. Seed every exact tie. Each disconnected component needs
-        // its own seeds, including components with zero first-sweep movement.
-        double largest_movement = -1.0;
-        for (const int vertex : component)
-            if (!is_rigid(vertex))
-                largest_movement = std::max(largest_movement, movement[vertex]);
-        queue.clear();
-        for (const int vertex : component) {
-            if (!is_rigid(vertex) && movement[vertex] == largest_movement) {
-                levels[vertex] = 0;
-                queue.push_back(vertex);
-            }
-        }
-        if (queue.empty()) { // Entirely rigid component: no updates to schedule.
-            for (const int vertex : component) levels[vertex] = 0;
-            continue;
-        }
-        for (std::size_t head = 0; head < queue.size(); ++head) {
-            const int vertex = queue[head];
-            for (const int neighbor : adjacency[vertex]) {
-                if (levels[neighbor] != -1) continue;
-                levels[neighbor] = levels[vertex] + 1;
-                queue.push_back(neighbor);
-            }
-        }
-    }
+    for (int vertex = 0; vertex < nv; ++vertex)
+        if (is_rigid(vertex)) movement[vertex] = -1.0;
+    build_colored_guess_levels(adjacency, movement, levels);
 
     // Start with the trial's scheduled color order. A stable level sort retains
     // color order inside each level and, in exact-fallback mode, the original
@@ -565,17 +571,8 @@ std::vector<Vec3> collision_colored_ccd_initial_guess_level_based(
                         for (std::size_t index = group_offsets[group];
                              index < group_offsets[batch_end]; ++index) {
                             const int vertex = ordered_vertices[index];
-                            const Vec3 before = xnew[vertex];
-                            const double step = per_vertex_safe_step(broad_phase, xnew, vertex, targets[vertex],
-                                /*safety=*/0.9, /*clip_ccd=*/true, /*cooperative=*/false, nullptr,
-                                params.exact_computation_fallback, params.exact_computation_fallback_2,
-                                params.ccd_exact_step_bound);
-                            if (!params.exact_computation_fallback && step > 0.0)
-                                preserve_guess_separation(broad_phase.cache(), xnew,
-                                    vertex, before, required_distances);
-                            if ((xnew[vertex].array() != before.array()).any()) sweep_status |= 1;
-                            if (!((targets[vertex] - xnew[vertex]).squaredNorm() < 1e-28))
-                                sweep_status |= 2;
+                            sweep_status |= advance_colored_guess_vertex(broad_phase, xnew, vertex,
+                                targets[vertex], params, required_distances);
                         }
                     } // Implicit barrier publishes updates before the next group.
                     group = batch_end - 1;
@@ -588,17 +585,8 @@ std::vector<Vec3> collision_colored_ccd_initial_guess_level_based(
                 for (std::size_t index = group_offsets[group];
                      index < group_offsets[group + 1]; ++index) {
                     const int vertex = ordered_vertices[index];
-                    const Vec3 before = xnew[vertex];
-                    const double step = per_vertex_safe_step(broad_phase, xnew, vertex, targets[vertex],
-                        /*safety=*/0.9, /*clip_ccd=*/true, /*cooperative=*/false, nullptr,
-                        params.exact_computation_fallback, params.exact_computation_fallback_2,
-                        params.ccd_exact_step_bound);
-                    if (!params.exact_computation_fallback && step > 0.0)
-                        preserve_guess_separation(broad_phase.cache(), xnew,
-                            vertex, before, required_distances);
-                    if ((xnew[vertex].array() != before.array()).any()) sweep_status |= 1;
-                    if (!((targets[vertex] - xnew[vertex]).squaredNorm() < 1e-28))
-                        sweep_status |= 2;
+                    sweep_status |= advance_colored_guess_vertex(broad_phase, xnew, vertex,
+                        targets[vertex], params, required_distances);
                 }
                 if (trace) {
                     #pragma omp single

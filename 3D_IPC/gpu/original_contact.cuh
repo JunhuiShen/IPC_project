@@ -128,11 +128,11 @@ IPC_ORIGINAL_CONTACT_HD inline double fused_subtract_product(
 #endif
 }
 
-// A separately rounded right product and one fused left product. Keep this
-// rounding boundary local to the Hessian recomputation: its legacy internal
-// parameters can differ from the public distance feature's stored s and t.
-IPC_ORIGINAL_CONTACT_HD inline double hessian_product_difference(
+// The optional contraction applies only to the left product.
+template<bool FuseLeft>
+IPC_ORIGINAL_CONTACT_HD inline double product_difference(
         double left_a, double left_b, double right_a, double right_b) {
+    if constexpr (!FuseLeft) return left_a * left_b - right_a * right_b;
     const double right_product = right_a * right_b;
 #if defined(__CUDACC__)
     return ::fma(left_a, left_b, -right_product);
@@ -488,6 +488,10 @@ IPC_ORIGINAL_CONTACT_HD inline int classify_segment_parameters(
     return EeInterior;
 }
 
+// The CPU box-pruning benchmark contracts the left products of the three
+// Gram/numerator differences. Preserve the original contact evaluator's
+// rounding unless the caller explicitly requests that witness direction.
+template<bool FuseWitnessProducts = false>
 IPC_ORIGINAL_CONTACT_HD inline void segment_segment_distance_fast(
         const double x[4][3], double eps, EeGeometry& out) {
     const double* x1 = x[0];
@@ -505,11 +509,11 @@ IPC_ORIGINAL_CONTACT_HD inline void segment_segment_distance_fast(
     const double C = dot3(b, b);
     const double D = dot3(a, c);
     const double E = dot3(b, c);
-    const double Delta = A * C - B * B;
+    const double Delta = product_difference<FuseWitnessProducts>(A, C, B, B);
 
     if (Delta > eps * eps) {
-        const double s_unc = (B * E - C * D) / Delta;
-        const double t_unc = (A * E - B * D) / Delta;
+        const double s_unc = product_difference<FuseWitnessProducts>(B, E, C, D) / Delta;
+        const double t_unc = product_difference<FuseWitnessProducts>(A, E, B, D) / Delta;
         if (s_unc >= 0.0 && s_unc <= 1.0
                 && t_unc >= 0.0 && t_unc <= 1.0) {
             out.s = s_unc;
@@ -1270,7 +1274,7 @@ IPC_ORIGINAL_CONTACT_HD inline void segment_segment_hessian(
             // The production CPU Hessian oracle requires this contracted
             // internal zeta. Preserve the independently computed public
             // distance/feature and its legacy delta without substitution.
-            const double zeta = hessian_product_difference(A, E, B, D);
+            const double zeta = product_difference<true>(A, E, B, D);
             const double s_val = nu / Delta;
             const double t_val = zeta / Delta;
 
