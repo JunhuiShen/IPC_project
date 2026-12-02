@@ -246,6 +246,8 @@ set(IPC_SIMULATION_SOURCES
     example.cpp
     grid_coloring.cpp
     initial_guess.cpp
+    rigid_initial_guess.cpp
+    rigid_guess_pose.cpp
     jacobi_step.cpp
     io.cpp
     make_shape.cpp
@@ -356,6 +358,7 @@ if(BUILD_TESTING)
         grid_coloring_test
         grid_contact_scheduling_test
         initial_guess_test
+        rigid_initial_guess_test
         exact_computation_fallback_test
         io_test
         ipc_math_test

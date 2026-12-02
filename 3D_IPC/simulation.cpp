@@ -210,10 +210,10 @@ int main(int argc, char** argv) {
     }
     if (!params.use_dat && !params.use_ogc && !params.use_jacobi_level_based_ccd
         && (params.use_colored_ccd_guess || params.use_colored_ccd_guess_level_based)) {
-        if (!has_deformable)
+        if (!has_deformable && !params.use_colored_ccd_guess_level_based)
             std::cout << "Colored CCD initial guess: ignored for rigid-only scenes\n";
         else {
-            std::cout << "Deformable initial guess: "
+            std::cout << "Initial guess: "
                       << (params.use_colored_ccd_guess_level_based
                           ? "level-based collision-colored linear CCD" : "collision-colored linear CCD");
             if (params.colored_ccd_guess_fraction == 1.0)
@@ -224,7 +224,10 @@ int main(int argc, char** argv) {
             std::cout << ", sweeps=" << params.colored_ccd_guess_iters;
             if (params.use_colored_ccd_guess_level_based && params.colored_ccd_guess_iters > 0)
                 std::cout << " (plus one discarded trial sweep)";
-            std::cout << (has_rigid ? " (rigid bodies unchanged during guess)" : "") << "\n";
+            if (has_rigid) std::cout << (params.use_colored_ccd_guess_level_based
+                ? " (body translations use one step per body, followed by rotational CCD from omega_n)"
+                : " (rigid bodies fixed during guess)");
+            std::cout << "\n";
         }
     }
     if (!params.use_dat && !params.use_jacobi_level_based_ccd

@@ -288,15 +288,23 @@ OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=ACTIVE OMP_PROC_BIND=spread
   --format geo --outdir twisting_cloth_output
 ```
 
-Two separate flags select collision-colored initial guesses for cloth/solid
-vertices, keeping rigid bodies fixed during the guess:
+Two flags select the collision-colored initial guess for Gauss–Seidel.
 
-- `--use_colored_ccd_guess true`: original color-ordered CCD sweeps.
+- `--use_colored_ccd_guess true`: original color-ordered CCD sweeps of deformable vertices with rigid bodies held fixed.
 - `--use_colored_ccd_guess_level_based true`: one discarded original-colored
   trial sweep builds fixed collision-graph levels, then actual updates restart
   at the current positions and proceed by level, then color.
 
-Both flags default to `false`; enable only one (enabling both is an error).
+In CPU rigid-only and mixed scenes the level-based predictor treats a rigid
+body as one block. Its translation target is the previous center of mass plus
+`colored_ccd_guess_fraction * dt * v_com`. Mesh contacts limit the whole body's
+translation. After the translation sweeps, the predictor rotates each eligible
+body around its accepted center using the previous angular velocity and
+rotational CCD. The fraction scales translation only. Each body's update mode
+determines which components can move.
+
+To select the level-based predictor on the command line, pass
+`--use_colored_ccd_guess false --use_colored_ccd_guess_level_based true`.
 `--colored_ccd_guess_iters N` sets the maximum number of actual updating sweeps
 for either method (default `10`). The level-based trial is additional and does
 not count toward `N`; `N=0` skips both the trial and updates. Both methods stop
@@ -310,8 +318,7 @@ or the Jacobi CCD solver. `--use_ogc` selects the
 dedicated cloth/solid solver; rigid and rigid/deformable mixed scenes are
 rejected.
 In [example.cpp](example.cpp), Example 12 caps `d_hat` at 2 mm (or 45% of the
-nominal shortest edge, if smaller); rigid-only Examples 16–18 disable cloth
-initial guesses.
+nominal shortest edge, if smaller).
 
 ## Output and restart
 

@@ -2401,7 +2401,6 @@ void build_chain_net_ball_example(
     params.sdf_spheres.clear();
     params.use_ccd_guess = false;
     params.use_colored_ccd_guess = false;
-    params.use_colored_ccd_guess_level_based = false;
 
     auto append_link = [&](const Vec3& position, const Vec4& orientation,
                            const bool fixed) {
@@ -2779,7 +2778,6 @@ void build_rigid_objects_in_box_example(
     params.sdf_spheres.clear();
     params.use_ccd_guess = false;
     params.use_colored_ccd_guess = false;
-    params.use_colored_ccd_guess_level_based = false;
 
     constexpr double inside_half_x = 6.4;
     constexpr double inside_half_z = 4.0;
@@ -3009,7 +3007,7 @@ void build_bike_chain_example(
     params.gravity = gravity;
     params.d_hat = args.d_hat;
     params.sdf_planes.clear(); params.sdf_cylinders.clear(); params.sdf_spheres.clear();
-    params.use_ccd_guess = params.use_colored_ccd_guess = params.use_colored_ccd_guess_level_based = false;
+    params.use_ccd_guess = params.use_colored_ccd_guess = false;
     for (const auto& pose : poses) {
         const std::string mesh = (directory / pose.mesh).string();
         std::vector<Vec3> positions;

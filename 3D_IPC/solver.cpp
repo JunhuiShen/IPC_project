@@ -3715,8 +3715,14 @@ SolverResult global_gauss_seidel_solver_rb(const RefMesh& ref_mesh, const Deform
     // The caller supplies the initial collision-free configuration, with
     // omega_new storing the rotation increment from q_n. The previous physical
     // angular velocity remains in state.omega and enters the inertial energy.
+    if (params.use_colored_ccd_guess_level_based && params.colored_ccd_guess_iters > 0) {
+        BroadPhase local_phase;
+        collision_colored_ccd_initial_guess_rigid_level_based(ref_mesh, state, params,
+            {}, workspace.positions, x_com_new, q_new, omega_new, scratch ? *scratch : local_phase);
+    } else {
+        rb_solver::construct_current_rigid_node_positions(ref_mesh, state, x_com_new, omega_new, dt, workspace.positions);
+    }
     workspace.substep_start_coms = x_com_new;
-    rb_solver::construct_current_rigid_node_positions(ref_mesh, state, x_com_new, omega_new, dt, workspace.positions);
 
     double initial_residual = 0.0;
 
@@ -3935,6 +3941,26 @@ SolverResult global_gauss_seidel_solver_general(
         }
     }
 
+    const double dt = params.dt();
+    // Preserve the exact proxy coordinates accepted by CCD, including rounded
+    // translations. Callers supplying only a generalized pose need reconstruction.
+    if (num_rbs > 0 && params.use_colored_ccd_guess_level_based && params.colored_ccd_guess_iters > 0) {
+        collision_colored_ccd_initial_guess_rigid_level_based(ref_mesh, state, params, xhat,
+            xnew, x_com_new, q_new, omega_new, broad_phase);
+    } else {
+        parallel_body_setup(num_rbs, params.use_parallel && num_rbs >= 8, [&](int rb) {
+            const Vec4 orientation = updates_rigid_orientation(
+                                         ref_mesh.rb_update_modes[rb])
+                ? quaternion_normalize(quaternion_from_angular_velocity(
+                      state.orientations[rb], omega_new[rb], dt))
+                : state.orientations[rb];
+            q_new[rb] = orientation;
+            for (int local = 0; local < static_cast<int>(ref_mesh.rb_nodes[rb].size()); ++local) {
+                xnew[ref_mesh.rb_nodes[rb][local]] = world_space_position(ref_mesh.ref_positions[rb][local], x_com_new[rb], orientation);
+            }
+        });
+    }
+
     static ClothSolverWorkspace deformable_workspace;
     static RigidSolverWorkspace rigid_workspace;
     static MixedAdjacencyWorkspace mixed_adjacency_workspace;
@@ -3960,7 +3986,6 @@ SolverResult global_gauss_seidel_solver_general(
         deformable_workspace.pinned_vertices.push_back(pins[pin].vertex_index);
     }
 
-    const double dt = params.dt();
     (void)params.dt2();
     const bool prune_box_contacts = can_prune_box_contacts(params);
     auto* prepared_solid = params.use_simd || solid_nodes.empty()
@@ -3970,21 +3995,6 @@ SolverResult global_gauss_seidel_solver_general(
         solid_ipc_detail::PreparedSolidWorkspace* workspace;
         ~FinishSolidSolve() { if (workspace) workspace->end_solve(); }
     } finish_solid_solve{prepared_solid};
-
-    // xnew is the single live collision configuration. Its deformable entries
-    // come from the caller; overwrite only rigid proxies from generalized
-    // coordinates.
-    parallel_body_setup(num_rbs, params.use_parallel && num_rbs >= 8, [&](int rb) {
-        const Vec4 orientation = updates_rigid_orientation(
-                                     ref_mesh.rb_update_modes[rb])
-            ? quaternion_normalize(quaternion_from_angular_velocity(
-                  state.orientations[rb], omega_new[rb], dt))
-            : state.orientations[rb];
-        q_new[rb] = orientation;
-        for (int local = 0; local < static_cast<int>(ref_mesh.rb_nodes[rb].size()); ++local) {
-            xnew[ref_mesh.rb_nodes[rb][local]] = world_space_position(ref_mesh.ref_positions[rb][local], x_com_new[rb], orientation);
-        }
-    });
 
     #pragma omp parallel for schedule(static) if(params.use_parallel && nv >= 128)
     for (int node = 0; node < nv; ++node) deformable_workspace.xnew_substep_start[node] = xnew[node];
