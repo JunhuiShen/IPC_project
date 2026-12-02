@@ -59,6 +59,7 @@ struct IPCArgs3D : ArgParser {
     bool   use_colored_ccd_guess_level_based = false;
     int    colored_ccd_guess_iters = 10;
     double colored_ccd_guess_fraction = 1.0;
+    double colored_ccd_guess_rotation_fraction = 1.0;
     bool   use_ogc = false;
     bool   fixed_iters = false;
     bool   verbose = false;
@@ -239,7 +240,8 @@ struct IPCArgs3D : ArgParser {
         add_bool  ("colored_ccd_guess", use_colored_ccd_guess, true, "Alias for --use_colored_ccd_guess");
         add_bool  ("use_colored_ccd_guess_level_based", use_colored_ccd_guess_level_based, false, "CPU GS level-based colored translation predictor for deformables and whole rigid bodies, followed by rotational CCD from omega_n. Disable use_colored_ccd_guess to select it");
         add_int   ("colored_ccd_guess_iters", colored_ccd_guess_iters, 10, "Maximum actual updating sweeps for either colored CCD initial guess or each Jacobi level-based CCD filter; excludes the level-based trial sweep (0 skips trial and updates)");
-        add_double("colored_ccd_guess_fraction", colored_ccd_guess_fraction, 1.0, "Fraction in [0, 1] of the linear displacement toward xhat, including rigid COM translation in the level-based predictor. Rigid angular prediction uses the full substep.");
+        add_double("colored_ccd_guess_fraction", colored_ccd_guess_fraction, 1.0, "Fraction in [0, 1] of the linear displacement toward xhat, including rigid COM translation in the level-based predictor.");
+        add_double("colored_ccd_guess_rotation_fraction", colored_ccd_guess_rotation_fraction, 1.0, "Fraction in [0, 1] of the turn predicted from the previous rigid angular velocity in the level-based CCD guess.");
         add_bool  ("use_ogc", use_ogc, false, "CPU cloth/solid: isotropic OGC with elastic coloring and a filtered inertial predictor; rigid bodies and DAT/grid/Jacobi CCD combinations are unsupported");
         add_bool  ("fixed_iters",      fixed_iters,      false, "Run exactly max_substep_iters sweeps per substep with no tolerance / convergence check");
         add_bool  ("verbose",          verbose,          false, "Print solver cache rebuilds and residuals after each GS iteration (residuals require fixed_iters=false)");
@@ -641,6 +643,7 @@ struct IPCArgs3D : ArgParser {
         p.use_colored_ccd_guess_level_based = use_colored_ccd_guess_level_based;
         p.colored_ccd_guess_iters = colored_ccd_guess_iters;
         p.colored_ccd_guess_fraction = colored_ccd_guess_fraction;
+        p.colored_ccd_guess_rotation_fraction = colored_ccd_guess_rotation_fraction;
         p.use_ogc = use_ogc;
         p.fixed_iters = fixed_iters;
         p.verbose = verbose;

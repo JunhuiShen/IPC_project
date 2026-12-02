@@ -304,11 +304,20 @@ Two flags select the collision-colored initial guess for Gauss–Seidel.
 
 In CPU rigid-only and mixed scenes the level-based predictor treats a rigid
 body as one block. Its translation target is the previous center of mass plus
-`colored_ccd_guess_fraction * dt * v_com`. Mesh contacts limit the whole body's
-translation. After the translation sweeps, the predictor rotates each eligible
-body around its accepted center using the previous angular velocity and
-rotational CCD. The fraction scales translation only. Each body's update mode
-determines which components can move.
+`colored_ccd_guess_fraction * dt * v_com`. The trial clips translation and then
+rotation about the accepted center. The rotation target uses
+`colored_ccd_guess_rotation_fraction * omega_n` over the same substep.
+For each rigid body the score is the largest straight-line distance between
+the starting and final world positions of any of its vertices in that trial.
+A deformable vertex uses its own trial displacement. Within each connected
+component of the contact graph, all blocks tied for the largest score seed
+level 0. Graph distance from those seeds assigns the remaining levels.
+The predictor discards the trial poses, runs the level-ordered translation
+sweeps, then applies rotational CCD in level order at the accepted centers.
+Set `--colored_ccd_guess_rotation_fraction` independently of the translation
+fraction. It accepts values from 0 to 1 and defaults to 1. For example, 0.5
+requests half of the predicted turn before CCD clipping. Zero skips rotation
+in the guess. Each body's update mode determines which components can move.
 
 To select the level-based predictor on the command line, pass
 `--use_colored_ccd_guess false --use_colored_ccd_guess_level_based true`.

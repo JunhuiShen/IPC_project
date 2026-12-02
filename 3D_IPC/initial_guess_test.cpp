@@ -637,6 +637,25 @@ TEST(ColoredCCDGuessParameters, FractionDefaultsAndCliAcceptUnitInterval) {
     EXPECT_FALSE(disabled.to_sim_params().use_colored_ccd_guess_level_based);
 }
 
+TEST(ColoredCCDGuessParameters, RotationFractionHasIndependentUnitInterval) {
+    EXPECT_DOUBLE_EQ(SimParams::zeros().colored_ccd_guess_rotation_fraction, 1.0);
+    EXPECT_DOUBLE_EQ(IPCArgs3D{}.to_sim_params().colored_ccd_guess_rotation_fraction, 1.0);
+    for (const std::string value : {"0", "0.25", "1"}) {
+        IPCArgs3D args;
+        ASSERT_TRUE(parse_initial_guess_arguments(args, {"3D_sim",
+            "--colored_ccd_guess_fraction", "0.6", "--colored_ccd_guess_rotation_fraction", value}));
+        const auto params = args.to_sim_params();
+        EXPECT_DOUBLE_EQ(params.colored_ccd_guess_fraction, .6);
+        EXPECT_DOUBLE_EQ(params.colored_ccd_guess_rotation_fraction, std::stod(value));
+    }
+    auto params = SimParams::zeros();
+    for (const double invalid : {-0.01, 1.01, std::numeric_limits<double>::infinity(),
+             std::numeric_limits<double>::quiet_NaN()}) {
+        params.colored_ccd_guess_rotation_fraction = invalid;
+        EXPECT_THROW(params.validate_colored_ccd_guess_parameters(), std::invalid_argument);
+    }
+}
+
 TEST(ColoredCCDGuessParameters, FractionRejectsInvalidValuesEvenWhenDisabled) {
     for (int mode : {0, 1, 2}) {
         auto params = SimParams::zeros();

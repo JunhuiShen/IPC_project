@@ -69,8 +69,9 @@ std::vector<Vec3> collision_colored_ccd_initial_guess_level_based(
     std::vector<Vec3>* recycled_result = nullptr);
 
 // CPU Gauss-Seidel predictor for rigid and mixed scenes. deformable_targets holds
-// unscaled xhat (can be empty for rigid-only). Translation sweeps precede swept
-// rotational CCD from the previous orientation using the physical angular velocity.
+// unscaled xhat (can be empty for rigid-only). Each body's score is the maximum
+// world-space vertex displacement after the trial translation and rotation clips.
+// Accepted translation sweeps precede level-ordered swept rotational CCD.
 void collision_colored_ccd_initial_guess_rigid_level_based(
     const RefMesh& mesh, const DeformedState& state, const SimParams& params,
     const std::vector<Vec3>& deformable_targets, std::vector<Vec3>& positions,
