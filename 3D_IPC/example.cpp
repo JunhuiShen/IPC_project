@@ -3249,3 +3249,80 @@ void build_hyperboloid_gears_example(
     }
     ref_mesh.build_deformable_nodes();
 }
+
+void build_gear_system_example(
+    const IPCArgs3D& args, RefMesh& ref_mesh, DeformedState& state,
+    std::vector<Vec2>& X, std::vector<Pin>& pins, SimParams& params) {
+    if (args.gear_system_drive_pins < 1)
+        throw std::invalid_argument("Example 22 requires at least one drive pin on G01");
+    if (!std::isfinite(args.gear_system_drive_speed) ||
+        !std::isfinite(params.kpin) || params.kpin <= 0.0 ||
+        !std::isfinite(params.rigid_density) || params.rigid_density <= 0.0)
+        throw std::invalid_argument("Example 22 requires finite drive speed and positive pin stiffness and density");
+
+    const auto directory = paper_scene_asset_directory(
+        args.datadir, "gear_system", {"simulation/shafts.txt"});
+    clear_model(ref_mesh, state, X, pins);
+    params.sdf_planes.clear();
+    params.sdf_cylinders.clear();
+    params.sdf_spheres.clear();
+    params.rigid_pins.clear();
+    params.rigid_pin_time = 0.0;
+
+    std::ifstream shafts(directory / "simulation/shafts.txt");
+    std::string shaft;
+    Vec3 center;
+    double mass, ixx, iyy, izz, ixy, ixz, iyz;
+    const double density_scale = params.rigid_density / 7800.0;
+    int motors = 0;
+    while (shafts >> shaft >> center.x() >> center.y() >> center.z()
+                  >> mass >> ixx >> iyy >> izz >> ixy >> ixz >> iyz) {
+        // Each OBJ contains all gears on this shaft in world coordinates.
+        const auto mesh_path = directory / "simulation" / shaft;
+        std::vector<Vec3> vertices;
+        std::vector<int> faces;
+        load_obj_mesh(mesh_path.string(), vertices, faces);
+        if (vertices.empty() || faces.empty() || faces.size() % 3 != 0)
+            throw std::runtime_error("Example 22 requires a triangle surface in " + mesh_path.string());
+
+        const int first_node = static_cast<int>(state.deformed_positions.size());
+        for (const int node : faces) {
+            if (node < 0 || static_cast<std::size_t>(node) >= vertices.size())
+                throw std::runtime_error("Example 22 gear mesh has an invalid triangle index");
+            ref_mesh.tris.push_back(first_node + node);
+        }
+
+        // The authored inertia is the conventional moment tensor around the shaft COM.
+        // The solver expects the mass-weighted second moment in the body frame.
+        Mat33 inertia;
+        inertia << ixx, ixy, ixz, ixy, iyy, iyz, ixz, iyz, izz;
+        const Mat33 second_moment = density_scale *
+            (0.5 * inertia.trace() * Mat33::Identity() - inertia);
+        if (!center.allFinite() || !second_moment.allFinite() ||
+            second_moment.llt().info() != Eigen::Success)
+            throw std::runtime_error("Example 22 has invalid shaft mass properties");
+        const int body = create_rigid_body(vertices, Vec3::Zero(), Vec4(1, 0, 0, 0),
+            Vec3::Zero(), density_scale * mass, ref_mesh, state, RigidBodyUpdateMode::WorldZRotationOnly);
+        state.x_coms[body] = center;
+        ref_mesh.I_hat[body] = second_moment;
+        for (std::size_t i = 0; i < vertices.size(); ++i)
+            ref_mesh.ref_positions[body][i] = vertices[i] - center;
+
+        if (shaft == "G16.obj") {
+            // G01 shares G16's shaft. All pins lie on G01's solid rim at z = 27 mm.
+            for (int i = 0; i < args.gear_system_drive_pins; ++i) {
+                const double azimuth = 2.0 * kPi * i / args.gear_system_drive_pins;
+                const Vec3 local(0.050 * std::cos(azimuth), 0.050 * std::sin(azimuth),
+                                 0.027 - center.z());
+                RigidPin pin{body, local, center + local, center,
+                    args.gear_system_drive_speed * kPi / 180.0};
+                pin.angular_velocity_ramp_duration = 0.25;
+                params.rigid_pins.push_back(pin);
+            }
+            ++motors;
+        }
+    }
+    if (!shafts.eof() || ref_mesh.rb_nodes.size() != 19 || motors != 1)
+        throw std::runtime_error("Example 22 requires 19 shafts and exactly one G01 motor");
+    ref_mesh.build_deformable_nodes();
+}

@@ -86,7 +86,8 @@ void collision_colored_ccd_initial_guess_rigid_level_based(const RefMesh& mesh,
         if (updates_rigid_translation(mesh.rb_update_modes[b]))
             body_targets[b] += fraction * dt * state.v_coms[b];
         if (updates_rigid_orientation(mesh.rb_update_modes[b])) {
-            angles[b] = dt * (params.colored_ccd_guess_rotation_fraction * state.omega[b]).norm();
+            angles[b] = dt * (params.colored_ccd_guess_rotation_fraction *
+                allowed_rigid_spin(mesh.rb_update_modes[b], state.omega[b])).norm();
             if (!std::isfinite(angles[b]))
                 throw std::invalid_argument("Rigid level-based CCD predictor requires a finite rotation");
         }
@@ -113,7 +114,8 @@ void sweep_guess_rotations(const RefMesh& mesh, const DeformedState& state,
     // and join in contact order before it publishes the rotation.
     const auto rotate_bodies = [&](bool cooperative) {
         for (const int b : body_order) {
-            const Vec3 target_spin = params.colored_ccd_guess_rotation_fraction * state.omega[b];
+            const Vec3 target_spin = params.colored_ccd_guess_rotation_fraction *
+                allowed_rigid_spin(mesh.rb_update_modes[b], state.omega[b]);
             predict_rigid_rotation(mesh, state, contacts, body_nt[b], body_ss[b],
                 b, centers[b], target_spin, dt, angles[b], positions, orientations[b],
                 angular_iterates[b], cooperative);

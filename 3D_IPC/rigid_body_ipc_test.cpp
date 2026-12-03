@@ -456,6 +456,46 @@ TEST(RigidBodyIPCUpdateModes, PartialModesAdvanceOnlyTheirEnabledCoordinates) {
         1.0e-13));
 }
 
+TEST(RigidBodyIPCUpdateModes, WorldZHingeSolvesOnlyAxialTorqueAndClipsTheAngle) {
+    for (bool use_simd : {false, true}) {
+        for (double angle_limit : {1.0, 0.001}) {
+            RefMesh mesh;
+            DeformedState state;
+            const Vec4 rest(1, 0, 0, 0);
+            create_rigid_body({Vec3(1, 0, 0), Vec3(0, 1, 0),
+                Vec3(0, 0, 1), Vec3(-1, -1, -1)}, Vec3::Ones(), rest,
+                Vec3(1, -2, 0), 2.0, mesh, state, RigidBodyUpdateMode::WorldZRotationOnly);
+            mesh.tris = {0, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3};
+            ASSERT_TRUE(state.omega.front().isZero(0));
+            const Vec3 center = state.x_coms.front();
+            SimParams params = SimParams::zeros();
+            params.use_simd = use_simd;
+            params.max_global_iters = 1;
+            params.fixed_iters = true;
+            params.node_box_min = params.node_box_max = 0.01;
+            params.theta_box_min = params.theta_box_max = angle_limit;
+            params.kpin = 1000;
+            params.rigid_pins.push_back({0, Vec3::UnitX(), Vec3(1, 0.3, 0.5), center, 0});
+            const double dt = params.dt();
+            const auto pin = rigid_pin_derivatives(0, center, rest, Vec3::Zero(), params, dt, nullptr, true);
+            ASSERT_GT(std::abs(pin.orientation_gradient.y()), 0);
+            const auto inertia = inertia_rotation_gradient_hessian(Vec3::Zero(),
+                rest, Vec3::Zero(), dt, mesh.I_hat.front());
+            const double free_angle = -dt * pin.orientation_gradient.z() /
+                (inertia.second(2, 2) + pin.orientation_orientation_hessian(2, 2));
+            ASSERT_GT(free_angle, 0.001);
+            ASSERT_LT(free_angle, 1);
+            ASSERT_TRUE(advance_one_frame_rb(state, mesh, params).converged);
+            EXPECT_TRUE(state.x_coms.front().isApprox(center, 0));
+            EXPECT_EQ(state.omega.front().x(), 0);
+            EXPECT_EQ(state.omega.front().y(), 0);
+            EXPECT_NEAR(state.omega.front().z() * dt, std::min(free_angle, angle_limit), 1e-11);
+            EXPECT_EQ(state.orientations.front()[1], 0);
+            EXPECT_EQ(state.orientations.front()[2], 0);
+        }
+    }
+}
+
 TEST(RigidBodyIPCUpdateModes, FixedProxyPlacementMatchesRepeatedReferenceAcrossCalls) {
     struct RestoreThreads {
         int count = omp_get_max_threads(), dynamic = omp_get_dynamic();

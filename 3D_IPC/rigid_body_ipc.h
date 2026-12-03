@@ -40,6 +40,7 @@ enum class RigidBodyUpdateMode : unsigned char {
     TranslationOnly,
     OrientationOnly,
     None,
+    WorldZRotationOnly, // Fixed COM and one free hinge angle about world +Z.
 };
 
 constexpr bool updates_rigid_translation(RigidBodyUpdateMode mode) {
@@ -49,7 +50,14 @@ constexpr bool updates_rigid_translation(RigidBodyUpdateMode mode) {
 
 constexpr bool updates_rigid_orientation(RigidBodyUpdateMode mode) {
     return mode == RigidBodyUpdateMode::TranslationAndOrientation
-        || mode == RigidBodyUpdateMode::OrientationOnly;
+        || mode == RigidBodyUpdateMode::OrientationOnly
+        || mode == RigidBodyUpdateMode::WorldZRotationOnly;
+}
+
+inline Vec3 allowed_rigid_spin(RigidBodyUpdateMode mode, const Vec3& omega) {
+    if (mode == RigidBodyUpdateMode::WorldZRotationOnly)
+        return Vec3(0.0, 0.0, omega.z());
+    return updates_rigid_orientation(mode) ? omega : Vec3::Zero();
 }
 
 // Gradient and Hessian blocks of an energy in rigid COM and omega coordinates.

@@ -417,8 +417,7 @@ int create_rigid_body(
     const int rb = static_cast<int>(num_rbs);
     const Vec3 v_com = updates_rigid_translation(update_mode)
         ? v_com_input : Vec3::Zero();
-    const Vec3 omega = updates_rigid_orientation(update_mode)
-        ? omega_input : Vec3::Zero();
+    const Vec3 omega = allowed_rigid_spin(update_mode, omega_input);
     state.x_coms.push_back(x_com);
     state.v_coms.push_back(v_com);
     state.orientations.push_back(orientation);

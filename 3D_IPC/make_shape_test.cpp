@@ -6603,3 +6603,127 @@ TEST(SceneSolverSelection, ClothUnrollingPreservesExplicitOgcAndPhysicalContactC
     EXPECT_EQ(params.gravity, Vec3(args.gx, args.gy, args.gz));
     EXPECT_NO_THROW(validate_dat_scene(mesh, params, &state));
 }
+
+TEST(GearSystemExample, OnlyTheInputGearIsDrivenAndAllShaftsStartAtRest) {
+    IPCArgs3D args;
+    char program[] = "3D_sim", flag[] = "--example", scene[] = "22";
+    char* argv[] = {program, flag, scene};
+    ASSERT_TRUE(args.parse(3, argv));
+    args.datadir = (std::filesystem::path(__FILE__).parent_path() / "example_obj").string();
+    RefMesh mesh;
+    DeformedState state;
+    std::vector<Vec2> X;
+    std::vector<Pin> pins;
+    auto params = args.to_sim_params();
+    build_gear_system_example(args, mesh, state, X, pins, params);
+
+    ASSERT_EQ(mesh.rb_nodes.size(), 19U);
+    ASSERT_EQ(state.orientations.size(), 19U);
+    EXPECT_TRUE(mesh.deformable_nodes.empty());
+    EXPECT_TRUE(params.gravity.isZero());
+    EXPECT_DOUBLE_EQ(params.friction_coefficient, 0.15);
+    EXPECT_DOUBLE_EQ(params.kpin, 1000.0);
+    EXPECT_GT(params.d_hat, 0.0);
+    // Total includes the original webs and hubs, including on the reduced contact surface.
+    EXPECT_NEAR(std::accumulate(mesh.total_mass.begin(), mesh.total_mass.end(), 0.0),
+                2.5403010186916326, 1e-10);
+    for (std::size_t body = 0; body < mesh.rb_nodes.size(); ++body) {
+        EXPECT_FALSE(updates_rigid_translation(mesh.rb_update_modes[body]));
+        EXPECT_TRUE(updates_rigid_orientation(mesh.rb_update_modes[body]));
+        EXPECT_TRUE(state.v_coms[body].isZero());
+        EXPECT_TRUE(state.omega[body].isZero());
+    }
+
+    ASSERT_EQ(params.rigid_pins.size(), 1U);
+    int driven_pins = 0;
+    for (const RigidPin& pin : params.rigid_pins) {
+        const Vec3 p = state.x_coms.at(pin.body)
+            + quaternion_rotate(state.orientations.at(pin.body), pin.local_position);
+        EXPECT_LT((rigid_pin_target_position(pin, 0) - p).norm(), 1e-12);
+        if (pin.angular_velocity_z == 0.0) continue;
+        ++driven_pins;
+        const Vec3& c = state.x_coms.at(pin.body);
+        // World-space center of the G01 input shaft in the supplied OBJ assembly.
+        EXPECT_NEAR(c.x(), -0.039206349142272584, 1e-10);
+        EXPECT_NEAR(c.y(),  0.09112503416947719, 1e-10);
+        EXPECT_LT((pin.rotation_axis - Vec3::UnitZ()).norm(), 1e-12);
+        const Vec3 end = rigid_pin_target_position(pin, 0.5);
+        EXPECT_GT((p - c).cross(end - c).z(), 0.0);
+    }
+    EXPECT_EQ(driven_pins, 1);
+}
+
+TEST(GearSystemExample, ThreeAndFourRimPinsDriveTheSameShaftWithSummedTorque) {
+    constexpr double radius = 0.050;
+    const double pi = std::acos(-1.0);
+    for (const int count : {3, 4}) {
+        for (const int speed : {-30, 30}) {
+            SCOPED_TRACE(::testing::Message() << count << " pins at " << speed << " degrees/s");
+            IPCArgs3D args;
+            std::vector<std::string> tokens = {"3D_sim", "--example", "22",
+                "--gear_system_drive_pins", std::to_string(count),
+                "--gear_system_drive_speed", std::to_string(speed), "--kpin", "75"};
+            std::vector<char*> argv;
+            for (auto& token : tokens) argv.push_back(token.data());
+            ASSERT_TRUE(args.parse(static_cast<int>(argv.size()), argv.data()));
+            EXPECT_EQ(args.gear_system_drive_pins, count);
+            args.datadir = (std::filesystem::path(__FILE__).parent_path() / "example_obj").string();
+            RefMesh mesh;
+            DeformedState state;
+            std::vector<Vec2> X;
+            std::vector<Pin> pins;
+            auto params = args.to_sim_params();
+            build_gear_system_example(args, mesh, state, X, pins, params);
+            ASSERT_EQ(params.rigid_pins.size(), static_cast<std::size_t>(count));
+            EXPECT_DOUBLE_EQ(params.kpin, 75.0);
+
+            const int body = params.rigid_pins.front().body;
+            const Vec3& center = state.x_coms.at(body);
+            EXPECT_NEAR(center.x(), -0.039206349142272584, 1e-10);
+            EXPECT_NEAR(center.y(),  0.09112503416947719, 1e-10);
+            params.rigid_pin_time = 0.5;
+            const double target_angle = (speed * pi / 180.0) * (params.rigid_pin_time - 0.25/2.0);
+            const Eigen::AngleAxisd target_rotation(target_angle, Vec3::UnitZ());
+            std::vector<double> phases;
+            double torque_z = 0.0;
+            for (const RigidPin& pin : params.rigid_pins) {
+                EXPECT_EQ(pin.body, body);
+                const Vec3 arm = quaternion_rotate(state.orientations.at(body), pin.local_position);
+                const Vec3 point = center + arm;
+                EXPECT_NEAR(arm.head<2>().norm(), radius, 1e-12);
+                EXPECT_NEAR(point.z(), 0.027, 1e-12);
+                phases.push_back(std::atan2(arm.y(), arm.x()));
+                EXPECT_LT((rigid_pin_target_position(pin, 0.0) - point).norm(), 1e-12);
+                const Vec3 target = rigid_pin_target_position(pin, params.rigid_pin_time);
+                EXPECT_LT((target - (center + target_rotation * arm)).norm(), 1e-12);
+                torque_z += arm.cross(params.kpin * (target - point)).z();
+            }
+            std::sort(phases.begin(), phases.end());
+            phases.push_back(phases.front() + 2.0 * pi);
+            for (int i = 0; i < count; ++i)
+                EXPECT_NEAR(phases[i+1] - phases[i], 2.0 * pi / count, 1e-12);
+
+            const double expected_torque = count * params.kpin * radius * radius * std::sin(target_angle);
+            EXPECT_NEAR(torque_z, expected_torque, 1e-12);
+            const double dt = params.dt();
+            const auto assembled = rigid_pin_derivatives(
+                body, center, state.orientations.at(body), Vec3::Zero(), params, dt);
+            EXPECT_NEAR(-assembled.orientation_gradient.z() / (dt * dt * dt), expected_torque, 1e-12);
+            EXPECT_LT(assembled.translation_gradient.norm() / (dt * dt), 1e-12);
+        }
+    }
+}
+
+TEST(GearSystemExample, RejectsNonpositiveDrivePinCounts) {
+    IPCArgs3D args;
+    args.datadir = (std::filesystem::path(__FILE__).parent_path() / "example_obj").string();
+    RefMesh mesh;
+    DeformedState state;
+    std::vector<Vec2> X;
+    std::vector<Pin> pins;
+    auto params = args.to_sim_params();
+    for (const int count : {0, -1}) {
+        args.gear_system_drive_pins = count;
+        EXPECT_THROW(build_gear_system_example(args, mesh, state, X, pins, params), std::invalid_argument);
+    }
+}

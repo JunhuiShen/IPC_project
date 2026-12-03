@@ -42,6 +42,9 @@ inline void apply_prescribed_pins(DeformedState& state, const std::vector<Pin>& 
 inline void validate_dat_scene(const RefMesh& ref_mesh, const SimParams& params,
     const DeformedState* state = nullptr) {
     params.validate_dat_parameters();
+    if (params.use_dat && std::find(ref_mesh.rb_update_modes.begin(), ref_mesh.rb_update_modes.end(),
+            RigidBodyUpdateMode::WorldZRotationOnly) != ref_mesh.rb_update_modes.end())
+        throw std::invalid_argument("DAT does not support fixed-axis rigid shafts; use CPU Gauss-Seidel");
     if (params.use_ogc
         && (!ref_mesh.rb_nodes.empty() || !ref_mesh.total_mass.empty()
             || !ref_mesh.rb_update_modes.empty() || !ref_mesh.ref_positions.empty()
@@ -90,8 +93,7 @@ inline void sync_rigid_body_particles(const RefMesh& ref_mesh, DeformedState& st
             ref_mesh.rb_update_modes[rb];
         if (!updates_rigid_translation(update_mode))
             state.v_coms[rb] = Vec3::Zero();
-        if (!updates_rigid_orientation(update_mode))
-            state.omega[rb] = Vec3::Zero();
+        state.omega[rb] = allowed_rigid_spin(update_mode, state.omega[rb]);
         const auto& nodes = ref_mesh.rb_nodes[rb];
         const auto& ref_positions = ref_mesh.ref_positions[rb];
         if (nodes.size() != ref_positions.size()) {

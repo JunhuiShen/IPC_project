@@ -3416,7 +3416,7 @@ double rigid_body_unnormalized_residual(const RefMesh& ref_mesh, const DeformedS
         }
         body_residuals[static_cast<std::size_t>(rb)] =
             (update_translation ? com_gradient.norm() : 0.0)
-            + (update_orientation ? orientation_gradient.norm() : 0.0);
+            + allowed_rigid_spin(update_mode, orientation_gradient).norm();
     };
     // DAT may have one moving body with a large contact list. Let idle
     // workers in the existing body loop execute its ordered contact tasks.
@@ -3555,6 +3555,11 @@ Vec3 compute_omega_update(int rb, const DeformedState& state, const RefMesh& ref
     if (params.friction_coefficient != 0.0) {
         gradient += friction.orientation_gradient;
         hessian += friction.orientation_orientation_hessian;
+    }
+    if (ref_mesh.rb_update_modes[rb] == RigidBodyUpdateMode::WorldZRotationOnly) {
+        // Restrict the quadratic model to omega_z before solving. Torques
+        // around x and y are shaft reactions even when the Hessian is coupled.
+        return Vec3(0.0, 0.0, hessian(2, 2) == 0.0 ? 0.0 : gradient.z() / hessian(2, 2));
     }
     return hessian.ldlt().solve(gradient);
 }
@@ -3701,7 +3706,11 @@ SolverResult global_gauss_seidel_solver_rb(const RefMesh& ref_mesh, const Deform
             ref_mesh.rb_update_modes[rb];
         if (!updates_rigid_translation(update_mode))
             x_com_new[rb] = state.x_coms[rb];
-        if (!updates_rigid_orientation(update_mode)) {
+        if (update_mode == RigidBodyUpdateMode::WorldZRotationOnly) {
+            omega_new[rb] = allowed_rigid_spin(update_mode, omega_new[rb]);
+            q_new[rb] = quaternion_normalize(quaternion_from_angular_velocity(
+                state.orientations[rb], omega_new[rb], dt));
+        } else if (!updates_rigid_orientation(update_mode)) {
             omega_new[rb] = Vec3::Zero();
             q_new[rb] = state.orientations[rb];
         }
@@ -3830,7 +3839,8 @@ SolverResult global_gauss_seidel_solver_rb(const RefMesh& ref_mesh, const Deform
                 const double rotation_safe_step = per_rigid_body_rotation_safe_step(ref_mesh, workspace.broad_phase.cache(), workspace.body_nt_pair_indices[rb], workspace.body_ss_pair_indices[rb], node_positions, rb, x_com_new[rb], q_current, q_bounded, 0.9, cooperative);
                 q_accepted = interpolate_orientation_full_arc(q_current, q_bounded, rotation_safe_step);
                 q_new[rb] = q_accepted;
-                omega_new[rb] = angular_velocity_from_orientation_full_arc(q_accepted, state.orientations[rb], dt);
+                omega_new[rb] = allowed_rigid_spin(update_mode,
+                    angular_velocity_from_orientation_full_arc(q_accepted, state.orientations[rb], dt));
             }
 
             place_rigid_nodes(ref_mesh.rb_nodes[rb], ref_mesh.ref_positions[rb], x_com_new[rb], q_accepted, node_positions, params.use_parallel);
@@ -3935,7 +3945,9 @@ SolverResult global_gauss_seidel_solver_general(
             ref_mesh.rb_update_modes[rb];
         if (!updates_rigid_translation(update_mode))
             x_com_new[rb] = state.x_coms[rb];
-        if (!updates_rigid_orientation(update_mode)) {
+        if (update_mode == RigidBodyUpdateMode::WorldZRotationOnly) {
+            omega_new[rb] = allowed_rigid_spin(update_mode, omega_new[rb]);
+        } else if (!updates_rigid_orientation(update_mode)) {
             omega_new[rb] = Vec3::Zero();
             q_new[rb] = state.orientations[rb];
         }
@@ -4168,7 +4180,7 @@ SolverResult global_gauss_seidel_solver_general(
                     rotation_safe_step, state.orientations[rb], dt);
                 q_accepted = accepted.orientation;
                 q_new[rb] = accepted.orientation;
-                omega_new[rb] = accepted.angular_velocity;
+                omega_new[rb] = allowed_rigid_spin(update_mode, accepted.angular_velocity);
                 preserve_rigid_proxy = accepted.preserve_proxy;
             }
 

@@ -185,6 +185,9 @@ struct IPCArgs3D : ArgParser {
     double hyperboloid_motor_radius = 0.048; // metres: shaft to grip centre
     double hyperboloid_shaft_span = 0.06; // metres from the hinge to each support
 
+    double gear_system_drive_speed = 30.0; // degrees/second about the G01 shaft
+    int gear_system_drive_pins = 1;
+
     // --- output / restart ---
     std::string outdir       = "frames_sim3d";
     std::string format       = "geo";
@@ -255,7 +258,7 @@ struct IPCArgs3D : ArgParser {
         add_bool  ("exact_computation_fallback", exact_computation_fallback, true, "Enable additional exact-arithmetic CCD/contact fallbacks, matching barrier/friction calculations, and colored-predictor path checks (default: true)");
         add_bool  ("ccd_exact_step_bound", ccd_exact_step_bound, false, "Experimental direct exact separating-plane gap bound before legacy backtracking; requires exact fallback with linear CCD and OGC disabled (default: false)");
 
-        add_int   ("example",      example,       1,              "Scene to run: 1=twisting_cloth, 2=two_cylinder_twist, 3=cylinder_twist_untwist, 4=avatar_clothing, 5=rotating_tennis_racket, 6=rotating_space_tool, 7=twenty_polygon_stack, 8=two_bunny_spot_cube_gear_cycles_on_pinned_cloth, 9=dynamic_bolt_into_fixed_nut, 10=four_bunny_spot_cube_gear_rows_on_pinned_cloth, 11=cloth_unrolling_down_fixed_ramp, 12=oscillating_cloth_layers, 13=wrecking_ball, 14=cloth_cylinder_drop, 15=200_sheet_cylinder_drop, 16=chain_net_ball, 17=rigid_objects_in_box, 18=bike_chain, 19=anchor, 20=arch, 21=hyperboloid_gears");
+        add_int   ("example",      example,       1,              "Scene to run: 1=twisting_cloth, 2=two_cylinder_twist, 3=cylinder_twist_untwist, 4=avatar_clothing, 5=rotating_tennis_racket, 6=rotating_space_tool, 7=twenty_polygon_stack, 8=two_bunny_spot_cube_gear_cycles_on_pinned_cloth, 9=dynamic_bolt_into_fixed_nut, 10=four_bunny_spot_cube_gear_rows_on_pinned_cloth, 11=cloth_unrolling_down_fixed_ramp, 12=oscillating_cloth_layers, 13=wrecking_ball, 14=cloth_cylinder_drop, 15=200_sheet_cylinder_drop, 16=chain_net_ball, 17=rigid_objects_in_box, 18=bike_chain, 19=anchor, 20=arch, 21=hyperboloid_gears, 22=gear_system");
         add_double("sheet_y",      sheet_y,       0.20,           "Midline y (m) for example 1");
         add_double("twist_rate",   twist_rate,    0.5,            "Relative twist rate in Hz for example 1 (turns/second; total turns = rate * duration)");
         add_int   ("twist_nx",     twist_nx,      99,             "Grid subdivisions along x for example 1 (vertices = (twist_nx+1)*(twist_ny+1))");
@@ -353,6 +356,9 @@ struct IPCArgs3D : ArgParser {
         add_double("hyperboloid_motor_radius", hyperboloid_motor_radius, 0.048, "Example 21: radial offset of the single handle drive point in metres; 0.048 places it inside the authored grip");
         add_double("hyperboloid_shaft_span", hyperboloid_shaft_span, 0.06, "Example 21: positive axial distance from each hinge to its stationary support points in metres");
 
+        add_double("gear_system_drive_speed", gear_system_drive_speed, 30.0, "Example 22: speed of the G01 rotating spring target about +Z in degrees/second");
+        add_int("gear_system_drive_pins", gear_system_drive_pins, 1, "Example 22: number of equally spaced drive pins on G01's rim; kpin applies to each pin");
+
         add_string("outdir",       outdir,        "frames_sim3d", "Output directory");
         add_string("format",       format,        "geo",          "Output format: obj, geo, ply, or usd");
         add_int   ("restart_frame", restart_frame, -1,            "Frame to restart from (-1 = no restart)");
@@ -361,8 +367,8 @@ struct IPCArgs3D : ArgParser {
 
     bool parse(int argc, char** argv) {
         if (!ArgParser::parse(argc, argv)) return false;
-        if (example < 1 || example > 21) {
-            std::cerr << "Error: --example must be between 1 and 21\n";
+        if (example < 1 || example > 22) {
+            std::cerr << "Error: --example must be between 1 and 22\n";
             return false;
         }
         const auto supplied = [&](const char* flag) {
@@ -575,6 +581,28 @@ struct IPCArgs3D : ArgParser {
             preset("--node_box_max", node_box_max, 0.001);
             preset("--theta_box_min", theta_box_min, 0.0001);
             preset("--theta_box_max", theta_box_max, 0.01);
+        }
+        if (example == 22) {
+            const auto preset = [&](const char* flag, auto& field, auto value) {
+                if (!supplied(flag)) field = value;
+            };
+            preset("--num_frames", num_frames, 180);
+            preset("--substeps", substeps, 12);
+            preset("--max_substep_iters", max_substep_iters, 20);
+            preset("--fixed_iters", fixed_iters, true);
+            preset("--gy", gy, 0.0);
+            preset("--rigid_density", rigid_density, 7800.0);
+            preset("--d_hat", d_hat, 2.0e-5);
+            preset("--k_barrier", k_barrier, 1.0e3);
+            preset("--kpin", kpin, 1000.0);
+            preset("--k_sdf", k_sdf, 0.0);
+            preset("--friction_coefficient", friction_coefficient, 0.15);
+            preset("--theta_box_min", theta_box_min, 0.001);
+            preset("--theta_box_max", theta_box_max, 0.02);
+            preset("--node_box_min", node_box_min, 2.0e-6);
+            preset("--node_box_max", node_box_max, 0.0005);
+            preset("--node_box_update_count", node_box_update_count, 10);
+            preset("--use_colored_ccd_guess", use_colored_ccd_guess, false);
         }
         return true;
     }

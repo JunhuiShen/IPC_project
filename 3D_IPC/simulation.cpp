@@ -65,8 +65,9 @@ int main(int argc, char** argv) {
     else if (args.example == 19) build_anchor_example(args, ref_mesh, state, X, pins, params);
     else if (args.example == 20) build_arch_example(args, ref_mesh, state, X, pins, params, static_x, static_tris);
     else if (args.example == 21) build_hyperboloid_gears_example(args, ref_mesh, state, X, pins, params);
+    else if (args.example == 22) build_gear_system_example(args, ref_mesh, state, X, pins, params);
     else {
-        std::cerr << "Unknown --example " << args.example << ". Valid values: 1 through 21.\n";
+        std::cerr << "Unknown --example " << args.example << ". Valid values: 1 through 22.\n";
         return 1;
     }
 

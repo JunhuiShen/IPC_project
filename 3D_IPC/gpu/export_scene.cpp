@@ -98,6 +98,7 @@ struct Scene {
         case 19:build_anchor_example(args,mesh,state,X,pins,p);break;
         case 20:build_arch_example(args,mesh,state,X,pins,p,visual,visual_tris);break;
         case 21:build_hyperboloid_gears_example(args,mesh,state,X,pins,p);break;
+        case 22:throw std::invalid_argument("Example 22 requires fixed-axis rigid shafts, currently supported by CPU Gauss-Seidel");
         default:throw std::invalid_argument("Unknown example ID");}
         auto n=state.deformed_positions.size();has_rigid=!mesh.total_mass.empty();
         if(mesh.node_to_rb.empty()&&!has_rigid)mesh.node_to_rb.assign(n,-1);
