@@ -23,6 +23,23 @@
 \citestyle{acmauthoryear}
 
 % ------------------------------------------------
+% Change tracking: \added{...} shows new text in green, \removed{...}
+% shows deleted text in red with a strikethrough. Set
+% \trackchangesfalse for the final version: added text then prints
+% normally and removed text disappears.
+% ------------------------------------------------
+\usepackage[normalem]{ulem}
+\newif\iftrackchanges
+\trackchangestrue
+\iftrackchanges
+  \newcommand{\added}[1]{{\color{green!50!black}#1}}
+  \newcommand{\removed}[1]{{\color{red}\sout{#1}}}
+\else
+  \newcommand{\added}[1]{#1}
+  \newcommand{\removed}[1]{}
+\fi
+
+% ------------------------------------------------
 % Algorithm environment
 % ------------------------------------------------
 \floatname{algorithm}{Algorithm}
@@ -229,6 +246,30 @@ Chen et al. \shortcite{chen2025ogc} identify and address a geometric limitation 
 The IPC barrier gradient force is not always orthogonal to the cloth surface and Chen et al. instead create barriers by offsetting the surface which resolves the issue.
 We note that although we use the IPC barrier in our method, the OGC barrier could also be used.
 
+\added{Chen et al. \shortcite{chen2026dat} recently generalized the
+conservative bounds of OGC into Divide and Truncate (DAT), which places
+a separating plane between each nearby vertex--triangle and edge--edge
+pair and truncates each vertex's displacement so that it does not cross
+its planes; motion tangential to or away from a surface is not
+restricted. Pairs are found by a proximity query of radius $r_q$ at the
+most recent collision detection. To account for pairs outside this
+radius, every vertex's displacement between detections is capped at
+$\tfrac12\gamma_r r_q$, where $\gamma_r\in(0,1)$ is a relaxation factor.
+This cap prevents penetration, but it does not keep the set of contact
+pairs complete: two primitives farther than $r_q$ apart at detection
+can approach each other by up to $\gamma_r r_q$, which brings them
+within the contact distance $r_c$ unless $r_q \ge r_c/(1-\gamma_r)$.
+With $\gamma_r=0.85$, the default in the public implementation, this
+requires $r_q \ge 6.7\,r_c$, whereas their examples use
+$r_q = 1.5\,r_c$. Such pairs exert no contact force until the next
+detection. Moreover, the parallel Gauss--Seidel coloring is computed
+from mesh connectivity alone, so the vertices of a contact pair may be
+updated simultaneously. In contrast, our pair registration is
+conservative for the barrier activation distance over the entire region
+the vertices can reach (Lemma~\ref{lem:registration_complete}), and our
+coloring includes every registered pair, so the barrier forces and the
+coloring remain consistent throughout the solve.}
+
 \section{Overview}
 \label{sec:gs_ipc}
 We represent our thin elastic materials with triangle meshes.
@@ -276,9 +317,28 @@ With this convention, the Gauss--Seidel update is simply
 \end{align}
 where $s_i$ is a step size chosen from our CCD trust region technique (see Sections~\ref{sec:box_construction} and \ref{sec:pair_registration}).
 
+\added{We first describe the method for a sequential Gauss--Seidel sweep,
+which visits the vertices one at a time; equivalently, every vertex is
+assigned its own color. In this setting exactly one vertex moves during
+each update of Equation~\eqref{eq:ngs}.
+Section~\ref{sec:solver} then extends the method to a parallel sweep
+using graph coloring and shows that the coloring preserves this
+single-moving-vertex property, so the guarantees of the sequential
+sweep carry over unchanged.}
+
 \section{Trust Regions} \label{sec:box_construction}
 The step size $s_i$ is chosen so that the update in Equation~\ref{eq:ngs} does not cause the vertex to leave an AABB and so that it does not violate a vertex--triangle or edge--edge CCD check (see Section~\ref{sec:pair_registration}).
+\added{We use three kinds of axis-aligned boxes, named by their colors
+in Figure~\ref{fig:boxes}: \emph{blue} boxes are per-vertex trust
+regions (panel~(b)), \emph{red} boxes enclose the region each edge or
+triangle can reach while its vertices stay in their blue boxes
+(panel~(c)), and \emph{green} boxes are red boxes padded by the barrier
+distance~$\hat d$ (panel~(c)).}
 For each vertex~$i$, we construct an isotropic (blue) box $B_i$ as the axis-aligned cube centered at a position~$\mathbf{x}_i$ with half-width~$r_i$ (see Figure~\ref{fig:boxes}(b)).
+\added{The half-width $r_i$ is not a physical parameter; it is the
+largest displacement per coordinate that vertex~$i$ may make before the
+boxes are rebuilt. Larger boxes allow longer steps but register more
+candidate pairs.}
 As is typical with trust region techniques \cite{Nocedal2006NumericalOptimization}, we adjust the trust region by updating the center of the box $\mathbf{x}_i$ after a user-specified number of Gauss-Seidel iterations.
 We use $rebuild\_count$ to denote this frequency (see Algorithm~\ref{alg:gs_ipc}).
 We typically rebuild just once or twice per time step for efficiency.
@@ -291,6 +351,10 @@ We choose the half-width adaptively based on displacement history
   \label{eq:blue_radius}
 \end{equation}
 where $\Delta\mathbf{x}_i^{\mathrm{prev}}$ is the displacement of vertex~$i$ during the previous time step and $\eta=1.2$ is a temporal padding factor.
+\added{The user-specified bounds $r_{\min}$ and $r_{\max}$ prevent
+degenerate box sizes: $r_{\min}$ keeps a vertex that was nearly at rest
+from being frozen in place, and $r_{\max}$ keeps a fast-moving vertex
+from registering an excessive number of pairs.}
 This heuristic adapts the box sizes to local dynamics: vertices that
 moved little in the previous time step receive small boxes, tightening
 the broad phase and reducing the number of candidate pairs, while
@@ -299,14 +363,14 @@ boxes.
 
 For each edge~$e=(v_a,v_b)$ and triangle~$t=(v_a,v_b,v_c)$, a
 red box is formed as the axis-aligned bounding box of the convex hull of
-its member blue boxes
+its member blue boxes \added{(Figure~\ref{fig:boxes}(c), red)}
 \begin{equation}
   R_e = \conv(B_{v_a} \cup B_{v_b}),
   \qquad
   R_t = \conv(B_{v_a} \cup B_{v_b} \cup B_{v_c}).
   \label{eq:red_box}
 \end{equation}
-Each red box is then inflated by the characteristic length of the barrier potential $\hat{d}$ to produce a green box
+Each red box is then inflated by the characteristic length of the barrier potential $\hat{d}$ to produce a green box \added{(Figure~\ref{fig:boxes}(c), green)}
 \begin{equation}
   G_e = R_e \oplus \hat{d},
   \qquad
@@ -349,6 +413,15 @@ time, each CCD query has only one moving vertex. Therefore, the
 coplanarity condition reduces to a linear equation rather than the
 cubic equation required by standard CCD with four moving primitive
 vertices.
+\added{Avoiding cubic root finding removes a common source of numerical
+difficulty in CCD, but it does not remove floating-point round-off: the
+coefficients of the linear equation and the subsequent inside tests are
+still evaluated in floating point, and our collision-free guarantee
+(Appendix~\ref{sec:collision_free_guarantee}) is stated in exact
+arithmetic. In practice, the safety factor $\gamma<1$
+(Appendix~\ref{sec:linear_ccd}) stops each accepted step strictly
+before the computed time of impact, which leaves a margin against
+round-off.}
 Formal details, including the linear CCD derivation and the collision-free invariant, are provided in Appendix~\ref{sec:linear_ccd} and Appendix~\ref{sec:collision_free_guarantee}; the collision-free guarantee and the supporting CCD identities are machine-checked in Lean (Appendix~\ref{sec:lean}, supplemental material).
 We outline the entire process in Algorithm~\ref{alg:box_cons}.
 
@@ -377,7 +450,9 @@ We outline the entire process in Algorithm~\ref{alg:box_cons}.
 
 \section{Parallel Gauss--Seidel Solver}
 \label{sec:solver}
-The Gauss-Seidel updates must be done in parallel to maximize efficiency.
+\removed{The Gauss-Seidel updates must be done in parallel to maximize efficiency.}
+\added{Sections~\ref{sec:gs_ipc} and~\ref{sec:box_construction} assumed
+a sequential sweep. For efficiency, we update many vertices in parallel.}
 Two vertices $i$ and $j$ cannot be updated simultaneously if their local subproblems are coupled.
 We build an undirected conflict graph $G=(V,E)$ with $(i,j)\in E$ whenever $i$ and $j$ belong to the
 same elastic stencil, or a registered edge--edge or vertex--triangle pair involves both $i$ and $j$.
@@ -386,7 +461,13 @@ We emphasize that restricting each vertex update to its blue AABB trust region (
 We partition $V$ into independent color sets $\mathcal{C}_1,\dots,\mathcal{C}_K$ by greedy graph coloring of $G=(V,E)$ (see Figure~\ref{fig:coloring}).
 Within each color, no two vertices share a mesh triangle or a registered edge--edge or vertex--triangle pair.
 Therefore every vertex in a given color can be updated via Equation~\eqref{eq:ngs} at the same time without race conditions.
-Furthermore, this guarantees that the CCD step size limitation (Section~\ref{sec:pair_registration}) is still done with only one moving vertex, avoiding the cubic solve (see Figure~\ref{fig:linear_ccd}). Algorithm~\ref{alg:gs_ipc} summarizes the complete parallel Gauss--Seidel time step
+Furthermore, this guarantees that the CCD step size limitation (Section~\ref{sec:pair_registration}) is still done with only one moving vertex, avoiding the cubic solve (see Figure~\ref{fig:linear_ccd}).
+\added{Because no energy term or registered pair couples two vertices of
+the same color, updating a color group in parallel gives the same result
+as updating its vertices sequentially in any order. The collision-free
+guarantee of the sequential sweep therefore carries over to the
+parallel solver (Lemma~\ref{lem:color_update_safe} and
+Theorem~\ref{thm:collision_free_invariant}).} Algorithm~\ref{alg:gs_ipc} summarizes the complete parallel Gauss--Seidel time step
 procedure.
 
 \begin{algorithm}[!ht]
@@ -443,7 +524,7 @@ Note that in this case we see speedups of $2.43\times$, $1.93\times$ and $2.44\t
 This illustrates the advantage of using the AABBs to register conservative collision pairs.
 Without this, pairs must be determined every Gauss--Seidel iteration or they will be stale.
 
-\begin{figure}[!ht]
+\begin{figure}[!htbp]
     \centering
     \includegraphics[width=\columnwidth]{examples/ex1_still_all_plaid_frames.png}
     \Description{Rendered frames of a plaid square cloth clamped at two opposite edges, progressively twisted into tight helical folds.}
@@ -451,7 +532,7 @@ Without this, pairs must be determined every Gauss--Seidel iteration or they wil
     \label{fig:twist}
 \end{figure}
 
-\begin{figure}[!ht]
+\begin{figure}[!htbp]
     \centering
     \includegraphics[width=\columnwidth]{examples/ex3_still_all_w_frames.png}
     \Description{Rendered frames of a cloth strip hanging under a horizontal cylinder with both top edges clamped, twisting as the cylinder rotates and then unwinding.}
@@ -459,7 +540,7 @@ Without this, pairs must be determined every Gauss--Seidel iteration or they wil
     \label{fig:cylwrap}
 \end{figure}
 
-\begin{table}[!ht]
+\begin{table}[!htbp]
   \centering
   \caption{Scene-specific parameters.}
   \label{tab:params}
@@ -477,7 +558,7 @@ Without this, pairs must be determined every Gauss--Seidel iteration or they wil
   \end{tabular}
 \end{table}
 
-\begin{table}[!ht]
+\begin{table}[!htbp]
   \centering
   \caption{Performance comparison.}
   \label{tab:perf}
@@ -494,7 +575,7 @@ Without this, pairs must be determined every Gauss--Seidel iteration or they wil
   \end{tabular}
 \end{table}
 
-\begin{table}[!ht]
+\begin{table}[!htbp]
   \centering
   \caption{Speedup of our box structure over the baselines.}
   \label{tab:speedup}
@@ -1120,31 +1201,7 @@ colors, and step sizes to differ between updates.\hfill$\square$
 \section{Machine-Checked Proofs}
 \label{sec:lean}
 
-The results of Appendix~\ref{sec:collision_free_guarantee} and the
-algebraic identities underlying the linear CCD of
-Appendix~\ref{sec:linear_ccd} are formalized in Lean~4 (v4.36.0) with
-Mathlib (v4.36.0) and provided as supplemental material.
-Table~\ref{tab:lean_map} maps each result to its Lean declaration. Every
-declaration is checked to contain no \texttt{sorry} and to depend only
-on Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice},
-\texttt{Quot.sound}). The proofs can be reproduced with
-\texttt{lake exe cache get}, \texttt{lake build}, and the included
-\texttt{check\_proofs.py} script.
-
-\paragraph{Scope.}
-The formalization concerns the mathematical model in exact real
-arithmetic, not the C++ implementation, and does not model
-floating-point error. Conservative CCD, trajectory containment within
-the trust-region boxes, complete pair registration, and a valid coloring
-appear as explicit hypotheses; the theorems show that these conditions
-imply collision freedom. Correspondingly, step filtering
-(\texttt{step\_filtering}) is checked relative to the supplied confirmed
-impact times, and the edge--edge parameter formulas
-(\texttt{edge\_parameters}) concern the supporting lines; the
-additional range checks on the segment parameters are part of the
-algorithm.
-
-\begin{table}[t]
+\begin{table}[!htb]
   \caption{Results in the paper and the Lean declarations that check
   them. Each file in the supplement begins with an informal statement
   of the checked property and its assumptions.}
@@ -1174,5 +1231,30 @@ algorithm.
     \bottomrule
   \end{tabular}
 \end{table}
+
+The results of Appendix~\ref{sec:collision_free_guarantee} and the
+algebraic identities underlying the linear CCD of
+Appendix~\ref{sec:linear_ccd} are formalized in Lean~4 (v4.36.0) with
+Mathlib (v4.36.0) and provided as supplemental material.
+Table~\ref{tab:lean_map} maps each result to its Lean declaration. Every
+declaration is checked to contain no \texttt{sorry} and to depend only
+on Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice},
+\texttt{Quot.sound}). The proofs can be reproduced with
+\texttt{lake exe cache get}, \texttt{lake build}, and the included
+\texttt{check\_proofs.py} script.
+
+\paragraph{Scope.}
+The formalization concerns the mathematical model in exact real
+arithmetic, not the C++ implementation, and does not model
+floating-point error. Conservative CCD, trajectory containment within
+the trust-region boxes, complete pair registration, and a valid coloring
+appear as explicit hypotheses; the theorems show that these conditions
+imply collision freedom. Correspondingly, step filtering
+(\texttt{step\_filtering}) is checked relative to the supplied confirmed
+impact times, and the edge--edge parameter formulas
+(\texttt{edge\_parameters}) concern the supporting lines; the
+additional range checks on the segment parameters are part of the
+algorithm.
+
 
 \end{document}
