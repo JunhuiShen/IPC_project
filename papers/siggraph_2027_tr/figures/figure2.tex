@@ -1,0 +1,241 @@
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  scale=0.35,
+  every node/.style={font=\footnotesize},
+  vert/.style={circle, inner sep=0pt, minimum size=6pt},
+]
+
+\begin{scope}[xshift=0cm, yshift=-11cm]
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(b) Ours: AABB};
+
+  % ================== Base Nodes ==================
+  
+  \node[vert, fill=none] (7a) at (-0.1,8.95) {};
+  \node[font=\scriptsize, anchor=south] at (0.8,7.3) {7};
+  
+  \node[vert, fill=black, minimum size=1.2mm] (6a) at (4.9,6.45) {};
+  \node[font=\scriptsize, anchor=south] at (4.9,6.75) {6};
+
+  \node[vert, fill=none] (5a) at (8.9,  10.01) {};
+  \node[font=\scriptsize, anchor=south] at (8.5,9.6) {5};
+
+  \node[vert, fill=none] (4a) at (11,8) {};
+  \node[font=\scriptsize, anchor=south] at (10.5,7.5) {4};
+
+  \node[vert, fill=black, minimum size=1.2mm] (3a) at (7.75,5.8) {};
+  \node[font=\scriptsize, anchor=south] at (7.75,6.1) {3};
+
+  \node[vert, fill=black, minimum size=1.2mm] (2a) at (3.4,5.2)  {};
+  \node[font=\scriptsize, anchor=south] at (3.4,5.5) {2};
+
+  \node[vert, fill=none] (1a) at (0.15,3) {};
+  \node[font=\scriptsize, anchor=south] at (0.15,3.3) {1};
+
+  % ================== Base EDges ==================
+  \draw (1a) -- (2a);
+  \draw (2a) -- (3a);
+  \draw (3a) -- (4a);
+  \draw (5a) -- (6a);
+  \draw (6a) -- (7a);
+
+  \draw[dash pattern=on 1pt off 0.75pt] (2a) -- (-0.68,2.44);
+  \draw[dash pattern=on 1pt off 0.75pt] (3a) -- (11.49,8.33);
+  \draw[dash pattern=on 1pt off 0.75pt] (6a) -- (-0.7,9.25);
+  \draw[dash pattern=on 1pt off 0.75pt] (6a) -- (9.5,10.55);
+
+  % ================== Blue BOxes ==================
+  \node[draw, inner sep=15pt, fit=(2a), color=blue, name=box2a] {};
+  \node[draw, inner sep=17pt, fit=(3a), color=blue, name=box3a] {};
+  \node[draw, inner sep=25pt, fit=(6a), color=blue] {};
+
+
+
+  
+\end{scope}
+
+\begin{scope}[xshift=13cm, yshift=0cm]
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(c) Swept and Padded Boxes};
+
+  % ================== Base Nodes ==================
+  
+  \node[vert, fill=none] (7b) at (-0.1,8.95) {};
+  \node[font=\scriptsize, anchor=south] at (0.8,7.3) {7};
+  
+  \node[vert, fill=black, minimum size=1.2mm] (6b) at (4.9,6.45) {};
+  \node[font=\scriptsize, anchor=south] at (4.9,6.75) {6};
+
+  \node[vert, fill=none] (5b) at (8.9,  10.01) {};
+  \node[font=\scriptsize, anchor=south] at (8.5,9.6) {5};
+
+  \node[vert, fill=none] (4b) at (11,8) {};
+  \node[font=\scriptsize, anchor=south] at (10.5,7.5) {4};
+
+  \node[vert, fill=black, minimum size=1.2mm] (3b) at (7.75,5.8) {};
+  \node[font=\scriptsize, anchor=south] at (7.75,6.1) {3};
+
+  \node[vert, fill=black, minimum size=1.2mm] (2b) at (3.4,5.2)  {};
+  \node[font=\scriptsize, anchor=south] at (3.4,5.5) {2};
+
+  \node[vert, fill=none] (1b) at (0.15,3) {};
+  \node[font=\scriptsize, anchor=south] at (0.15,3.3) {1};
+
+  % ================== Base EDges ==================
+  \draw (1b) -- (2b);
+  \draw (2b) -- (3b);
+  \draw (3b) -- (4b);
+  \draw (5b) -- (6b);
+  \draw (6b) -- (7b);
+
+  \draw[dash pattern=on 1pt off 0.75pt] (2b) -- (-0.68,2.44);
+  \draw[dash pattern=on 1pt off 0.75pt] (3b) -- (11.49,8.33);
+  \draw[dash pattern=on 1pt off 0.75pt] (6b) -- (-0.7,9.25);
+  \draw[dash pattern=on 1pt off 0.75pt] (6b) -- (9.5,10.55);
+
+  % ==================  BOxes ==================
+  \node[draw, inner sep=15pt, fit=(2b), color=blue, name=box2b, opacity=0.3] {};
+  \node[draw, inner sep=17pt, fit=(3b), color=blue, name=box3b, opacity=0.3] {};
+  \node[draw, inner sep=25pt, fit=(6b), color=blue] {};
+
+  \node[draw=red, thick, inner sep=0pt, fit=(box2b)(box3b)] {};
+
+  \node[draw=green!60!black, thick, inner sep=3.5pt, fit=(box2b)(box3b)] {};
+
+  
+
+\end{scope}
+
+
+\begin{scope}[xshift=0cm, yshift=0cm]
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(a) [Chen et al. 2025]};
+  % ================== Base Nodes ==================
+  
+  \node[vert, fill=none] (7d) at (-0.1,8.95) {};
+  \node[font=\scriptsize, anchor=south] at (0.8,7.3) {7};
+  
+  \node[vert, fill=black, minimum size=1.2mm] (6d) at (4.9,6.45) {};
+  \node[font=\scriptsize, anchor=south] at (4.9,6.75) {6};
+
+  \node[vert, fill=none] (5d) at (8.9,  10.01) {};
+  \node[font=\scriptsize, anchor=south] at (8.5,9.6) {5};
+
+  \node[vert, fill=none] (4d) at (11,8) {};
+  \node[font=\scriptsize, anchor=south] at (10.5,7.5) {4};
+
+  \node[vert, fill=black, minimum size=1.2mm] (3d) at (7.75,5.8) {};
+  \node[font=\scriptsize, anchor=south] at (7.75,6.1) {3};
+
+  \node[vert, fill=black, minimum size=1.2mm] (2d) at (3.4,5.2)  {};
+  \node[font=\scriptsize, anchor=south] at (3.4,5.5) {2};
+
+  \node[vert, fill=none] (1d) at (0.15,3) {};
+  \node[font=\scriptsize, anchor=south] at (0.15,3.3) {1};
+
+  % ================== Base EDges ==================
+  \draw (1d) -- (2d);
+  \draw (2d) -- (3d);
+  \draw (3d) -- (4d);
+  \draw (5d) -- (6d);
+  \draw (6d) -- (7d);
+
+  \draw[dash pattern=on 1pt off 0.75pt] (2d) -- (-0.68,2.44);
+  \draw[dash pattern=on 1pt off 0.75pt] (3d) -- (11.49,8.33);
+  \draw[dash pattern=on 1pt off 0.75pt] (6d) -- (-0.7,9.25);
+  \draw[dash pattern=on 1pt off 0.75pt] (6d) -- (9.5,10.55);
+
+  % ================== Color ==================
+  \draw[color=magenta, dash pattern=on 0.5pt off 0.5pt] (6d) -- (5.041,5.426);
+  
+  \draw[dash pattern=on 1pt off 0.75pt, color=magenta] (2d) circle (3.5mm);
+  \draw[dash pattern=on 1pt off 0.75pt, color=magenta] (3d) circle (3.5mm);
+  \draw[dash pattern=on 1pt off 0.75pt, color=magenta] (6d) circle (3.5mm);
+
+  \draw[color=magenta] ($(6d)!0.5!(5.041,5.426)!0.16cm!90:(5.041,5.426)$) -- ($(6d)!0.5!(5.041,5.426)!-0.16cm!90:(5.041,5.426)$);
+\end{scope}
+
+
+\begin{scope}[xshift=13cm, yshift=-11cm]
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(d) Identify Registered Pair};
+  % ================== Base Nodes ==================
+  
+  \node[vert, fill=none] (7e) at (-0.1,8.95) {};
+  \node[font=\scriptsize, anchor=south] at (0.8,7.3) {7};
+  
+  \node[vert, fill=black, minimum size=1.2mm] (6e) at (4.9,6.45) {};
+  \node[font=\scriptsize, anchor=south] at (4.9,6.75) {6};
+
+  \node[vert, fill=none] (5e) at (8.9,  10.01) {};
+  \node[font=\scriptsize, anchor=south] at (8.5,9.6) {5};
+
+  \node[vert, fill=none] (4e) at (11,8) {};
+  \node[font=\scriptsize, anchor=south] at (10.5,7.5) {4};
+
+  \node[vert, fill=black, minimum size=1.2mm] (3e) at (7.75,5.8) {};
+  \node[font=\scriptsize, anchor=south] at (7.75,6.1) {3};
+
+  \node[vert, fill=black, minimum size=1.2mm] (2e) at (3.4,5.2)  {};
+  \node[font=\scriptsize, anchor=south] at (3.4,5.5) {2};
+
+  \node[vert, fill=none] (1e) at (0.15,3) {};
+  \node[font=\scriptsize, anchor=south] at (0.15,3.3) {1};
+
+  % ================== Base EDges ==================
+  \draw (1e) -- (2e);
+  \draw (3e) -- (4e);
+  \draw (5e) -- (6e);
+  \draw (6e) -- (7e);
+
+  \draw[dash pattern=on 1pt off 0.75pt] (2e) -- (-0.68,2.44);
+  \draw[dash pattern=on 1pt off 0.75pt] (3e) -- (11.49,8.33);
+  \draw[dash pattern=on 1pt off 0.75pt] (6e) -- (-0.7,9.25);
+  \draw[dash pattern=on 1pt off 0.75pt] (6e) -- (9.5,10.55);
+
+  % ================== Color ==================
+  \node[inner sep=15pt, fit=(2e), color=blue, name=box2e, opacity=0.3] {};
+  \node[inner sep=17pt, fit=(3e), color=blue, name=box3e, opacity=0.3] {};
+  \node[draw, inner sep=25pt, fit=(6e), color=blue, name=blueBox] {};
+
+  \node[draw=red, thick, inner sep=0pt, fit=(box2e)(box3e), opacity=0.3] {};
+
+  \node[draw=green!60!black, thick, inner sep=3.5pt, fit=(box2e)(box3e), name=greenBox] {};
+  \draw[color=orange, dash pattern=on 0.5pt off 0.5pt] (6e) -- (5.041,5.426);
+  \draw[color=orange] (3e) -- (2e);
+
+\path
+  let
+    \p1 = (greenBox.north west),
+    \p2 = (greenBox.south east),
+    \p3 = (blueBox.north west),
+    \p4 = (blueBox.south east),
+    % intersection corners
+    \n1 = {max(\x1,\x3)},
+    \n2 = {min(\y1,\y3)},
+    \n3 = {min(\x2,\x4)},
+    \n4 = {max(\y2,\y4)}
+  in
+    node[
+      draw=orange,
+      thick,
+      fit={(\n1,\n2) (\n3,\n4)},
+      inner sep=0pt
+    ] {};
+
+
+
+
+\end{scope}
+
+
+\end{tikzpicture}%
+}
+\Description{Four panels showing the same small mesh of vertices and edges. Panel a shows dashed circular trust regions around three vertices. Panel b shows square blue boxes around the same vertices. Panel c adds a red box enclosing two blue boxes and a slightly larger green box around it. Panel d highlights in orange the overlap between a blue vertex box and a green edge box.}
+\caption{%
+Illustration of trust region construction and pair registration.
+\textbf{(a)}~Chen et al.\ \shortcite{chen2025ogc} limit each vertex to a spherical trust region with radius less than half the minimum proximity distance (magenta dashed line). Close-but-separating contact can produce overly conservative step sizes.
+\textbf{(b)}~Our method confines each vertex to arbitrarily large axis-aligned bounding boxes (blue), updated with user-controlled frequency during Gauss--Seidel iteration.
+\textbf{(c)}~Red boxes are the reachable boxes for each edge and triangle primitive based on the blue vertex boxes. Green boxes are red boxes inflated by the barrier distance $\hat{d}$.
+\textbf{(d)}~Collision pairs are then registered: a vertex--triangle pair is registered if a blue vertex box intersects a green triangle box; an edge--edge pair is registered if a red edge box intersects a green edge box. This gives a conservative set that covers all possible collision interactions.
+}
+\label{fig:boxes}
+\end{figure}

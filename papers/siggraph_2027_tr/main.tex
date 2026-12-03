@@ -1,0 +1,1174 @@
+% SIGGRAPH 2027 Technical Papers submission
+% Review mode: anonymous authors, submission ID shown, line numbers in margins.
+% For the camera-ready version, change the options to [acmtog] and fill in
+% the rights information ACM sends after acceptance.
+\documentclass[acmtog,anonymous,review]{acmart}
+
+% Submission ID assigned by the Linklings submission system.
+\acmSubmissionID{papers\_XXXX}
+
+% ------------------------------------------------
+% Packages (acmart already loads amsmath, amsthm, natbib, hyperref,
+% graphicx, booktabs and xcolor)
+% ------------------------------------------------
+\usepackage{bm}
+\usepackage{mathtools}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{calc,fit,backgrounds,arrows.meta}
+
+\citestyle{acmauthoryear}
+
+% ------------------------------------------------
+% Algorithm environment
+% ------------------------------------------------
+\floatname{algorithm}{Algorithm}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmicensure}{\textbf{Output:}}
+
+% ------------------------------------------------
+% Math commands and operators
+% ------------------------------------------------
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\T}{\mathsf{T}}
+\newcommand{\xx}{\mathbf{x}}
+\newcommand{\HH}{\mathbf{H}}
+\renewcommand{\gg}{\mathbf{g}}
+\newcommand{\yy}{\mathbf{y}}
+\renewcommand{\vv}{\mathbf{v}}  % acmart already defines \vv
+\DeclareMathOperator{\conv}{conv}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\com}{com}
+\DeclareMathOperator*{\mass}{mass}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\tr}{tr}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{assumption}{Assumption}[section]
+\newtheorem{notation}{Notation}[section]
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{proposition}{Proposition}[section]
+\newtheorem{corollary}{Corollary}[section]
+\newtheorem{remark}{Remark}[section]
+\newtheorem{example}{Example}[section]
+\numberwithin{equation}{section}
+
+\begin{document}
+
+% ------------------------------------------------
+% Title and Authors (hidden while 'anonymous' is set)
+% ------------------------------------------------
+\title{Continuous Collision Detection Trust Regions for Cloth Simulation}
+
+\author{Junhui Shen}
+\affiliation{%
+  \institution{University of California, Davis}
+  \city{Davis}
+  \state{CA}
+  \country{USA}}
+\email{junshen@ucdavis.edu}
+
+\author{Anders Museth}
+\affiliation{%
+  \institution{University of California, Davis}
+  \city{Davis}
+  \state{CA}
+  \country{USA}}
+\email{apmuseth@ucdavis.edu}
+
+\author{Ajay Penmetsa}
+\affiliation{%
+  \institution{University of California, Davis}
+  \city{Davis}
+  \state{CA}
+  \country{USA}}
+\email{apenmetsa@ucdavis.edu}
+
+\author{Joseph Teran}
+\authornote{Corresponding author.}
+\affiliation{%
+  \institution{University of California, Davis}
+  \city{Davis}
+  \state{CA}
+  \country{USA}}
+\email{jmteran@ucdavis.edu}
+
+\begin{abstract}
+We present a trust region technique for simulating cloth with barrier potentials.
+Our method guarantees that each iteration of a nonlinear Gauss--Seidel solver maintains a collision-free state.
+While previous techniques have achieved this by limiting step sizes based on geometric proximity heuristics, we show that continuous collision detection can be used instead to greatly increase step sizes and, in turn, dramatically decrease computation time.
+We define our trust regions as axis-aligned bounding boxes that surround each vertex. By constraining each Gauss--Seidel vertex correction to remain in the respective box, we establish a worst-case collection of vertex--triangle and edge--edge interaction pairs that can occur over the time step.
+These interactions occur through barrier potentials and continuous collision detection step size limitation.
+Using this interaction information (together with elastic mesh connectivity) we color vertices that can be safely updated in parallel.
+Notably, when vertices in a given color are being simultaneously updated (on different threads), our coloring guarantees that the continuous collision detection check involves only one moving vertex (since the remaining three vertices in the edge--edge or vertex--triangle pair are of different colors).
+This reduces the notoriously rounding-sensitive cubic solve for potential collision to a simple linear solve.
+We demonstrate the efficacy of our method in representative cloth simulation scenarios.
+\end{abstract}
+
+% Generate CCS concepts at https://dl.acm.org/ccs
+\begin{CCSXML}
+<ccs2012>
+<concept>
+<concept_id>10010147.10010371.10010352.10010379</concept_id>
+<concept_desc>Computing methodologies~Physical simulation</concept_desc>
+<concept_significance>500</concept_significance>
+</concept>
+<concept>
+<concept_id>10010147.10010371.10010352.10010381</concept_id>
+<concept_desc>Computing methodologies~Collision detection</concept_desc>
+<concept_significance>500</concept_significance>
+</concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Computing methodologies~Physical simulation}
+\ccsdesc[500]{Computing methodologies~Collision detection}
+
+\keywords{cloth simulation, continuous collision detection, trust region, Gauss--Seidel, barrier potential}
+
+% ----------------------------------------------
+% Teaser
+% ----------------------------------------------
+\begin{teaserfigure}
+    \centering
+    \includegraphics[width=\textwidth]{examples/Ex2_still_white_bg_all.png}
+    \Description{A row of rendered frames showing four cloth loops hanging between two horizontal cylinders, going from untwisted, to tightly twisted together, and back to untwisted.}
+    \caption{Four closed-loop cloth strips are draped over two parallel horizontal cylinders. From rest (left), the cylinders counter-rotate about their shared axis direction at $0.15$\,turns/s each ($0.3$\,turns/s relative), accumulating $2$ full turns per cylinder (center) and then reversing (right), requiring the solver to cleanly separate surfaces that were in deep contact.}
+    \label{fig:teaser}
+\end{teaserfigure}
+
+\maketitle
+
+\section{Introduction}
+The simulation of thin elastic materials in close contact is ever present in physics-based animation.
+In many applications, even slight interpenetration can cause unusable visual artifacts.
+Indeed many collision models have been developed to address this.
+While elastic constitutive forces in cloth naturally use the static structure of the simulation mesh, collision forces utilize different portions of the mesh at different times and are generally much more challenging to resolve \cite{Baraff1998LargeSteps}.
+Furthermore, the continuous collision detection (CCD) problem where each vertex--triangle and edge--edge mesh pair is prevented from colliding over the course of each time step is also required to guarantee a collision--free state \cite{bridson2002cloth}.
+In this problem, mesh vertices are assumed to follow linear trajectories over a time step, which reduces the determination of if and when a vertex--triangle or edge--edge pair will collide to examining their proximity at the roots of a cubic that lie in the time step interval.
+This problem is both costly and sensitive to rounding errors \cite{brochu:2012:ccd,Wang:2022:FastRootParity}.
+Despite these complications, cloth simulators must navigate these challenges when collision-free guarantees are required.
+
+Simulation techniques use a wide variety of models for the collision forces and for solving the CCD problem.
+The most common collision forces are based on simple quadratic potential energy springs, but they are limited in their ability to prevent all collision \cite{chen2024xpbd}.
+Incremental potential contact (IPC) techniques have shown that a singular potential can be used to better prevent collision \cite{li2020ipc}.
+However, these require the addition of a CCD-informed line search to backtrack and prevent crossing the singularity.
+Li et al. \shortcite{li2020ipc} create a hypothetical step direction using Newton's method and then examine the first time that a collision would occur between vertex--triangle and/or edge--edge pairs.
+The step size is then uniformly truncated across all vertices based on this worst-case collision time.
+Impulse-based techniques avoid issues associated with singular barrier potentials and instead iteratively resolve collision pairs by adding momentum conserving impulses one pair at a time \cite{bridson2002cloth}.
+However, because each impulsive correction only considers one pair at a time, it can cause collision in neighboring pairs.
+This is addressed by iterating over all pairs over and over, but it is not guaranteed to converge to a collision--free state in practice.
+Indeed large iteration counts for these techniques can lead to excessive run times.
+
+Recently, trust region techniques have been adopted that circumvent the need for the CCD check \cite{wu2020repulsion,chen2025ogc}.
+In these approaches, each mesh vertex computes a safe radius that it is allowed to move within.
+By conservatively examining the proximity between each vertex--triangle and edge--edge pair in the mesh (and assuming a collision--free state), a safe step size can be determined for each vertex (e.g. less than half the minimum distance between the vertex--triangle and edge--edge pairs it is in).
+Chen et al. \shortcite{chen2025ogc} use this idea with a barrier potential.
+They use the Vertex Block Descent (VBD) Gauss--Seidel technique \cite{chen2024vbd} and allow each vertex to move independently (within its trust region).
+This avoids the problem of Li et al. \shortcite{li2020ipc} where step size is based on a distant/worst case colliding pair.
+However, the safe radius can be overly small and convergence limiting in practice (e.g. consider regions of the mesh in close proximity, but with separating velocities).
+
+While the Gauss--Seidel nature of VBD allows for localized collision step limiting, a coloring technique is needed for efficient parallel implementation \cite{fratarcangeli2016vivace,chen2024xpbd,chen2024vbd}.
+A greedy coloring of vertices based on elastic mesh and collision interactions is needed so that vertices in a given color do not interact (via elastic or collision forces).
+However, this is costly with the introduction of the barrier potential.
+As a vertex changes position during the Gauss-Seidel iteration, it will potentially cause barrier interactions between different vertex--triangle and edge--edge pairs.
+When this happens, the coloring information needs to be updated, which is costly given the frequency with which this can occur.
+Chen et al. \shortcite{chen2024vbd,chen2025ogc} avoid re-coloring based on new barrier interactions, however this degrades the iteration from Gauss--Seidel to the slower-converging Jacobi iteration.
+Chen et al. \shortcite{chen2024xpbd} preserve the Gauss--Seidel behavior but avoid this problem by using a simple quadratic spring barrier potential that changes once per time step (and therefore loses all collision-free guarantees).
+
+We design a trust region technique that utilizes CCD to allow for larger step sizes and a fully Gauss--Seidel (rather than partially Jacobi) vertex coloring.
+Like Chen et al. \shortcite{chen2025ogc}, we use a barrier potential and Gauss--Seidel iteration to avoid the global step size limitation in Li et al. \shortcite{li2020ipc}.
+However, by using CCD we remove the overly-conservative per-vertex step size restrictions of Chen et al. and Wu et al. \shortcite{chen2025ogc,wu2020repulsion}.
+To achieve this, we restrict vertices to move inside axis-aligned bounding boxes (AABBs) which are updated a user--controlled number of times during the iterative update.
+By restricting vertex motion in this way, edges and triangles move in predictable boxes created by their vertices.
+We can then determine worst-case vertex--triangle and edge--edge interactions so that every vertex knows a superset of collision pairs that its motion may affect over the update (see Figure~\ref{fig:boxes}).
+This gives us enough interaction information to create a vertex coloring that does not need to be redone until the vertex AABBs are allowed to change (see Figure~\ref{fig:coloring}).
+The added benefit of this coloring is that vertices in the same color do not interact through CCD, barrier potentials or elastic forces.
+This means that vertex--triangle and edge--edge CCD checks associated with a vertex update are done with only one moving vertex (see Figure~\ref{fig:linear_ccd}).
+This reduces the rounding-sensitive cubic solve for collision times to a simple linear solve, dramatically reducing run-time, code complexity and rounding sensitivity.
+We demonstrate that our CCD trust region technique guarantees a collision--free state and dramatically improves run-time while allowing for larger step sizes in collision intensive scenarios.
+
+\input{figures/figure2.tex}
+
+\section{Related Work}
+Cloth simulation in physics-based animation has been studied for many years.
+Implicit Euler integration was first introduced to increase efficiency by Baraff and Witkin \shortcite{Baraff1998LargeSteps}.
+Optimization-based solution of the implicit time stepping equations is commonly adopted \cite{gast2015optimization,chen2025ogc,li2020ipc}.
+Gauss--Seidel-based techniques have also been adopted for solving the implicit equations \cite{macklin2016xpbd,fratarcangeli2016vivace,chen2024vbd,chen2024xpbd,lan2025jgs2,chen2025ogc}.
+However, the most challenging aspect of cloth simulation is the detection and resolution of collisions.
+Acceleration structures are needed for efficient collision proximity queries \cite{Tang2018PSCC,Tang2011CollisionStreams}.
+Ericson~\shortcite{ericson2004collision} provides a comprehensive reference for bounding volume hierarchies and swept AABBs.
+Bridson et al.~\shortcite{bridson2002cloth} established the standard CCD framework based on coplanarity tests and impulsive collision correction.
+However, these tests require the solution of a cubic polynomial which is sensitive to rounding error, particularly
+in near-planar configurations \cite{brochu:2012:ccd,Wang2014DefendingCCD,Tang2014BSC,Wang:2022:FastRootParity}.
+Wang et al.~\shortcite{wang2021tightinclusion} introduced a large-scale CCD benchmark and a method supporting conservative, gap-free collision detection with support for minimum separation. Lan et al. \shortcite{lan2023stencil} use a block Gauss–Seidel approach in which each block consists of four vertices arising from a tetrahedral mesh element and/or vertex–triangle and edge–edge pairs.
+
+Our method builds most directly on the per-vertex limits of Chen et al. \shortcite{chen2025ogc} and Wu et al. \shortcite{wu2020repulsion}, however these ideas are similar to Lin \shortcite{Lin1993CollisionDetection} and Mirtich \shortcite{Mirtich2000Timewarp} who pioneered the use of distance-based motion bounds for collision prevention in rigid body simulations.
+These techniques are often termed Conservative Advancement (CA).
+While the initial works supported convex polyhedra, Zhang et al. \shortcite{Zhang2006CCD} generalized CA to non-convex polyhedra.
+Tang et al. \shortcite{Conn2000TrustRegion} further generalized CA using swept sphere volumes for general polygon soups.
+However, all of these techniques are for rigid body simulation.
+Similar techniques have been used with deformable bodies.
+Wu et al. \shortcite{wu2020repulsion} and Wang et al. \shortcite{Wang2023TwoWayCCD} use minimum distance calculations for cloth simulation to limit vertex step sizes for collision.
+This approach notably prevents the need for CCD.
+Chen et al. \shortcite{chen2025ogc} use this estimate with barrier potentials and introduce this approach as a trust region technique.
+Trust region methods are often used to minimize a local model of the objective function within a region near the current iterate.
+This region is typically expanded or contracted based on how well the objective decreases \cite{Nocedal2006NumericalOptimization} and these techniques are often used with barrier methods \cite{Conn2000TrustRegion}.
+Chen et al. \shortcite{chen2025ogc} point out that line-search methods are used similarly, and the method of Tang et al. \shortcite{Tang2018ICloth} and Li et al. \shortcite{li2020ipc} are representative examples.
+Chen et al. \shortcite{chen2025ogc} are motivated by the overly-conservative global CCD line search step size limit in Li et al. \shortcite{li2020ipc}.
+
+Li et al.~\shortcite{li2020ipc,li2021cipc} introduced Incremental Potential Contact (IPC) to guarantee intersection- and inversion-free dynamics using log-barrier energies and continuous collision detection.
+This approach is very effective and has been generalized to GPU optimization \cite{huang2024gipc}, stiff problems \cite{huang2025stiffgipc} and subspace preconditioning \cite{li2023subspace}.
+Chen et al. \shortcite{chen2025ogc} identify and address a geometric limitation of IPC in their Offset Geometric Contact (OGC) method.
+The IPC barrier gradient force is not always orthogonal to the cloth surface and Chen et al. instead create barriers by offsetting the surface which resolves the issue.
+We note that although we use the IPC barrier in our method, the OGC barrier could also be used.
+
+\section{Overview}
+\label{sec:gs_ipc}
+We represent our thin elastic materials with triangle meshes.
+We use $\mathbf{x}^n\in\mathbb{R}^{3N_V}$ to denote the array of mesh vertex positions at time $t^n$ (where $N_V$ is the number of vertices in the mesh).
+$\mathbf{v}^n\in\mathbb{R}^{3N_V}$ represents the array of mesh vertex velocities.
+We use the notation $\mathbf{x}^n_i\in\mathbb{R}^3$ and $\mathbf{v}^n_i\in\mathbb{R}^3$ to represent the components corresponding to vertex $1\leq i \leq N_V$.
+Similarly we use $m_i$ to denote the mass of the vertex.
+Mesh edges $e=(v_a,v_b)$ and triangles $t=(v_a,v_b,v_c)$ are monitored for collision proximity.
+Here $1\leq v_a,v_b,v_c \leq N_V$ refer to the vertices in the edges and triangles.
+Lastly, we use $V=\left\{1,2,\hdots,N_V\right\}$ to denote the collection of all vertex indices.
+
+Our method is designed to solve the problem
+\begin{align}
+\xx^{n+1}=\underset{\yy\in\mathbb{R}^{3N_V}}{\argmin} \ \Phi(\yy), \
+\vv^{n+1}=\frac{\xx^{n+1}-\xx^n}{\Delta t}\label{eq:ipc}
+\end{align}
+where $\Phi(\yy)=\tfrac{1}{2}\,
+\|\mathbf{x}-\hat{\mathbf{x}}\|_{\mathbf{M}}^{2}
++
+(\Delta t)^2\,PE(\mathbf{x})$ is the incremental potential \cite{ferguson2021ipc, li2020ipc} and $\hat{\mathbf{x}}=\mathbf{x}^n+\Delta t\,\mathbf{v}^n$ is the
+inertial extrapolation with $\|\mathbf{v}\|_{\mathbf{M}}^{2}
+=\mathbf{v}^{\mathsf T}\mathbf{M}\mathbf{v}$ and
+$\mathbf{M}=\diag(m_1\mathbf{I}_3,\dots,m_N\mathbf{I}_3)$.
+The potential energy is a sum of the corotated elastic energy,
+bending energy, gravitational potential, collision barrier potential and pinning
+penalty respectively
+$PE(\yy)
+=
+PE^{\mathrm{e}}(\yy)
++
+PE^{\mathrm{b}}(\yy)
++
+PE^{\mathrm{g}}(\yy)
++
+PE^{\mathrm{bar}}(\yy)
++
+PE^{\mathrm{pin}}(\yy)$.
+We refer the reader to Appendix~\ref{sec:energy_decomp},
+however we note that the barrier potential $PE^{\mathrm{bar}}(\yy)$ is only active when vertex--triangle and edge--edge pairs are within a characteristic distance $\hat{d}$.
+We solve this problem using nonlinear Gauss--Seidel \cite{chen2024vbd,chen2024xpbd}.
+We use $\gg_i=\frac{\partial \Phi}{\partial \yy_i}\in\mathbb{R}^3$ and $\HH_i=\frac{\partial^2 \Phi}{\partial \yy_i^2}\in\mathbb{R}^{3\times 3}$ to denote the vertex-wise gradient and Hessian respectively.
+With this convention, the Gauss--Seidel update is simply
+\begin{align}\label{eq:ngs}
+\xx_i^{n+1} \gets \xx_i^{n+1} - s_i \HH_i^{-1}\gg_i
+\end{align}
+where $s_i$ is a step size chosen from our CCD trust region technique (see Sections~\ref{sec:box_construction} and \ref{sec:pair_registration}).
+
+\section{Trust Regions} \label{sec:box_construction}
+The step size $s_i$ is chosen so that the update in Equation~\ref{eq:ngs} does not cause the vertex to leave an AABB and so that it does not violate a vertex--triangle or edge--edge CCD check (see Section~\ref{sec:pair_registration}).
+For each vertex~$i$, we construct an isotropic (blue) box $B_i$ as the axis-aligned cube centered at a position~$\mathbf{x}_i$ with half-width~$r_i$ (see Figure~\ref{fig:boxes}(b)).
+As is typical with trust region techniques \cite{Nocedal2006NumericalOptimization}, we adjust the trust region by updating the center of the box $\mathbf{x}_i$ after a user-specified number of Gauss-Seidel iterations.
+We use $rebuild\_count$ to denote this frequency (see Algorithm~\ref{alg:gs_ipc}).
+We typically rebuild just once or twice per time step for efficiency.
+We choose the half-width adaptively based on displacement history
+\begin{equation}
+  r_i = \operatorname{clamp} \, \!\bigl(
+    \eta\,\|\Delta\mathbf{x}_i^{\mathrm{prev}}\|,\;
+    r_{\min},\; r_{\max}
+  \bigr),
+  \label{eq:blue_radius}
+\end{equation}
+where $\Delta\mathbf{x}_i^{\mathrm{prev}}$ is the displacement of vertex~$i$ during the previous time step and $\eta=1.2$ is a temporal padding factor.
+This heuristic adapts the box sizes to local dynamics: vertices that
+moved little in the previous time step receive small boxes, tightening
+the broad phase and reducing the number of candidate pairs, while
+vertices undergoing large displacements receive correspondingly larger
+boxes.
+
+For each edge~$e=(v_a,v_b)$ and triangle~$t=(v_a,v_b,v_c)$, a
+red box is formed as the axis-aligned bounding box of the convex hull of
+its member blue boxes
+\begin{equation}
+  R_e = \conv(B_{v_a} \cup B_{v_b}),
+  \qquad
+  R_t = \conv(B_{v_a} \cup B_{v_b} \cup B_{v_c}).
+  \label{eq:red_box}
+\end{equation}
+Each red box is then inflated by the characteristic length of the barrier potential $\hat{d}$ to produce a green box
+\begin{equation}
+  G_e = R_e \oplus \hat{d},
+  \qquad
+  G_t = R_t \oplus \hat{d},
+  \label{eq:green_box}
+\end{equation}
+where $R\oplus \hat d$ denotes the Minkowski sum of an AABB $R$ with
+the axis-aligned cube $[-\hat d,\hat d]^3$, equivalently expanding
+each coordinate interval of $R$ by $\hat d$.
+Since every vertex is
+confined to its blue box, each red box encloses the swept volume of
+its primitive, and each green box conservatively encloses the
+$\hat{d}$-neighborhood of that swept volume (see Figure~\ref{fig:boxes}(c)).
+
+\input{figures/figure3.tex}
+
+\input{figures/figure4.tex}
+
+\subsection{Pair Registration and CCD}
+\label{sec:pair_registration}
+A vertex--triangle pair~$(n,t)$ is registered whenever
+$B_n \cap G_t \neq \emptyset$ and $n$ is not a vertex of~$t$.
+Edge--edge pairs~$(e_1,e_2)$ are registered whenever
+$R_{e_1} \cap G_{e_2} \neq \emptyset$ and the two edges share no
+vertex (see Figure~\ref{fig:boxes}(d)).
+These intersection tests are accelerated by constructing
+bounding volume hierarchies over the green triangle and green edge
+boxes, respectively.
+Pair registration is performed whenever vertex (blue) boxes are updated.
+Because each blue box encloses all positions its vertex can reach during the update in Equation~\eqref{eq:ngs}, and each
+green box conservatively encloses the $\hat{d}$-neighborhood of its
+primitive's reachable volume, every primitive pair that could come
+within distance~$\hat{d}$ during the Gauss-Seidel sweep is guaranteed to be
+registered.
+Therefore, these registered pairs form a superset of all vertex--triangle and edge--edge pairs that will contribute to the barrier potential during the nonlinear Gauss-Seidel sweep obeying the trust regions.
+Furthermore, these pairs cover all possible edge--edge and vertex--triangle swept-volume interactions during the update.
+This means that as long as the initial guess for the Gauss-Seidel iteration was collision--free, any subsequent update using Equation~\eqref{eq:ngs} will remain collision--free as long as the step size $s_i$ is limited by a CCD check of all registered edge--edge and vertex--triangle pairs that contain the vertex.
+Remarkably, since Equation~\eqref{eq:ngs} updates only one vertex at a
+time, each CCD query has only one moving vertex. Therefore, the
+coplanarity condition reduces to a linear equation rather than the
+cubic equation required by standard CCD with four moving primitive
+vertices.
+Formal details, including the linear CCD derivation and the collision-free invariant, are provided in Appendix~\ref{sec:linear_ccd} and Appendix~\ref{sec:collision_free_guarantee}.
+We outline the entire process in Algorithm~\ref{alg:box_cons}.
+
+\begin{algorithm}[!ht]
+\caption{Box construction}
+\label{alg:box_cons}
+\begin{algorithmic}[1]
+\FOR{each vertex $i$}
+  \STATE $r_i \leftarrow \operatorname{clamp}(
+    \eta\,\|\Delta\mathbf{x}_i^{\mathrm{prev}}\|,\;
+    r_{\min},\; r_{\max})$
+  \STATE \textcolor{blue!70!black}{Blue box:}\;
+    $B_i \leftarrow \operatorname{Box}(\mathbf{x}_i,\, r_i)$
+\ENDFOR
+\STATE \textcolor{red!70!black}{Red boxes:}\;
+  $R_e \leftarrow \conv(\bigcup_{v \in e} B_v)$,\;
+  $R_t \leftarrow \conv(\bigcup_{v \in t} B_v)$
+\STATE \textcolor{green!50!black}{Green boxes:}\;
+  $G_e \leftarrow R_e \oplus \hat{d}$,\;
+  $G_t \leftarrow R_t \oplus \hat{d}$
+\STATE Register pairs:\;
+  $(n,t)$ if $B_n \cap G_t \neq \emptyset$;\;
+  $(e_1,e_2)$ if $R_{e_1} \cap G_{e_2} \neq \emptyset$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Parallel Gauss--Seidel Solver}
+\label{sec:solver}
+The Gauss-Seidel updates must be done in parallel to maximize efficiency.
+Two vertices $i$ and $j$ cannot be updated simultaneously if their local subproblems are coupled.
+We build an undirected conflict graph $G=(V,E)$ with $(i,j)\in E$ whenever $i$ and $j$ belong to the
+same elastic stencil, or a registered edge--edge or vertex--triangle pair involves both $i$ and $j$.
+The first condition captures coupling from the corotated elastic forces (triangle stencils) and the bending forces (hinge stencils consisting of the four vertices of each pair of adjacent triangles); the second captures couplings from the collision barrier forces and CCD checks.
+We emphasize that restricting each vertex update to its blue AABB trust region (and registering pairs accordingly) is the key guarantee that all Gauss--Seidel couplings between vertices $i$ and $j$ are accounted for.
+We partition $V$ into independent color sets $\mathcal{C}_1,\dots,\mathcal{C}_K$ by greedy graph coloring of $G=(V,E)$ (see Figure~\ref{fig:coloring}).
+Within each color, no two vertices share a mesh triangle or a registered edge--edge or vertex--triangle pair.
+Therefore every vertex in a given color can be updated via Equation~\eqref{eq:ngs} at the same time without race conditions.
+Furthermore, this guarantees that the CCD step size limitation (Section~\ref{sec:pair_registration}) is still done with only one moving vertex, avoiding the cubic solve (see Figure~\ref{fig:linear_ccd}). Algorithm~\ref{alg:gs_ipc} summarizes the complete parallel Gauss--Seidel time step
+procedure.
+
+\begin{algorithm}[!ht]
+\caption{Parallel CCD Trust Region Gauss--Seidel}
+\label{alg:gs_ipc}
+\begin{algorithmic}[1]
+
+\STATE Save positions: $\mathbf{x}_i^{\mathrm{start}} \leftarrow \mathbf{x}^{n+1}_i$
+
+\FOR{$\ell = 1, \dots, N_{\mathrm{max}}$}
+  \IF{mod($\ell$,$rebuild\_count$)==0}
+  \STATE Rebuild boxes (Algorithm \ref{alg:box_cons})\;
+  \STATE Build conflict graph and color\;
+  \ENDIF
+  \STATE Let $\mathcal{C}_1,\dots,\mathcal{C}_K$ be the color sets
+  \FOR{each color $k = 1, \dots, K$}
+    \FOR{each vertex $i \in \mathcal{C}_k$ \textbf{(in parallel)}}
+      \STATE Compute
+      $\mathbf{H}_{ii}\,\boldsymbol{\delta}_i
+      = -\mathbf{g}_{i}$
+      \STATE Clamp $s_i$ so that
+      $\mathbf{x}^{n+1}_i + s_i\boldsymbol{\delta}_i$
+      is in \textcolor{blue!70!black}{blue box}~$B_i$
+      \STATE Clamp $s_i$ based on single-moving-vertex CCD step (based on transition from $\mathbf{x}^{n+1}_i$ to $\mathbf{x}^{n+1}_i + s_i\boldsymbol{\delta}_i$)
+    \ENDFOR
+  \ENDFOR
+\ENDFOR
+
+\STATE Update displacement history for blue box sizing:\;
+  $\Delta\mathbf{x}_i^{\mathrm{prev}} \leftarrow
+  \mathbf{x}^{n+1}_i - \mathbf{x}_i^{\mathrm{start}}$.
+\end{algorithmic}
+\end{algorithm}
+
+\section{Results}
+We evaluate our method with three representative cloth simulation scenarios: twisting cloth (see Figure~\ref{fig:twist}), two-cylinder twist (see Figure~\ref{fig:teaser}) and cylinder wrap (see Figure~\ref{fig:cylwrap}).
+These exhibit extreme self-collision and cloth-obstacle contact.
+All simulations produce movies consisting of 30 frames per second.
+We use substeps to indicate time steps taken between frames $\Delta t=\frac{1}{30 \ \textrm{substeps}}$.
+We used 10 Gauss--Seidel iterations per substep in all examples ($N_{max}=10$ in Algorithm~\ref{alg:gs_ipc}).
+All experiments were performed on an AMD EPYC 9554P 64-core processor (3.76\,GHz max boost) and 377\,GB RAM, running Ubuntu 22.04 with 64 threads.
+
+We use the same cloth constitutive materials in all examples: Young's modulus $E=115,000$\,Pa, Poisson's ratio $\nu=0.25$,
+density $\rho=900$\,kg/m$^3$, thickness $h=0.001$\,m, bending stiffness $k_B=0.009$\,J, barrier distance $\hat{d}=0.005$\,m, and barrier stiffness $\kappa_{\mathrm{bar}}=100$\,N/m.
+Parameters that vary across scenes are listed in
+Table~\ref{tab:params}; runtime statistics are reported in
+Table~\ref{tab:perf} and Table~\ref{tab:speedup}.
+Note that in the three examples we observe speedups of $10.43\times$, $25.10\times$ and $20.86\times$ respectively over Chen et al. \shortcite{chen2025ogc}.
+We note that Chen et al. \shortcite{chen2025ogc} produced low-quality/unconverged results when run with our substep counts (5,3 and 5 respectively, see Table~\ref{tab:params}) and $N_{max}=10$.
+We had to increase to 15, 12 and 18 substeps (keeping $N_{max}=10$) to produce the same quality.
+In Table~\ref{tab:speedup} we isolate the source of our acceleration by running with the AABB trust regions (Section~\ref{sec:box_construction}) but without CCD step limitation (Section~\ref{sec:pair_registration}).
+Instead of CCD, we use the conservative geometric proximity limiting of Chen et al. \shortcite{chen2025ogc} after the AABB limit.
+Note that in this case we see speedups of $2.43\times$, $1.93\times$ and $2.44\times$ respectively.
+This illustrates the advantage of using the AABBs to register conservative collision pairs.
+Without this, pairs must be determined every Gauss--Seidel iteration or they will be stale.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\columnwidth]{examples/ex1_still_all_plaid_frames.png}
+    \Description{Rendered frames of a plaid square cloth clamped at two opposite edges, progressively twisted into tight helical folds.}
+    \caption{A square cloth sheet is clamped along two opposite edges, which are spun in opposite directions about the shared midline at $0.25$\,turns/s ($0.5$\,turns/s relative), reaching $4$ full turns over the reference run. As the twist tightens, the sheet develops deep helical folds that bring distant regions of the surface into close proximity, producing tight self-contact and buckling.}
+    \label{fig:twist}
+\end{figure}
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\columnwidth]{examples/ex3_still_all_w_frames.png}
+    \Description{Rendered frames of a cloth strip hanging under a horizontal cylinder with both top edges clamped, twisting as the cylinder rotates and then unwinding.}
+    \caption{Cylinder wrap. A rectangular cloth strip is draped under a horizontal cylinder with both top edges fixed on either side. The cylinder rotates about the vertical axis at $0.3$\,turns/s, twisting the cloth between the fixed clamps (left to center). After reaching $4$ full turns, the rotation reverses and the cloth unwinds back to rest (center to right).}
+    \label{fig:cylwrap}
+\end{figure}
+
+\begin{table}[!ht]
+  \centering
+  \caption{Scene-specific parameters.}
+  \label{tab:params}
+  \begin{tabular}{lccc}
+    \toprule
+    Parameter & Twist & Two-cyl.\ & Cyl.\ wrap \\
+    \midrule
+    Vertices                                   & 10\,000   & 12\,308   & 10\,136   \\
+    Triangles                                  & 19\,602   & 23\,040   & 19\,800   \\
+    Pin stiffness $k_{\mathrm{pin}}$ (N/m)     & $10^9$    & $5\!\times\!10^6$ & $10^8$ \\
+    SDF stiffness $k_{\mathrm{sdf}}$ (N/m)     & ---       & $10^5$    & $10^9$    \\
+    SDF range $\epsilon_{\mathrm{sdf}}$ (m)     & ---       & 0.002     & 0.002     \\
+    Substeps / frame                           & 5         & 3         & 5         \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[!ht]
+  \centering
+  \caption{Performance comparison.}
+  \label{tab:perf}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lccc}
+    \toprule
+    & Twist & Two-cyl. & Cyl. wrap \\
+    \midrule
+    Chen et al. (s/frame) & 19.82 & 68.01 & 52.56 \\
+    Box structure + Chen et al.\ (s/frame) & 4.61 & 5.23 & 6.14 \\
+    Box structure (s/frame) & 1.90 & 2.71 & 2.52 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[!ht]
+  \centering
+  \caption{Speedup of our box structure over the baselines.}
+  \label{tab:speedup}
+  \begin{tabular}{lccc}
+    \toprule
+    & Twist & Two-cyl. & Cyl. wrap \\
+    \midrule
+    vs.\ OGC solver & $10.43\times$ & $25.10\times$ & $20.86\times$ \\
+    vs.\ Box structure + Chen et al.\ & $2.43\times$ & $1.93\times$ & $2.44\times$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Discussion and Limitations}
+We presented a trust region technique for cloth simulation that uses continuous collision detection with axis-aligned bounding boxes to guarantee collision-free states throughout the nonlinear Gauss--Seidel solve. By confining each vertex to a local AABB, we identify a superset of all possible barrier and CCD interactions ahead of time, enabling a graph coloring that ensures only one vertex moves per CCD check. This reduces the standard rounding-sensitive cubic solve to a simple linear one, yielding speedups of $10$--$25\times$ over the OGC baseline. A limitation of our method is that the blue box sizes are determined by a heuristic based on the previous time step's displacement and the user-controlled rebuild frequency. We did not investigate many variations of this heuristic.
+Furthermore, our solver suffers from the well-known drawbacks of Gauss--Seidel, e.g. slow convergence on the low-frequency components of error and sensitivity to problem stiffness. Incorporating preconditioning strategies could reduce the number of sweeps needed and further improve performance.
+
+\begin{acks}
+% Leave empty while anonymous.
+\end{acks}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\appendix
+
+\section{Energy Decomposition}
+\label{sec:energy_decomp}
+
+We decompose the potential energy introduced in the main document as
+\begin{equation}
+\label{eq:pe_decomp}
+PE(\mathbf{x})
+=
+PE^{\mathrm{e}}(\mathbf{x})
++
+PE^{\mathrm{b}}(\mathbf{x})
++
+PE^{\mathrm{g}}(\mathbf{x})
++\;
+PE^{\mathrm{bar}}(\mathbf{x})
++
+PE^{\mathrm{pin}}(\mathbf{x}),
+\end{equation}
+corresponding respectively to corotated elastic stretching,
+discrete shell bending, gravity, IPC barrier contact, and pinning
+constraints. In scenes with rigid obstacles, an additional
+signed-distance penalty $PE^{\mathrm{sdf}}(\mathbf{x})$ is included. We now briefly state each term.
+
+\paragraph{Corotated elasticity.}
+On each triangle with rest-shape matrix
+$\mathbf{D}_m\in\mathbb{R}^{2\times 2}$, deformed edge matrix
+$\mathbf{D}_s\in\mathbb{R}^{3\times 2}$, and deformation gradient
+$\mathbf{F}=\mathbf{D}_s\mathbf{D}_m^{-1}$, we use the corotated
+energy density~\cite{stomakhin2012elasticity}
+\begin{equation}
+\label{eq:psi_corotated}
+\psi(\mathbf{F})
+=
+\mu\|\mathbf{F}-\mathbf{R}\|_F^2
++
+\tfrac{\lambda}{2}(J-1)^2,
+\end{equation}
+where $\mathbf{F}=\mathbf{R}\mathbf{S}$ is the polar decomposition,
+$J=\sqrt{\det(\mathbf{F}^{\mathsf T}\mathbf{F})}$, and $\mu,\lambda$
+are Lam\'{e} parameters. The element elastic energy is
+$E_t=A_t\,\psi(\mathbf{F})$ with rest area
+$A_t=\tfrac{1}{2}|\det\mathbf{D}_m|$, and the total stretching
+energy is $PE^{\mathrm{e}}=\sum_t E_t$.
+
+\paragraph{Bending.}
+Following Grinspun et al.~\shortcite{grinspun2003discrete}, the discrete
+shell bending energy for a hinge edge $e$ with dihedral angle
+$\theta$ and rest value $\bar{\theta}$ is
+\begin{equation}
+\label{eq:bending_energy}
+w_e = k_B\,c_e\,(\theta - \bar{\theta})^2,
+\qquad
+c_e = \frac{|\bar{e}|}{\bar{h}_e},
+\end{equation}
+where $k_B$ is the bending stiffness, $|\bar{e}|$ is the rest length
+of the shared edge, and $\bar{h}_e$ is the sum of the heights of the
+two adjacent rest triangles measured from the shared edge.
+The total bending energy is $PE^{\mathrm{b}}=\sum_e w_e$.
+
+\paragraph{Gravity and pinning.}
+\begin{sloppypar}
+Gravity contributes a linear potential
+$PE_i^{\mathrm{g}}(\mathbf{x}_i)
+=-m_i\,\mathbf{g}_{\mathrm{grav}}^{\mathsf T}\mathbf{x}_i$
+at each vertex, where $\mathbf{g}_{\mathrm{grav}}\in\mathbb{R}^3$ is
+the gravitational acceleration vector. Pinned vertices are enforced
+through a quadratic penalty
+$PE_i^{\mathrm{pin}}(\mathbf{x}_i)
+=\tfrac{k_{\mathrm{pin}}}{2}
+\|\mathbf{x}_i-\mathbf{x}_i^{\mathrm{pin}}\|^2$
+with $k_{\mathrm{pin}}$ chosen sufficiently large.
+\end{sloppypar}
+
+\paragraph{IPC barrier.}
+Non-penetration between deformable primitives is enforced by the IPC
+log-barrier~\cite{li2020ipc}. For a primitive pair $(p,q)$ with
+unsigned distance $\delta_{pq}>0$, the barrier function is
+\begin{equation}
+\label{eq:barrier}
+b(\delta;\hat{d})
+=
+\begin{cases}
+-(\delta-\hat{d})^2\ln(\delta/\hat{d}), & 0<\delta<\hat{d},\\
+0, & \delta\ge\hat{d},
+\end{cases}
+\end{equation}
+and the total barrier energy is
+\begin{equation}
+\label{eq:barrier_energy}
+PE^{\mathrm{bar}}(\mathbf{x}) = \kappa_{\mathrm{bar}} \sum_{(p,q)} b(\delta_{pq};\hat{d}),
+\end{equation}
+where $\kappa_{\mathrm{bar}}$ is the barrier stiffness and the sum
+ranges over all active vertex--triangle and edge--edge pairs.
+
+\paragraph{Signed-Distance penalty energy}
+We additionally enforce non-penetration with respect to rigid
+obstacles through a penalty energy composed from the signed distance
+function and a piecewise-linear Heaviside. Let
+$\Omega \subset \mathbb{R}^3$ denote the obstacle region with signed
+distance function $\phi(\mathbf{x})$, negative inside and positive
+outside. Define the piecewise-linear Heaviside
+\[
+H(z) =
+\begin{cases}
+1, & z < 0, \\
+(\epsilon - z) / \epsilon, & 0 \le z \le \epsilon, \\
+0, & z > \epsilon,
+\end{cases}
+\]
+so that $H$ transitions linearly from full penetration to zero over
+a band of width $\epsilon$. The per-vertex penalty energy is
+\begin{equation}
+\label{eq:pe_sdf}
+PE_i^{\mathrm{sdf}}(\mathbf{x}_i)
+= \tfrac{k_{\mathrm{sdf}}}{2}
+\bigl[H\bigl(\phi(\mathbf{x}_i)\bigr)\bigr]^2,
+\end{equation}
+where $k_{\mathrm{sdf}}$ is a stiffness parameter. Vertices with
+$\phi(\mathbf{x}_i) > \epsilon$ contribute zero energy and are
+skipped.
+
+\section{Linear Continuous Collision Detection}
+\label{sec:linear_ccd}
+
+We use CCD to restrict a local
+Gauss--Seidel update so that no primitive pair crosses during a step.
+Two primitive pairs are considered: vertex--triangle and
+edge--edge.  In a general all-vertices-moving CCD query, the
+coplanarity condition is cubic in the time parameter
+$t\in[0,1]$.  In our local update, however, only one vertex moves while
+the other vertices are fixed.  Consequently, the higher-order terms vanish, and the generic
+coplanarity query reduces to a single linear equation. Persistently
+coplanar configurations are handled separately using
+lower-dimensional projected tests.
+
+All vertex trajectories are written as
+\[
+    \mathbf{x}_i(t)=\mathbf{x}_i+t\,\Delta\mathbf{x}_i,
+    \qquad t\in[0,1],
+\]
+where at most one displacement vector is nonzero in a single-moving-vertex CCD
+query.
+
+\paragraph{Vertex--triangle.}
+Consider a vertex--triangle pair consisting of a vertex
+$\mathbf{x}(t)$ and a triangle with vertices
+$\mathbf{x}_1(t)$, $\mathbf{x}_2(t)$, and $\mathbf{x}_3(t)$.
+In a single-moving-vertex CCD query, the moving vertex may be either the isolated
+vertex $\mathbf{x}(t)$ or one of the triangle vertices
+$\mathbf{x}_1(t)$, $\mathbf{x}_2(t)$, or $\mathbf{x}_3(t)$.
+Thus, at most one of
+$\Delta\mathbf{x}$, $\Delta\mathbf{x}_1$,
+$\Delta\mathbf{x}_2$, and $\Delta\mathbf{x}_3$ is nonzero.
+
+A necessary condition for contact is that the vertex and triangle become
+coplanar:
+\[
+f(t)=
+\bigl((\mathbf{x}_2(t)-\mathbf{x}_1(t))
+\times
+(\mathbf{x}_3(t)-\mathbf{x}_1(t))\bigr)
+\cdot
+(\mathbf{x}(t)-\mathbf{x}_1(t))=0 .
+\]
+Let
+\[
+\begin{aligned}
+\mathbf{p}_0 &= \mathbf{x}_2-\mathbf{x}_1,
+& \Delta\mathbf{p} &= \Delta\mathbf{x}_2-\Delta\mathbf{x}_1,\\
+\mathbf{q}_0 &= \mathbf{x}_3-\mathbf{x}_1,
+& \Delta\mathbf{q} &= \Delta\mathbf{x}_3-\Delta\mathbf{x}_1,\\
+\mathbf{r}_0 &= \mathbf{x}-\mathbf{x}_1,
+& \Delta\mathbf{r} &= \Delta\mathbf{x}-\Delta\mathbf{x}_1 .
+\end{aligned}
+\]
+Then
+\[
+f(t)=
+\bigl((\mathbf{p}_0+t\Delta\mathbf{p})
+\times
+(\mathbf{q}_0+t\Delta\mathbf{q})\bigr)
+\cdot
+(\mathbf{r}_0+t\Delta\mathbf{r}) .
+\]
+Expanding in powers of $t$ gives
+\[
+    f(t)=d+ct+bt^2+at^3,
+\]
+where
+\[
+\begin{aligned}
+d &=
+(\mathbf{p}_0\times\mathbf{q}_0)\cdot\mathbf{r}_0,\\
+c &=
+(\Delta\mathbf{p}\times\mathbf{q}_0)\cdot\mathbf{r}_0
++
+(\mathbf{p}_0\times\Delta\mathbf{q})\cdot\mathbf{r}_0
++
+(\mathbf{p}_0\times\mathbf{q}_0)\cdot\Delta\mathbf{r},\\
+b &=
+(\Delta\mathbf{p}\times\Delta\mathbf{q})\cdot\mathbf{r}_0
++
+(\Delta\mathbf{p}\times\mathbf{q}_0)\cdot\Delta\mathbf{r}
++
+(\mathbf{p}_0\times\Delta\mathbf{q})\cdot\Delta\mathbf{r},\\
+a &=
+(\Delta\mathbf{p}\times\Delta\mathbf{q})\cdot\Delta\mathbf{r}.
+\end{aligned}
+\]
+We now show that $a=b=0$ for any one-moving-vertex vertex--triangle query.
+
+If the isolated vertex $\mathbf{x}$ moves, then
+$\Delta\mathbf{r}=\Delta\mathbf{x}$ while
+$\Delta\mathbf{p}=\Delta\mathbf{q}=\mathbf{0}$. Hence
+\[
+    a=0,\qquad b=0.
+\]
+If triangle vertex $\mathbf{x}_2$ moves, then
+$\Delta\mathbf{p}=\Delta\mathbf{x}_2$ while
+$\Delta\mathbf{q}=\Delta\mathbf{r}=\mathbf{0}$. Hence again
+\[
+    a=0,\qquad b=0.
+\]
+If triangle vertex $\mathbf{x}_3$ moves, then
+$\Delta\mathbf{q}=\Delta\mathbf{x}_3$ while
+$\Delta\mathbf{p}=\Delta\mathbf{r}=\mathbf{0}$, so
+\[
+    a=0,\qquad b=0.
+\]
+Finally, if triangle vertex $\mathbf{x}_1$ moves, let
+$\mathbf{v}=\Delta\mathbf{x}_1$. Then
+\[
+    \Delta\mathbf{p}=\Delta\mathbf{q}=\Delta\mathbf{r}=-\mathbf{v}.
+\]
+Therefore
+\[
+    a=
+    ((-\mathbf{v})\times(-\mathbf{v}))\cdot(-\mathbf{v})=0,
+\]
+and
+\[
+\begin{aligned}
+b &=
+((-\mathbf{v})\times(-\mathbf{v}))\cdot\mathbf{r}_0
++
+((-\mathbf{v})\times\mathbf{q}_0)\cdot(-\mathbf{v})
++
+(\mathbf{p}_0\times(-\mathbf{v}))\cdot(-\mathbf{v})\\
+&=0,
+\end{aligned}
+\]
+because the first term contains $(-\mathbf{v})\times(-\mathbf{v})$,
+and the remaining two terms are dot products with $\mathbf{v}$ of
+vectors perpendicular to $\mathbf{v}$.
+
+Thus, in all one-moving-vertex cases,
+\[
+    f(t)=d+ct .
+\]
+If $c\neq 0$, the only candidate time of impact is
+\[
+    t^*=-\frac{d}{c}.
+\]
+The candidate is discarded if $t^*\notin[0,1]$. Otherwise, the vertex
+position at $t^*$ is tested against the triangle using barycentric
+coordinates. The collision is accepted only if
+\[
+    \lambda_1\ge 0,\qquad
+    \lambda_2\ge 0,\qquad
+    \lambda_3\ge 0,\qquad
+    \lambda_1+\lambda_2+\lambda_3=1 .
+\]
+
+\paragraph{Edge--edge.}
+For an edge--edge query, we relabel the pair so that the moving
+endpoint is $\mathbf{x}_1(t)=\mathbf{x}_1+t\,\Delta\mathbf{x}_1$.
+The other endpoints $\mathbf{x}_2,\mathbf{x}_3,\mathbf{x}_4$ are fixed.
+A necessary condition for intersection is coplanarity:
+\[
+f(t)=
+\bigl((\mathbf{x}_2-\mathbf{x}_1-t\Delta\mathbf{x}_1)
+\times
+(\mathbf{x}_4-\mathbf{x}_3)\bigr)
+\cdot
+(\mathbf{x}_3-\mathbf{x}_1-t\Delta\mathbf{x}_1)=0 .
+\]
+Let
+\[
+    \mathbf{a}=\mathbf{x}_2-\mathbf{x}_1,\qquad
+    \mathbf{b}=\mathbf{x}_4-\mathbf{x}_3,\qquad
+    \mathbf{r}=\mathbf{x}_3-\mathbf{x}_1,\qquad
+    \mathbf{v}=\Delta\mathbf{x}_1 .
+\]
+Then
+\[
+    f(t)=((\mathbf{a}-t\mathbf{v})\times\mathbf{b})
+         \cdot(\mathbf{r}-t\mathbf{v}).
+\]
+Expanding the cross product gives
+\[
+    (\mathbf{a}-t\mathbf{v})\times\mathbf{b}
+    =
+    \mathbf{a}\times\mathbf{b}
+    -
+    t(\mathbf{v}\times\mathbf{b}).
+\]
+Therefore
+\[
+\begin{aligned}
+f(t)
+&=
+\bigl(\mathbf{a}\times\mathbf{b}
+-
+t(\mathbf{v}\times\mathbf{b})\bigr)
+\cdot
+(\mathbf{r}-t\mathbf{v})\\
+&=
+(\mathbf{a}\times\mathbf{b})\cdot\mathbf{r}
+-
+t(\mathbf{a}\times\mathbf{b})\cdot\mathbf{v}
+-
+t(\mathbf{v}\times\mathbf{b})\cdot\mathbf{r}
++
+t^2(\mathbf{v}\times\mathbf{b})\cdot\mathbf{v}.
+\end{aligned}
+\]
+The quadratic term vanishes because
+$\mathbf{v}\times\mathbf{b}$ is orthogonal to $\mathbf{v}$:
+\[
+    (\mathbf{v}\times\mathbf{b})\cdot\mathbf{v}=0.
+\]
+Thus the coplanarity function is linear:
+\[
+    f(t)=d+ct,
+\]
+where
+\[
+\begin{aligned}
+d &=(\mathbf{a}\times\mathbf{b})\cdot\mathbf{r},\\
+c &=-(\mathbf{a}\times\mathbf{b})\cdot\mathbf{v}
+   -(\mathbf{v}\times\mathbf{b})\cdot\mathbf{r}.
+\end{aligned}
+\]
+If $c\neq 0$, the only candidate time of impact is
+\[
+    t^*=-\frac{d}{c}.
+\]
+The candidate is discarded if $t^*\notin[0,1]$. Otherwise, the two edges
+are tested for intersection at time $t^*$.
+
+Let
+\[
+\mathbf{A}=\mathbf{x}_1+t^*\Delta\mathbf{x}_1,\quad
+\mathbf{B}=\mathbf{x}_2,\quad
+\mathbf{C}=\mathbf{x}_3,\quad
+\mathbf{D}=\mathbf{x}_4,
+\]
+and define
+\[
+    \mathbf{e}=\mathbf{B}-\mathbf{A},\qquad
+    \mathbf{h}=\mathbf{D}-\mathbf{C},\qquad
+    \mathbf{w}=\mathbf{C}-\mathbf{A}.
+\]
+For nonparallel edges, with $\mathbf{n}=\mathbf{e}\times\mathbf{h}$,
+the intersection parameters are
+\[
+    \alpha=\frac{(\mathbf{w}\times\mathbf{h})\cdot\mathbf{n}}
+                 {\|\mathbf{n}\|^2},
+    \qquad
+    \beta=\frac{(\mathbf{w}\times\mathbf{e})\cdot\mathbf{n}}
+                {\|\mathbf{n}\|^2}.
+\]
+The collision is accepted if
+\[
+    0\le \alpha\le 1,
+    \qquad
+    0\le \beta\le 1 .
+\]
+
+\paragraph{Remark.}
+The linearity of the preceding CCD queries follows from a simple
+geometric observation. The coplanarity function is the signed volume of
+a tetrahedron formed by the relevant primitive vertices. When all
+vertices move, this signed volume is generally cubic in time because
+multiple time-dependent edge vectors are multiplied together. In a
+Gauss--Seidel local update, however, only one vertex moves while all
+other vertices remain fixed. The signed volume is therefore affine in
+the position of the moving vertex, whose trajectory is itself affine in
+time. Consequently, the coplanarity function has the form
+\[
+    f(t)=d+ct.
+\]
+The explicit expansions above verify this cancellation for every
+possible moving vertex in both vertex--triangle and edge--edge queries.
+
+The case $c=0$ must be treated separately. If $c=0$ and $d\neq 0$, the
+primitives do not become coplanar during the local update. If $c=0$ and
+$d=0$, they remain coplanar throughout the motion, so the coplanarity
+equation alone cannot determine the first time of contact. We handle
+such persistently coplanar configurations using lower-dimensional
+projected tests. Nearly parallel edge pairs and degenerate primitives
+similarly require specialized or conservative treatment rather than
+classification based solely on the linear coplanarity equation.
+
+\paragraph{Step filtering.}
+Let $i$ be the vertex currently being updated, and let
+$\Delta\mathbf{x}_i$ denote its proposed displacement. We
+parameterize the tentative motion by
+\[
+    \mathbf{x}_i(t)=\mathbf{x}_i+t\,\Delta\mathbf{x}_i,
+    \qquad t\in[0,1].
+\]
+Let $\mathcal{R}_i$ denote the set of registered primitive pairs that
+contain vertex $i$. For each pair $p\in\mathcal{R}_i$, the
+single-moving-vertex CCD query either reports no valid impact time, or
+returns a confirmed first time of impact
+\[
+    \tau_p \in (0,1].
+\]
+We collect these confirmed impact times in
+\[
+    \mathcal{T}_i
+    =
+    \left\{
+        \tau_p\in(0,1]
+        \;:\;
+        p\in\mathcal{R}_i
+        \text{ and } \tau_p \text{ is a confirmed time of impact}
+    \right\}.
+\]
+If $\mathcal{T}_i$ is nonempty, we define
+\[
+    t_{\min}=\min_{\tau\in\mathcal{T}_i}\tau .
+\]
+The accepted update is then scaled by
+\[
+    \omega_{\mathrm{safe}}
+    =
+    \begin{cases}
+    1, & \mathcal{T}_i=\emptyset,\\
+    \eta\,t_{\min}, & \mathcal{T}_i\neq\emptyset,
+    \end{cases}
+\]
+where $\eta\in(0,1)$ is a safety factor. Since
+$\eta t_{\min}<t_{\min}$, the accepted displacement stops strictly
+before the earliest confirmed impact among all registered pairs
+involving vertex $i$.
+
+\section{Collision-Free Guarantee}
+\label{sec:collision_free_guarantee}
+
+We prove that the proposed CCD trust-region Gauss--Seidel solver
+preserves collision freedom independently of the particular
+trust-region box sizes and pair-set rebuild frequency, provided that
+all accepted vertex trajectories remain within the current
+trust-region boxes and that the registered pair set is conservative
+for those boxes. Let $\mathcal P_{VT}$ denote
+the set of non-adjacent vertex--triangle pairs and let
+$\mathcal P_{EE}$ denote the set of non-adjacent edge--edge pairs.
+For a configuration $\mathbf x$, let
+$d_p(\mathbf x)$ be the unsigned distance of pair
+$p \in \mathcal P_{VT}\cup\mathcal P_{EE}$.  We say that
+$\mathbf x$ is collision-free if
+\[
+    d_p(\mathbf x) > 0
+    \qquad
+    \forall p \in \mathcal P_{VT}\cup\mathcal P_{EE}.
+\]
+
+For each vertex $i$, let $B_i$ be its trust-region box.  For an edge
+$e=(i,j)$ and a triangle $t=(i,j,k)$, define reachable boxes
+\[
+    R_e \supseteq \operatorname{conv}(B_i\cup B_j),
+    \qquad
+    R_t \supseteq \operatorname{conv}(B_i\cup B_j\cup B_k).
+\]
+Thus, for any box-valid configuration satisfying
+$\mathbf x_i\in B_i$ for all vertices $i$, every point on edge $e$
+lies in $R_e$ and every point on triangle $t$ lies in $R_t$.
+
+Let $\hat d>0$ be the barrier activation distance.  We define the
+registered pair sets by
+\[
+    \mathcal R_{VT}
+    =
+    \{(i,t)\in \mathcal P_{VT}
+      \;:\;
+      B_i \cap (R_t \oplus \hat d) \neq \emptyset
+    \},
+\]
+and
+\[
+    \mathcal R_{EE}
+    =
+    \{(e,f)\in \mathcal P_{EE}
+      \;:\;
+      R_e \cap (R_f \oplus \hat d) \neq \emptyset
+    \},
+\]
+where $R\oplus \hat d$ denotes the Minkowski sum of an AABB $R$ with
+the axis-aligned cube $[-\hat d,\hat d]^3$, equivalently expanding
+each coordinate interval of $R$ by $\hat d$.  Let
+\[
+    \mathcal R = \mathcal R_{VT}\cup \mathcal R_{EE}.
+\]
+
+\begin{lemma}[Completeness of pair registration]
+\label{lem:registration_complete}
+For any box-valid configuration $\mathbf x$, if a non-adjacent
+vertex--triangle or edge--edge pair satisfies
+$d_p(\mathbf x)\le \hat d$, then $p\in\mathcal R$.
+In particular, every colliding pair is registered.
+\end{lemma}
+
+\begin{proof}
+Consider a vertex--triangle pair $(i,t)$.  If
+$d_{(i,t)}(\mathbf x)\le \hat d$, then there exists a point
+$q$ on triangle $t$ such that
+$\|\mathbf x_i-q\|\le \hat d$.  Since $\mathbf x_i\in B_i$ and
+$q\in R_t$, we have
+$\mathbf x_i\in B_i\cap (R_t\oplus \hat d)$, hence
+$(i,t)\in\mathcal R_{VT}$.
+
+The edge--edge case is identical.  If two edges $e$ and $f$ are
+within distance $\hat d$, then there exist points
+$q_e\in R_e$ and $q_f\in R_f$ with
+$\|q_e-q_f\|\le \hat d$.  Hence
+$q_e\in R_e\cap (R_f\oplus \hat d)$, so
+$(e,f)\in\mathcal R_{EE}$.
+\end{proof}
+
+\begin{lemma}[Safety of one color update]
+\label{lem:color_update_safe}
+Assume the current configuration $\mathbf x$ is collision-free and
+box-valid.  Let $C$ be one color group of the conflict graph.  Suppose
+each vertex $i\in C$ is updated along the path
+\[
+    \mathbf x_i(\alpha)
+    =
+    \mathbf x_i + \alpha s_i \delta_i,
+    \qquad
+    \alpha\in[0,1],
+\]
+while all vertices not in $C$ remain fixed.  Assume that:
+
+\begin{enumerate}
+    \item the step size $s_i$ keeps $\mathbf x_i(\alpha)$ inside
+    $B_i$ for all $\alpha\in[0,1]$;
+    \item for every registered pair in which $i$ is one of the primitive vertices, the linear CCD test reports no collision along
+    $\alpha\in[0,1]$;
+    \item the coloring ensures that no registered pair contains two
+    vertices from the same color group.
+\end{enumerate}
+
+Then the configuration remains collision-free throughout the color
+update.
+\end{lemma}
+
+\begin{proof}
+We prove the claim by contradiction. Suppose that a collision occurs
+during the update of color group $C$. Since the configuration is
+collision-free before the color update, there must be a first time
+$\alpha^\star \in (0,1]$ at which some primitive pair $p$ collides.
+
+At this time,
+\[
+    d_p(\mathbf x(\alpha^\star)) = 0 .
+\]
+During the color update, every moving vertex remains inside its
+trust-region box, and all non-moving vertices remain fixed. Therefore
+the configuration is box-valid for every $\alpha\in[0,1]$. Since the
+colliding pair satisfies
+\[
+    d_p(\mathbf x(\alpha^\star)) = 0 \le \hat d,
+\]
+the completeness of pair registration implies that $p$ must be a
+registered pair.
+
+We now consider how many vertices of $p$ belong to the color group $C$.
+
+First, suppose that $p$ contains no vertex from $C$. Then none of the
+vertices of $p$ moved during this color update. Hence the geometry of
+$p$ is unchanged from the beginning of the color update. This is
+impossible because the configuration was collision-free before the
+update.
+
+Second, suppose that $p$ contains two or more vertices from $C$. This is
+also impossible. The pair $p$ is registered, and the conflict graph
+contains edges between vertices that appear together in a registered
+collision pair. Therefore such vertices cannot have the same color.
+
+The only remaining possibility is that $p$ contains exactly one vertex
+from $C$. In this case, the motion of $p$ during the color update is a
+single-moving-vertex CCD query because one vertex moves and all other vertices
+in the primitive pair are fixed. However, the step size for that moving
+vertex was clamped using CCD over every registered pair containing it.
+Thus the CCD check would have prevented $p$ from colliding on
+$\alpha\in[0,1]$.
+
+All possible cases lead to contradictions. Therefore no collision can
+occur during the color update.
+\end{proof}
+
+\begin{theorem}[Collision-free invariant]
+\label{thm:collision_free_invariant}
+Assume that the configuration at the beginning of the Gauss--Seidel
+solve is collision-free. Assume that pair registration is conservative,
+the conflict graph is colored so that no registered pair contains two
+vertices from the same color group, and every vertex update is clamped
+both to remain inside its trust-region box and by CCD over
+all registered pairs in which the moving vertex is one of the primitive
+vertices. Then every intermediate configuration produced during the
+solve is collision-free. In particular, the final configuration
+$\mathbf x^{n+1}$ is collision-free.
+\end{theorem}
+
+\begin{proof}
+Let one Gauss--Seidel sweep consist of the ordered color updates
+$\mathcal C_1,\ldots,\mathcal C_K$.  Let
+$\mathbf x^{(\ell,k)}$ denote the configuration after the first $k$
+color updates of sweep $\ell$, with $\mathbf x^{(\ell,0)}$ denoting
+the configuration at the beginning of sweep $\ell$.
+
+We prove by induction on $k$ that
+\[
+    \mathbf x^{(\ell,k)} \text{ is collision-free}
+    \qquad
+    \text{for all } k=0,\ldots,K .
+\]
+
+For the base case, $k=0$, the configuration is collision-free by the
+induction hypothesis over sweeps. For the first sweep, this follows
+from the assumed collision-free initial configuration. Rebuilding the
+trust-region boxes, registering pairs, and coloring the conflict graph
+do not change any vertex positions, so these operations preserve
+collision freedom.
+
+Now assume that $\mathbf x^{(\ell,k)}$ is collision-free for some
+$k<K$. The next update moves only vertices in color group
+$\mathcal C_{k+1}$. By Lemma~\ref{lem:color_update_safe}, this color
+update preserves collision freedom throughout the update, and therefore
+the resulting configuration $\mathbf x^{(\ell,k+1)}$ is
+collision-free.
+
+Thus, by induction over $k$, every color-group update in sweep $\ell$
+preserves collision freedom. Since the same argument applies to every
+sweep, every intermediate configuration produced during the nonlinear
+solve is collision-free. In particular, the final iterate
+$\mathbf x^{n+1}$ is collision-free.
+\end{proof}
+
+\end{document}

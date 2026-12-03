@@ -1,0 +1,342 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  scale=0.3,
+  every vertex/.style={font=\footnotesize},
+  vert/.style={circle, inner sep=0pt, minimum size=6pt},
+]
+
+% ================== Top row: panels (a), (b), (c) ==================
+
+\begin{scope}[xshift=0cm, yshift=0cm]
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(a) Coloring Vertex 1};
+  \node[vert, fill=black] (7a) at (2.2,4.5) {};
+  \node[font=\scriptsize, anchor=south] at (2.2,3.25) {7};
+  \node[vert, fill=black] (6a) at (1.5,6.1) {};
+  \node[font=\scriptsize, anchor=south] at (2.1,5.75) {6};
+  \node[vert, fill=black] (5a) at (2.4,7.8) {};
+  \node[font=\scriptsize, anchor=south] at (2.6,6.55) {5};
+  \node[vert, fill=black] (4a) at (3.9,7.6) {};
+  \node[font=\scriptsize, anchor=south] at (3.9,7.8) {4};
+  \node[vert, fill=black] (3a) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south] at (6.75,6.5) {3};
+  \node[vert, fill=black] (2a) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south] at (6.0,4.4) {2};
+  \node[vert, fill=black] (1a) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south] at (6.1,1.15) {1};
+  \node[vert, fill=black] (8a) at (1,8) {};
+  \node[font=\scriptsize, anchor=south] at (1,8.2) {8};
+  \node[vert, fill=black] (9a) at (3.4,9) {};
+  \node[font=\scriptsize, anchor=south] at (3.4,9.2) {9};
+  \node[vert, fill=black] (10a) at (7.2,8.1) {};
+  \node[font=\scriptsize, anchor=south] at (7.2,8.3) {10};
+  \node[vert, fill=black] (11a) at (8.2,5.6) {};
+  \node[font=\scriptsize, anchor=south] at (8.8,5.25) {11};
+  \node[vert, fill=black] (12a) at (6.8,3.1) {};
+  \node[font=\scriptsize, anchor=south] at (7,1.9) {12};
+  \draw (1a) -- (2a);
+  \draw (2a) -- (3a);
+  \draw (3a) -- (4a);
+  \draw (4a) -- (5a);
+  \draw (5a) -- (6a);
+  \draw (6a) -- (7a);
+  \draw (8a) -- (9a);
+  \draw (9a) -- (10a);
+  \draw (10a) -- (11a);
+  \draw (11a) -- (12a);
+  \draw[orange] (12a) -- (6.141,3.137);
+  \draw[orange] (5a) -- (2.122,8.468);
+  \node[vert, fill=cyan] (1a) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (5.55,1.9) {1};
+  \draw[dashed, green, thick] (1a) -- (2a);
+  \draw[dashed, green, thick] (1a) -- (12a);
+\end{scope}
+
+\begin{scope}[xshift=14cm, yshift=0cm] 
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(b) Coloring Vertex 2};
+  \node[vert, fill=black] (7b) at (2.2,4.5) {};
+  \node[font=\scriptsize, anchor=south] at (2.2,3.25) {7};
+  \node[vert, fill=black] (6b) at (1.5,6.1) {};
+  \node[font=\scriptsize, anchor=south] at (2.1,5.75) {6};
+  \node[vert, fill=black] (5b) at (2.4,7.8) {};
+  \node[font=\scriptsize, anchor=south] at (2.6,6.55) {5};
+  \node[vert, fill=black] (4b) at (3.9,7.6) {};
+  \node[font=\scriptsize, anchor=south] at (3.9,7.8) {4};
+  \node[vert, fill=black] (3b) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south] at (6.75,6.5) {3};
+  \node[vert, fill=black] (2b) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south] at (6.0,4.4) {2};
+  \node[vert, fill=black] (1b) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south] at (6.1,1.15) {1};
+  \node[vert, fill=black] (8b) at (1,8) {};
+  \node[font=\scriptsize, anchor=south] at (1,8.2) {8};
+  \node[vert, fill=black] (9b) at (3.4,9) {};
+  \node[font=\scriptsize, anchor=south] at (3.4,9.2) {9};
+  \node[vert, fill=black] (10b) at (7.2,8.1) {};
+  \node[font=\scriptsize, anchor=south] at (7.2,8.3) {10};
+  \node[vert, fill=black] (11b) at (8.2,5.6) {};
+  \node[font=\scriptsize, anchor=south] at (8.8,5.25) {11};
+  \node[vert, fill=black] (12b) at (6.8,3.1) {};
+  \node[font=\scriptsize, anchor=south] at (7,1.9) {12};
+  \draw (1b) -- (2b);
+  \draw (2b) -- (3b);
+  \draw (3b) -- (4b);
+  \draw (4b) -- (5b);
+  \draw (5b) -- (6b);
+  \draw (6b) -- (7b);
+  \draw (8b) -- (9b);
+  \draw (9b) -- (10b);
+  \draw (10b) -- (11b);
+  \draw (11b) -- (12b);
+  \draw[orange] (12b) -- (6.141,3.137);
+  \draw[orange] (5b) -- (2.122,8.468);
+  \node[vert, fill=cyan] (1b) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (5.55,1.9) {1};
+  \node[vert, fill=magenta] (2b) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (6.7,4.1) {2};
+  \draw[dashed, green, thick] (1b) -- (2b);
+  \draw[dashed, green, thick] (2b) -- (3b);
+  \draw[dashed, green, thick] (2b) -- (12b);
+\end{scope}
+
+\begin{scope}[xshift=28cm, yshift=0cm]  
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(c) Coloring Vertex 3};
+  \node[vert, fill=black] (7c) at (2.2,4.5) {};
+  \node[font=\scriptsize, anchor=south] at (2.2,3.25) {7};
+  \node[vert, fill=black] (6c) at (1.5,6.1) {};
+  \node[font=\scriptsize, anchor=south] at (2.1,5.75) {6};
+  \node[vert, fill=black] (5c) at (2.4,7.8) {};
+  \node[font=\scriptsize, anchor=south] at (2.6,6.55) {5};
+  \node[vert, fill=black] (4c) at (3.9,7.6) {};
+  \node[font=\scriptsize, anchor=south] at (3.9,7.8) {4};
+  \node[vert, fill=black] (3c) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south] at (6.75,6.5) {3};
+  \node[vert, fill=black] (2c) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south] at (6.0,4.4) {2};
+  \node[vert, fill=black] (1c) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south] at (6.1,1.15) {1};
+  \node[vert, fill=black] (8c) at (1,8) {};
+  \node[font=\scriptsize, anchor=south] at (1,8.2) {8};
+  \node[vert, fill=black] (9c) at (3.4,9) {};
+  \node[font=\scriptsize, anchor=south] at (3.4,9.2) {9};
+  \node[vert, fill=black] (10c) at (7.2,8.1) {};
+  \node[font=\scriptsize, anchor=south] at (7.2,8.3) {10};
+  \node[vert, fill=black] (11c) at (8.2,5.6) {};
+  \node[font=\scriptsize, anchor=south] at (8.8,5.25) {11};
+  \node[vert, fill=black] (12c) at (6.8,3.1) {};
+  \node[font=\scriptsize, anchor=south] at (7,1.9) {12};
+  \draw (1c) -- (2c);
+  \draw (2c) -- (3c);
+  \draw (3c) -- (4c);
+  \draw (4c) -- (5c);
+  \draw (5c) -- (6c);
+  \draw (6c) -- (7c);
+  \draw (8c) -- (9c);
+  \draw (9c) -- (10c);
+  \draw (10c) -- (11c);
+  \draw (11c) -- (12c);
+  \draw[orange] (12c) -- (6.141,3.137);
+  \draw[orange] (5c) -- (2.122,8.468);
+  \node[vert, fill=cyan] (1c) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (5.55,1.9) {1};
+  \node[vert, fill=magenta] (2c) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (6.7,4.1) {2};
+  \node[vert, fill=cyan] (3c) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (7.1,6.2) {1};
+  \draw[dashed, green, thick] (2c) -- (3c);
+  \draw[dashed, green, thick] (3c) -- (4c);
+\end{scope}
+
+% ================== Bottom row: panels (d), (e), (f) ==================
+\begin{scope}[xshift=0cm, yshift=-12cm] 
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(d) Coloring Vertex 5};
+  \node[vert, fill=black] (7d) at (2.2,4.5) {};
+  \node[font=\scriptsize, anchor=south] at (2.2,3.25) {7};
+  \node[vert, fill=black] (6d) at (1.5,6.1) {};
+  \node[font=\scriptsize, anchor=south] at (2.1,5.75) {6};
+  \node[vert, fill=black] (5d) at (2.4,7.8) {};
+  \node[font=\scriptsize, anchor=south] at (2.6,6.55) {5};
+  \node[vert, fill=black] (4d) at (3.9,7.6) {};
+  \node[font=\scriptsize, anchor=south] at (3.9,7.8) {4};
+  \node[vert, fill=black] (3d) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south] at (6.75,6.5) {3};
+  \node[vert, fill=black] (2d) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south] at (6.0,4.4) {2};
+  \node[vert, fill=black] (1d) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south] at (6.1,1.15) {1};
+  \node[vert, fill=black] (8d) at (1,8) {};
+  \node[font=\scriptsize, anchor=south] at (1,8.2) {8};
+  \node[vert, fill=black] (9d) at (3.4,9) {};
+  \node[font=\scriptsize, anchor=south] at (3.4,9.2) {9};
+  \node[vert, fill=black] (10d) at (7.2,8.1) {};
+  \node[font=\scriptsize, anchor=south] at (7.2,8.3) {10};
+  \node[vert, fill=black] (11d) at (8.2,5.6) {};
+  \node[font=\scriptsize, anchor=south] at (8.8,5.25) {11};
+  \node[vert, fill=black] (12d) at (6.8,3.1) {};
+  \node[font=\scriptsize, anchor=south] at (7,1.9) {12};
+  \draw (1d) -- (2d);
+  \draw (2d) -- (3d);
+  \draw (3d) -- (4d);
+  \draw (4d) -- (5d);
+  \draw (5d) -- (6d);
+  \draw (6d) -- (7d);
+  \draw (8d) -- (9d);
+  \draw (9d) -- (10d);
+  \draw (10d) -- (11d);
+  \draw (11d) -- (12d);
+  \draw[orange] (12d) -- (6.141,3.137);
+  \draw[orange] (5d) -- (2.122,8.468);
+  \node[vert, fill=cyan] (1d) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (5.55,1.9) {1};
+  \node[vert, fill=magenta] (2d) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (6.7,4.1) {2};
+  \node[vert, fill=cyan] (3d) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (7.1,6.2) {1};
+  \node[vert, fill=magenta] (4d) at (3.9,7.6) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (4.35,7.5) {2};
+  \node[vert, fill=cyan] (5d) at (2.4,7.8) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (1.9,6.9) {1};
+  \draw[dashed, green, thick] (4d) -- (5d);
+  \draw[dashed, green, thick] (5d) -- (6d);
+  \draw[dashed, green, thick] (5d) -- (8d);
+  \draw[dashed, green, thick] (5d) -- (9d);
+\end{scope}
+
+\begin{scope}[xshift=14cm, yshift=-12cm]  
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(e) Coloring Vertex 9};
+  \node[vert, fill=black] (7e) at (2.2,4.5) {};
+  \node[font=\scriptsize, anchor=south] at (2.2,3.25) {7};
+  \node[vert, fill=black] (6e) at (1.5,6.1) {};
+  \node[font=\scriptsize, anchor=south] at (2.1,5.75) {6};
+  \node[vert, fill=black] (5e) at (2.4,7.8) {};
+  \node[font=\scriptsize, anchor=south] at (2.6,6.55) {5};
+  \node[vert, fill=black] (4e) at (3.9,7.6) {};
+  \node[font=\scriptsize, anchor=south] at (3.9,7.8) {4};
+  \node[vert, fill=black] (3e) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south] at (6.75,6.5) {3};
+  \node[vert, fill=black] (2e) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south] at (6.0,4.4) {2};
+  \node[vert, fill=black] (1e) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south] at (6.1,1.15) {1};
+  \node[vert, fill=black] (8e) at (1,8) {};
+  \node[font=\scriptsize, anchor=south] at (1,8.2) {8};
+  \node[vert, fill=black] (9e) at (3.4,9) {};
+  \node[font=\scriptsize, anchor=south] at (3.4,9.2) {9};
+  \node[vert, fill=black] (10e) at (7.2,8.1) {};
+  \node[font=\scriptsize, anchor=south] at (7.2,8.3) {10};
+  \node[vert, fill=black] (11e) at (8.2,5.6) {};
+  \node[font=\scriptsize, anchor=south] at (8.8,5.25) {11};
+  \node[vert, fill=black] (12e) at (6.8,3.1) {};
+  \node[font=\scriptsize, anchor=south] at (7,1.9) {12};
+  \draw (1e) -- (2e);
+  \draw (2e) -- (3e);
+  \draw (3e) -- (4e);
+  \draw (4e) -- (5e);
+  \draw (5e) -- (6e);
+  \draw (6e) -- (7e);
+  \draw (8e) -- (9e);
+  \draw (9e) -- (10e);
+  \draw (10e) -- (11e);
+  \draw (11e) -- (12e);
+  \draw[orange] (12e) -- (6.141,3.137);
+  \draw[orange] (5e) -- (2.122,8.468);
+  \node[vert, fill=cyan] (1e) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (5.55,1.9) {1};
+  \node[vert, fill=magenta] (2e) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (6.7,4.1) {2};
+  \node[vert, fill=cyan] (3e) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (7.1,6.2) {1};
+  \node[vert, fill=magenta] (4e) at (3.9,7.6) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (4.35,7.5) {2};
+  \node[vert, fill=cyan] (5e) at (2.4,7.8) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (1.9,6.9) {1};
+  \node[vert, fill=magenta] (6e) at (1.5,6.1) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (0.9,5.75) {2};
+  \node[vert, fill=cyan] (7e) at (2.2,4.5) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (1.6,4.05) {1};
+  \node[vert, fill=magenta] (8e) at (1,8) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (0.4,7.6) {2};
+  \node[vert, fill=yellow] (9e) at (3.4,9) {};
+  \node[font=\scriptsize, anchor=south,text=yellow!70!black] at (3.7,8.95) {3};
+  \draw[dashed, green, thick] (9e) -- (5e);
+  \draw[dashed, green, thick] (9e) -- (8e);
+  \draw[dashed, green, thick] (9e) -- (10e);
+\end{scope}
+
+\begin{scope}[xshift=28cm, yshift=-12cm] 
+  \node[anchor=south, font=\small\bfseries] at (5.0,10.0) {(f) Fully Colored Graph};
+  \node[vert, fill=black] (7f) at (2.2,4.5) {};
+  \node[font=\scriptsize, anchor=south] at (2.2,3.25) {7};
+  \node[vert, fill=black] (6f) at (1.5,6.1) {};
+  \node[font=\scriptsize, anchor=south] at (2.1,5.75) {6};
+  \node[vert, fill=black] (5f) at (2.4,7.8) {};
+  \node[font=\scriptsize, anchor=south] at (2.6,6.55) {5};
+  \node[vert, fill=black] (4f) at (3.9,7.6) {};
+  \node[font=\scriptsize, anchor=south] at (3.9,7.8) {4};
+  \node[vert, fill=black] (3f) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south] at (6.75,6.5) {3};
+  \node[vert, fill=black] (2f) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south] at (6.0,4.4) {2};
+  \node[vert, fill=black] (1f) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south] at (6.1,1.15) {1};
+  \node[vert, fill=black] (8f) at (1,8) {};
+  \node[font=\scriptsize, anchor=south] at (1,8.2) {8};
+  \node[vert, fill=black] (9f) at (3.4,9) {};
+  \node[font=\scriptsize, anchor=south] at (3.4,9.2) {9};
+  \node[vert, fill=black] (10f) at (7.2,8.1) {};
+  \node[font=\scriptsize, anchor=south] at (7.2,8.3) {10};
+  \node[vert, fill=black] (11f) at (8.2,5.6) {};
+  \node[font=\scriptsize, anchor=south] at (8.8,5.25) {11};
+  \node[vert, fill=black] (12f) at (6.8,3.1) {};
+  \node[font=\scriptsize, anchor=south] at (7,1.9) {12};
+  \draw (1f) -- (2f);
+  \draw (2f) -- (3f);
+  \draw (3f) -- (4f);
+  \draw (4f) -- (5f);
+  \draw (5f) -- (6f);
+  \draw (6f) -- (7f);
+  \draw (8f) -- (9f);
+  \draw (9f) -- (10f);
+  \draw (10f) -- (11f);
+  \draw (11f) -- (12f);
+  \draw[orange] (12f) -- (6.141,3.137);
+  \draw[orange] (5f) -- (2.122,8.468);
+  \node[vert, fill=cyan] (1f) at (6.1,2.4) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (5.55,1.9) {1};
+  \node[vert, fill=magenta] (2f) at (6.2,4.2) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (6.7,4.1) {2};
+  \node[vert, fill=cyan] (3f) at (6.75,6.3) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (7.1,6.2) {1};
+  \node[vert, fill=magenta] (4f) at (3.9,7.6) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (4.35,7.5) {2};
+  \node[vert, fill=cyan] (5f) at (2.4,7.8) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (1.9,6.9) {1};
+  \node[vert, fill=magenta] (6f) at (1.5,6.1) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (0.9,5.75) {2};
+  \node[vert, fill=cyan] (7f) at (2.2,4.5) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (1.6,4.05) {1};
+  \node[vert, fill=magenta] (8f) at (1,8) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (0.4,7.6) {2};
+  \node[vert, fill=yellow] (9f) at (3.4,9) {};
+  \node[font=\scriptsize, anchor=south,text=yellow!70!black] at (3.7,8.95) {3};
+  \node[vert, fill=cyan] (10f) at (7.2,8.1) {};
+  \node[font=\scriptsize, anchor=south, text=cyan] at (7.65,7.9) {1};
+  \node[vert, fill=magenta] (11f) at (8.2,5.6) {};
+  \node[font=\scriptsize, anchor=south, text=magenta] at (7.7,5.4) {2};
+  \node[vert, fill=yellow] (12f) at (6.8,3.1) {};
+  \node[font=\scriptsize, anchor=south, text=yellow!70!black] at (7.35,2.7) {3};
+\end{scope}
+
+\end{tikzpicture}
+\Description{Six panels of the same graph of twelve numbered vertices joined by black mesh edges and orange collision-pair edges. Across panels a to e, vertices are colored one at a time in cyan, magenta or yellow, with green dashed lines marking the conflicts of the vertex being colored. Panel f shows the fully colored graph using three colors.}
+\caption{%
+Graph coloring for parallel Gauss--Seidel updates. Black edges represent mesh connectivity; orange edges show registered collision pairs; green dashed edges indicate conflicts involving the vertex currently being colored. Conflicting vertices receive different colors, ensuring vertices of the same color are independent and can be updated in parallel.
+\textbf{(a)}~Vertex 1 is colored first with no conflicts (cyan).
+\textbf{(b)}~Vertex 2 is adjacent to vertex 1 (cyan), so it receives a different color (magenta).
+\textbf{(c)}~Vertex 3 is adjacent to vertex 2, but not vertex 1, so it can reuse cyan.
+\textbf{(d)}~Vertex 5 is adjacent to vertices 1 and 3 (both cyan) but not vertex 2, so it receives magenta.
+\textbf{(e)}~Vertex 9 is adjacent to vertex 8 (cyan) and forms a collision pair with vertex 5 (magenta), so it receives a third color (yellow).
+\textbf{(f)}~Fully colored graph: cyan vertices \{1, 3, 5, 7, 10\}, magenta vertices \{2, 4, 6, 8, 11\}, and yellow vertices \{9, 12\}.
+}
+\label{fig:coloring}
+\end{figure*}

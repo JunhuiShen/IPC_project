@@ -1,0 +1,156 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    scale=0.62,
+    fixed/.style={circle, fill=green!70!black, inner sep=2.8pt},
+    moving/.style={circle, fill=red!85!black, inner sep=2.8pt},
+    fixededge/.style={green!70!black, line width=1.2pt},
+    movingedge/.style={red!85!black, line width=1.2pt},
+    arrow/.style={->, red!85!black, line width=1.2pt},
+    sep/.style={gray!60, dashed, line width=1pt},
+    eq/.style={font=\large\itshape},
+    lab/.style={font=\normalsize}
+]
+
+% Column titles
+\node[eq, green!70!black] at (3.4,3.35) {$a t + b = 0$};
+\node[eq, red!85!black] at (10.2,3.35) {$a t^3 + b t^2 + c t + d = 0$};
+
+\node[lab] at (3.4,2.75) {Linear CCD};
+\node[lab] at (10.2,2.75) {Standard CCD};
+
+% Vertical separator
+\draw[sep] (7.05,-1.6) -- (7.05,3.65);
+
+% =====================================================
+% Panel 1: Linear VT
+% =====================================================
+\begin{scope}[shift={(0,0)}]
+
+% Case 1: moving query vertex, fixed triangle
+\begin{scope}[shift={(0,0)}]
+\coordinate (A) at (0,0);
+\coordinate (B) at (0.65,-0.75);
+\coordinate (C) at (1.35,0.15);
+\coordinate (P) at (0.55,1.00);
+\coordinate (Pnext) at (0.20,1.55);
+
+\draw[fixededge] (A)--(B)--(C)--cycle;
+\draw[arrow] (P)--(Pnext);
+
+\node[fixed] at (A) {};
+\node[fixed] at (B) {};
+\node[fixed] at (C) {};
+\node[moving] at (P) {};
+\end{scope}
+
+% Case 2: fixed query vertex, one moving triangle vertex
+\begin{scope}[shift={(2.05,0)}]
+\coordinate (A) at (0,0);
+\coordinate (B) at (0.65,-0.75);
+\coordinate (C) at (1.35,0.15);
+\coordinate (Cnext) at (2.05,0.60);
+\coordinate (P) at (0.55,1.00);
+
+\draw[fixededge] (A)--(B)--(C)--cycle;
+\draw[arrow] (C)--(Cnext);
+
+\node[fixed] at (A) {};
+\node[fixed] at (B) {};
+\node[moving] at (C) {};
+\node[fixed] at (P) {};
+\end{scope}
+
+\node[lab] at (1.75,-1.25) {VT};
+
+\end{scope}
+
+% =====================================================
+% Panel 2: Linear EE
+% =====================================================
+\begin{scope}[shift={(4.7,0.15)}]
+\coordinate (A) at (0,0.25);
+\coordinate (B) at (1.55,0.8);
+\coordinate (C) at (0.25,-0.8);
+\coordinate (D) at (1.55,-0.25);
+\coordinate (Dnext) at (2.15,0.15);
+
+\draw[fixededge] (A)--(B);
+\draw[fixededge] (C)--(D);
+\draw[arrow] (D)--(Dnext);
+
+\node[fixed] at (A) {};
+\node[fixed] at (B) {};
+\node[fixed] at (C) {};
+\node[moving] at (D) {};
+
+\node[lab] at (1.0,-1.40) {EE};
+\end{scope}
+
+% =====================================================
+% Panel 3: Standard VT
+% =====================================================
+\begin{scope}[shift={(7.6,0)}]
+\coordinate (A) at (0,0);
+\coordinate (B) at (0.95,-1.1);
+\coordinate (C) at (1.9,0.25);
+\coordinate (P) at (0.75,1.15);
+
+\coordinate (Anext) at (-0.35,0.55);
+\coordinate (Bnext) at (0.75,-1.65);
+\coordinate (Cnext) at (2.40,0.75);
+\coordinate (Pnext) at (0.25,1.80);
+
+\draw[movingedge] (A)--(B)--(C)--cycle;
+
+\draw[arrow] (A)--(Anext);
+\draw[arrow] (B)--(Bnext);
+\draw[arrow] (C)--(Cnext);
+\draw[arrow] (P)--(Pnext);
+
+\node[moving] at (A) {};
+\node[moving] at (B) {};
+\node[moving] at (C) {};
+\node[moving] at (P) {};
+
+\node[lab] at (1.75,-1.55) {VT};
+\end{scope}
+
+% =====================================================
+% Panel 4: Standard EE
+% =====================================================
+\begin{scope}[shift={(10.7,0.15)}]
+\coordinate (A) at (0,0.25);
+\coordinate (B) at (1.55,0.8);
+\coordinate (C) at (0.25,-0.8);
+\coordinate (D) at (1.55,-0.25);
+
+\coordinate (Anext) at (-0.35,0.75);
+\coordinate (Bnext) at (2.1,1.2);
+\coordinate (Cnext) at (-0.15,-1.35);
+\coordinate (Dnext) at (2.15,0.15);
+
+\draw[movingedge] (A)--(B);
+\draw[movingedge] (C)--(D);
+
+\draw[arrow] (A)--(Anext);
+\draw[arrow] (B)--(Bnext);
+\draw[arrow] (C)--(Cnext);
+\draw[arrow] (D)--(Dnext);
+
+\node[moving] at (A) {};
+\node[moving] at (B) {};
+\node[moving] at (C) {};
+\node[moving] at (D) {};
+
+\node[lab] at (1.0,-1.55) {EE};
+\end{scope}
+
+\end{tikzpicture}
+
+\Description{Left half, labeled linear CCD: a triangle and a point, and a pair of edges, where only one vertex has a red motion arrow and the rest are green and fixed. Right half, labeled standard CCD: the same primitives with red motion arrows on every vertex.}
+\caption{
+Vertex--triangle (VT) and edge--edge (EE) CCD. In linear CCD, only one vertex moves, giving a linear equation. In standard CCD, all primitive vertices may move, giving a cubic equation.
+}
+\label{fig:linear_ccd}
+\end{figure}
