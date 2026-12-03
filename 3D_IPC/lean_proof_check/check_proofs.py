@@ -117,6 +117,14 @@ def validate_sources(manifest):
             raise ValueError(f"Proof correspondence and manifest disagree for {entry['file']}")
         if "source_ranges" in entry or not entry["source_reference"]:
             raise ValueError(f"Expected a stable property reference for {entry['file']}")
+        supporting = entry.get("supporting_declarations", [])
+        if len(set([entry["theorem"], *supporting])) != len(supporting) + 1:
+            raise ValueError(f"Repeated axiom-audit declaration for {entry['file']}")
+        for declaration in supporting:
+            short_name = declaration.removeprefix("ProofCheck.")
+            if not declaration.startswith("ProofCheck.") or not re.search(
+                    rf"(?m)^#print axioms (?:{re.escape(declaration)}|{re.escape(short_name)})$", code):
+                raise ValueError(f"Missing supporting axiom audit for {declaration}")
     catalog = {entry["label"]: (entry["kind"], entry["name"]) for entry in manifest["named_claims"]}
     if catalog != CORE_CLAIMS or len(catalog) != len(manifest["named_claims"]):
         raise ValueError("Core lemma/theorem catalog differs from the expected properties")
@@ -246,10 +254,12 @@ def main():
     save_report(report, results)
     for index, entry in enumerate(selected, 1):
         print(f"[{index}/{len(selected)}] {entry['file']}", flush=True)
-        outcome, log = check_module(lake, entry["file"], [entry["theorem"]])
+        outcome, log = check_module(lake, entry["file"],
+                                    [entry["theorem"], *entry.get("supporting_declarations", [])])
         item = dict(entry, **outcome, log=entry["id"] + ".log")
         if item["status"] == "PASS":
-            item["axioms"] = item.pop("theorem_axioms")[entry["theorem"]]
+            item["axioms"] = sorted({axiom for axioms in item["theorem_axioms"].values()
+                                     for axiom in axioms})
         (results / item["log"]).write_text(log)
         report["proofs"].append(item)
         save_report(report, results)

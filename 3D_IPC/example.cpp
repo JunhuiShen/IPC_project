@@ -3261,7 +3261,7 @@ void build_gear_system_example(
         throw std::invalid_argument("Example 22 requires finite drive speed and positive pin stiffness and density");
 
     const auto directory = paper_scene_asset_directory(
-        args.datadir, "gear_system", {"simulation/shafts.txt"});
+        args.datadir, "gear_system", {"shafts.txt"});
     clear_model(ref_mesh, state, X, pins);
     params.sdf_planes.clear();
     params.sdf_cylinders.clear();
@@ -3269,7 +3269,7 @@ void build_gear_system_example(
     params.rigid_pins.clear();
     params.rigid_pin_time = 0.0;
 
-    std::ifstream shafts(directory / "simulation/shafts.txt");
+    std::ifstream shafts(directory / "shafts.txt");
     std::string shaft;
     Vec3 center;
     double mass, ixx, iyy, izz, ixy, ixz, iyz;
@@ -3278,7 +3278,7 @@ void build_gear_system_example(
     while (shafts >> shaft >> center.x() >> center.y() >> center.z()
                   >> mass >> ixx >> iyy >> izz >> ixy >> ixz >> iyz) {
         // Each OBJ contains all gears on this shaft in world coordinates.
-        const auto mesh_path = directory / "simulation" / shaft;
+        const auto mesh_path = directory / shaft;
         std::vector<Vec3> vertices;
         std::vector<int> faces;
         load_obj_mesh(mesh_path.string(), vertices, faces);

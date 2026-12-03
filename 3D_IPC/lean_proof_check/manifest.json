@@ -80,7 +80,7 @@
       "checked_statement": "Starting from a collision-free configuration, every point of a simultaneous color update is collision-free if trajectories remain box-valid, the retained pair set is complete, other blocks stay fixed, each retained pair has at most one updated block, and every relevant single-block path is certified collision-free.",
       "scope": "ColorUpdateConditions states each premise explicitly. The theorem proves that independently certified block paths compose safely. It accepts the actual paths of rigid and deformable blocks as inputs.",
       "source_reference": "Collision-Free Guarantee / Safety of Parallel Updates",
-      "proof_correspondence": "For each pair and time, split retained from unretained pairs. A retained pair has either no updated block, so locality preserves initial safety, or one updated block, so locality reduces it to its certified single-block path. Coloring excludes two updated blocks. Completeness excludes any unretained colliding pair. The text selects a first collision; this file applies the same cases at arbitrary time, and P26 separately proves the first-time existence step."
+      "proof_correspondence": "The paper states the result and refers to this complete Lean proof. Fix an arbitrary pair and time. An unretained pair has distance greater than the activation distance by unretained_pair_separated. A retained pair with no updated block has unchanged geometry. For a retained pair with an updated block, color_update_pair_locality proves equality of its simultaneous and isolated-block distances, using coloring on every incident vertex. The isolated-block CCD premise then supplies strict positivity. P26 separately checks first-collision existence for the step-filter discussion; P07 needs no first-time argument."
     },
     {
       "id": "P08",
@@ -286,6 +286,81 @@
       "checked_statement": "For finitely many continuous nonnegative pair distances on [0,1], if all distances are initially positive and a collision occurs, there is a first positive collision time, some pair has distance zero there, and every pair distance is positive at every earlier time.",
       "scope": "Continuity is required only on the interval itself. Finiteness and continuity are the conditions used in the revised prose first-collision argument. P07 retains a more general pointwise case proof that does not require selecting a first time.",
       "source_reference": "Collision-Free Guarantee / Safety of Parallel Updates / first-collision argument"
+    },
+    {
+      "id": "P27",
+      "file": "Proofs/P27RotationalCandidates.lean",
+      "theorem": "ProofCheck.rotational_candidate_roots",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Complete rotational scalar candidate roots",
+      "checked_statement": "For 0 <= Theta < 2*pi, rotationalRoots classifies every zero of A*cos(s*Theta)+B*sin(s*Theta)+C on [0,1], including zero motion, zero amplitude, tangency, and persistent coplanarity. quadraticRoots likewise classifies every real zero of a*x^2+b*x+c, including all affine and constant cases.",
+      "scope": "These are complete scalar candidate sets in exact real arithmetic. A none result denotes a persistent equation and must not be interpreted as no collision. The supporting checks derive the plane equation, the axial parameter, and the radial quadratic. P28 supplies a conservative reference isolator for the actual finite primitives.",
+      "source_reference": "Rigid Body Continuous Collision Detection / Rotational CCD / eq:supp_rotation_roots and eq:supp_rotation_radial",
+      "supporting_declarations": [
+        "ProofCheck.circular_plane_equation",
+        "ProofCheck.axial_parameter",
+        "ProofCheck.radial_quadratic",
+        "ProofCheck.axial_radial_reduction"
+      ]
+    },
+    {
+      "id": "P28",
+      "file": "Proofs/P28RotationalIsolation.lean",
+      "theorem": "ProofCheck.rotational_root_isolation",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Conservative root isolation on actual rigid rotation paths",
+      "checked_statement": "For finite primitives whose selected vertices follow the stated unit-quaternion rotation arc and whose material offsets have norm at most R, the distance has Lipschitz constant 4*R*abs(Theta). Midpoint subdivision retains every zero in [0,1], returns intervals of width at most 2^(-depth), and gives a collision-free accepted prefix using a safety factor in (0,1) and positive initial distance.",
+      "scope": "The proof derives the distance bound from quaternion motion and actual convex-hull distances; it assumes no CCD certificate or nondegeneracy. Unresolved intervals are retained and the step may be zero. This is an exact-real reference algorithm, not a verification of the CPU/GPU arithmetic or equivalence to its production search.",
+      "source_reference": "Rigid Body Continuous Collision Detection / Rotational CCD / conservative reference isolation"
+    },
+    {
+      "id": "P29",
+      "file": "Proofs/P29RigidDifferentials.lean",
+      "theorem": "ProofCheck.rigid_rotation_differentials",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Quaternion rotation and normalized predictor derivatives",
+      "checked_statement": "The native quadratic quaternion rotation has the stated Frechet Jacobian and constant second derivative. The actual exponential orientation map is smooth at every angular velocity, including zero, and its incremental exponential is unit length. At a unit quaternion, the normalized rotation derivative in any direction w is J*w - 2*inner(q,w)*R(q)*X.",
+      "scope": "The normalization correction is proved for arbitrary w, including a nontangent lagged rate. Supporting checks give the trigonometric exponential representation and the expanded quaternion rotation Hessian. Q and its second derivatives are the actual Frechet derivatives of the exponential orientation map; numerical coefficient evaluation and Taylor truncation are outside the model.",
+      "source_reference": "Rigid Body Dynamics / Rotational Inertial Predictor and Gradient and Hessian Calculations",
+      "supporting_declarations": [
+        "ProofCheck.rigidExp_closed_form",
+        "ProofCheck.rotation_hessian_formula"
+      ]
+    },
+    {
+      "id": "P30",
+      "file": "Proofs/P30RigidInertia.lean",
+      "theorem": "ProofCheck.rigid_inertial_derivatives",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Rigid inertial energy gradients and Hessians",
+      "checked_statement": "The vertexwise rotational inertia sum has an actual first derivative sum_i m_i*inner(D_i,J_i*u) and second derivative sum_i m_i*(inner(J_i*u,J_i*v)+inner(D_i,H_i*u*v)). Supporting checks establish the translational mass gradient/Hessian, the angular second-order pullback, and the equality between the vertexwise energy and the second-moment trace formula.",
+      "scope": "The predictor is held fixed and need not be orthogonal. The trace identity uses the actual second moment sum_i m_i*X_i*X_i^T. First and second derivative existence is proved rather than inferred from equalities involving a total derivative operator.",
+      "source_reference": "Rigid Body Dynamics / Inertial Derivatives / eq:supp_rigid_inertia",
+      "supporting_declarations": [
+        "ProofCheck.translation_inertia_derivatives",
+        "ProofCheck.angular_inertia_derivatives",
+        "ProofCheck.second_moment_trace_pair",
+        "ProofCheck.rotation_moment_energy"
+      ]
+    },
+    {
+      "id": "P31",
+      "file": "Proofs/P31RigidEnergy.lean",
+      "theorem": "ProofCheck.rigid_energy_derivatives",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Rigid potential energy gradients and Hessians",
+      "checked_statement": "For any scalar vertex-space potential that is C2 at the current rigid configuration, the actual exponential rigid vertex map has a differentiable energy and differentiable gradient. Its first derivative is DU*J and its Hessian is D2U(J*u,J*v)+DU*(D2x*u*v), including the kinematic curvature term and every cross-vertex coupling.",
+      "scope": "The smoothness premise is local to the current pose. All participating vertices enter one potential, so mixed vertex Hessian blocks are retained. The positive-semidefinite friction approximation is not asserted to equal the exact Hessian when the curvature term is omitted. Supporting checks establish the affine translational pullback and positive-semidefinite preservation for the curvature-free friction approximation.",
+      "source_reference": "Rigid Body Dynamics / Potential Energy Derivatives / eq:supp_rigid_pullback",
+      "supporting_declarations": [
+        "ProofCheck.rigid_translation_potential_derivatives",
+        "ProofCheck.friction_pullback_psd"
+      ]
     }
   ],
   "source_title": "Supplementary Material: Continuous Collision Detection Trust Regions for Cloth Simulation",
@@ -336,11 +411,15 @@
       "ProofCheck.PropertyAudit.edge_formula_meets_supporting_lines",
       "ProofCheck.PropertyAudit.coloring_is_essential",
       "ProofCheck.PropertyAudit.paper_ccd_safety_factor",
+      "ProofCheck.PropertyAudit.conservative_prefix_filter_is_safe",
       "ProofCheck.PropertyAudit.rotation_matches_quadratic_map",
       "ProofCheck.PropertyAudit.endpoint_only_arc_test_is_insufficient",
       "ProofCheck.PropertyAudit.vertex_triangle_plane_bound_matches_distance",
       "ProofCheck.PropertyAudit.edge_edge_line_bound_matches_distance",
-      "ProofCheck.PropertyAudit.inactive_barrier_does_not_cancel_a_frozen_force"
+      "ProofCheck.PropertyAudit.inactive_barrier_does_not_cancel_a_frozen_force",
+      "ProofCheck.PropertyAudit.rotational_tangency_is_retained",
+      "ProofCheck.PropertyAudit.persistent_rotation_is_not_classified_clear",
+      "ProofCheck.PropertyAudit.rigid_rotation_curvature_is_nonzero"
     ]
   },
   "source_revision": {
@@ -348,13 +427,15 @@
     "description": "New user-supplied supplementary material with rigid-body trust-region lemmas",
     "amendments": [
       "Replace lem:barrier_filtering with Conservative barrier and friction filtering, including the explicit point–plane and edge–edge bounds.",
-      "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request."
+      "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request.",
+      "Keep the full pointwise color-update proof in Lean, factor uniform separation and pair-path locality into checked Solver helpers, and add a conservative-prefix filtering theorem; the manuscript gives the result statements and Lean references.",
+      "Add P27-P31: complete scalar rotational roots, conservative interval isolation of actual rigid primitive distances, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem."
     ]
   },
   "coverage_exclusions": [
-    "Rigid-body inertial predictor, quaternion differential formulas, and energy gradient/Hessian derivations.",
-    "Rotational CCD algorithm: the supplied paragraph is a placeholder, and conservative rotational CCD remains an explicit solver premise.",
-    "Floating-point implementation and tolerance correctness.",
-    "Optimality/attainment of the spherical-cap extrema; their conservative coordinate inequalities are proved."
+    "Floating-point arithmetic, tolerance selection, coefficient/Taylor evaluation, and equivalence of the CPU/GPU implementation to the exact-real reference algorithms.",
+    "Numerical and specialized continuous-family collision classification in production code; P28 instead proves an exact-real reference isolator that retains all unresolved intervals.",
+    "Optimality/attainment of the spherical-cap extrema; their conservative coordinate inequalities are proved.",
+    "The friction positive-semidefinite Hessian approximation is not the exact Hessian when its kinematic curvature term is omitted."
   ]
 }

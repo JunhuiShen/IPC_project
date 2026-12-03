@@ -5,6 +5,9 @@ public import Proofs.P07ColorUpdate
 public import Proofs.P05StepFiltering
 public import Proofs.P21RigidArcContainment
 public import Proofs.P10BarrierFiltering
+public import Proofs.P27RotationalCandidates
+public import Proofs.P28RotationalIsolation
+public import Proofs.P29RigidDifferentials
 public import Mathlib.LinearAlgebra.CrossProduct
 
 @[expose] public section
@@ -12,6 +15,7 @@ namespace ProofCheck.PropertyAudit
 
 open Matrix
 open scoped InnerProductSpace
+open scoped RealInnerProductSpace
 
 /-!
 These checks supplement the review in PROPERTY_AUDIT.md. They connect the
@@ -110,6 +114,30 @@ theorem paper_ccd_safety_factor (T : Finset ℝ)
   exact step_filtering T ccdSafetyFactor
     (by norm_num [ccdSafetyFactor]) (by norm_num [ccdSafetyFactor]) ht
 
+/-- Positive conservative prefix bounds suffice for the entire accepted
+trajectory, provided every remaining pair has a full-path certificate.
+The certificates are premises: this theorem does not implement CCD. -/
+theorem conservative_prefix_filter_is_safe {Pair : Type*}
+    (T : Finset ℝ) (γ : ℝ) (hγ0 : 0 < γ) (hγ1 : γ < 1)
+    (ht : ∀ τ ∈ T, 0 < τ ∧ τ ≤ 1)
+    (restricted : Pair → Prop) (bound : Pair → ℝ) (d : Pair → ℝ → ℝ)
+    (hbound : ∀ p, restricted p → bound p ∈ T)
+    (hprefix : ∀ p, restricted p → ∀ t ∈ Set.Icc (0 : ℝ) 1,
+      t < bound p → 0 < d p t)
+    (hclear : ∀ p, ¬restricted p → ∀ t ∈ Set.Icc (0 : ℝ) 1, 0 < d p t) :
+    let s := if h : T.Nonempty then γ * T.min' h else 1
+    ∀ p t, t ∈ Set.Icc (0 : ℝ) s → 0 < d p t := by
+  classical
+  dsimp
+  obtain ⟨hs0, hs1, hsbound⟩ := step_filtering T γ hγ0 hγ1 ht
+  intro p t htime
+  have hunit : t ∈ Set.Icc (0 : ℝ) 1 :=
+    ⟨htime.1, le_trans htime.2 hs1⟩
+  by_cases hp : restricted p
+  · exact hprefix p hp t hunit
+      (lt_of_le_of_lt htime.2 (hsbound (bound p) (hbound p hp)))
+  · exact hclear p hp t hunit
+
 /-- The native quaternion conjugation convention agrees with the paper's
 quadratic map (w^2-|v|^2)I + 2vv^T + 2w[v]_cross. -/
 theorem rotation_matches_quadratic_map (q : RotationQuaternion) (x : Space) :
@@ -198,6 +226,38 @@ theorem inactive_barrier_does_not_cancel_a_frozen_force :
   refine ⟨by norm_num [ipcBarrier], barrierNormalForce_zero_above 1 1 2 (by norm_num), ?_⟩
   norm_num [frictionRegularizer]
 
+/-- A tangent root has no sign change; the complete candidate set includes it. -/
+theorem rotational_tangency_is_retained :
+    (1 / 2 : ℝ) ∈ rotationCandidates 0 1 (-1) Real.pi := by
+  have hM : arcMagnitude 0 1 = 1 := by norm_num [arcMagnitude, Complex.norm_def]
+  have hz : rotationEquation 0 1 (-1) Real.pi (1 / 2) = 0 := by
+    unfold rotationEquation
+    rw [show (1 / 2 : ℝ) * Real.pi = Real.pi / 2 by ring, Real.sin_pi_div_two]
+    ring
+  have h := (rotational_roots_correct 0 1 (-1) Real.pi Real.pi_pos.le
+    (by linarith [Real.pi_pos]) (1 / 2) (by constructor <;> norm_num)).mp hz
+  simpa [rotationalRoots, hM, Real.pi_ne_zero] using h
+
+theorem persistent_rotation_is_not_classified_clear :
+    rotationalRoots 0 0 0 1 = none ∧ quadraticRoots 0 0 0 = none ∧
+      isolateRoots (fun _ => 0) 0 0 0 1 = [(0, 1)] := by
+  have hz : (⟨0, 0⟩ : ℂ) = 0 := rfl
+  simp [rotationalRoots, arcMagnitude, quadraticRoots, isolateRoots, hz]
+
+/-- The kinematic second derivative is nonzero even for a linear world-space
+potential, so dropping it does not give the exact energy Hessian. -/
+theorem rigid_rotation_curvature_is_nonzero :
+    rotationHessian (EuclideanSpace.single 0 1)
+      (pureVector (EuclideanSpace.single 2 1))
+      (pureVector (EuclideanSpace.single 2 1)) =
+        (-2 : ℝ) • EuclideanSpace.single 0 1 := by
+  rw [rotation_hessian_formula]
+  rw [vectorPart_pure]
+  have horth : ⟪(EuclideanSpace.single 2 1 : Space), EuclideanSpace.single 0 1⟫ = 0 := by
+    rw [PiLp.inner_apply]
+    norm_num [Fin.sum_univ_three, EuclideanSpace.single]
+  simp [pureVector, horth]
+
 #print axioms coordinate_products_are_standard
 #print axioms triple_is_signed_volume_determinant
 #print axioms singleton_distance_is_euclidean
@@ -205,9 +265,13 @@ theorem inactive_barrier_does_not_cancel_a_frozen_force :
 #print axioms edge_formula_meets_supporting_lines
 #print axioms coloring_is_essential
 #print axioms paper_ccd_safety_factor
+#print axioms conservative_prefix_filter_is_safe
 #print axioms rotation_matches_quadratic_map
 #print axioms endpoint_only_arc_test_is_insufficient
 #print axioms vertex_triangle_plane_bound_matches_distance
 #print axioms edge_edge_line_bound_matches_distance
 #print axioms inactive_barrier_does_not_cancel_a_frozen_force
+#print axioms rotational_tangency_is_retained
+#print axioms persistent_rotation_is_not_classified_clear
+#print axioms rigid_rotation_curvature_is_nonzero
 end ProofCheck.PropertyAudit

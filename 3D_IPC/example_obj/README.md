@@ -16,6 +16,14 @@ comes from the bundled `out/scene.json`. Pass `--datadir example_obj` or
 `--datadir example_obj/hyperboloid_gears`. See the
 [gear asset notes](hyperboloid_gears/README.md) for geometry details.
 
+Example 22 uses the 19 shaft OBJs in `gear_system/`, with all gears on each
+shaft combined into one rigid body. `shafts.txt` lists the meshes and each
+shaft's center, mass, and inertia. Pass `--datadir example_obj` or
+`--datadir example_obj/gear_system`. These gear-train meshes were reconstructed
+from the published views in
+[Lan et al., *Affine Body Dynamics*, Fig. 1](https://dannykaufman.io/projects/ABD/ABD.pdf).
+We thank the authors for making their work available.
+
 The meshes in `bunny_coarse/` and `armadillo_coarse/` are derived from the
 Stanford Bunny and Stanford Armadillo models. We thank the Stanford University
 Computer Graphics Laboratory for making these models available through the

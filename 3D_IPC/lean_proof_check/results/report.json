@@ -1,6 +1,6 @@
 {
   "status": "PASS",
-  "checked_at_utc": "2026-12-02T22:13:10.018295+00:00",
+  "checked_at_utc": "2026-12-03T08:25:17.472476+00:00",
   "toolchain": "leanprover/lean4:v4.36.0",
   "mathlib_revision": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
   "source_revision": {
@@ -8,7 +8,9 @@
     "description": "New user-supplied supplementary material with rigid-body trust-region lemmas",
     "amendments": [
       "Replace lem:barrier_filtering with Conservative barrier and friction filtering, including the explicit point–plane and edge–edge bounds.",
-      "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request."
+      "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request.",
+      "Keep the full pointwise color-update proof in Lean, factor uniform separation and pair-path locality into checked Solver helpers, and add a conservative-prefix filtering theorem; the manuscript gives the result statements and Lean references.",
+      "Add P27-P31: complete scalar rotational roots, conservative interval isolation of actual rigid primitive distances, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem."
     ]
   },
   "source_sha256": {
@@ -21,7 +23,7 @@
     "Proofs/P04EdgeParameters.lean": "377de60fac8a3aa0d6a6815a28a51bacde1688e68b6bfb4cbe46ce592fe297d3",
     "Proofs/P05StepFiltering.lean": "112c36db72a0fee3a42bd910834cc7baa17385c79f600638e58e755106e2835b",
     "Proofs/P06Registration.lean": "55b52f46032e3d29aa062ca172326eb10a83b3ebabb823347fae9a80c91d4712",
-    "Proofs/P07ColorUpdate.lean": "00ac54b1a40c35dbcec30a2f07de8a94ab84fd71434cbb54c42e73492bf982a2",
+    "Proofs/P07ColorUpdate.lean": "0fef05b50a38dd8895b22539d85779cf54d34ad81c6aa0c383a7c2b8e4a893ea",
     "Proofs/P08CollisionFreeInvariant.lean": "ea1e87ac6b16d67f71a5080e24e025e91ecf78e3a1fe9d50cb8269eac5402467",
     "Proofs/P09ConvexHullCulling.lean": "1e707d78da892069996a73a5c1afab152e997ed664cabf8547f511e5a54671f3",
     "Proofs/P10BarrierFiltering.lean": "5aa1c5f4eb57bec3a66a3b1cda346e8555a04897893151c216095cb3466d99b5",
@@ -32,7 +34,7 @@
     "Proofs/P16LinearTrajectory.lean": "63202e65bec5ab0494c4ce30608d7d1037539e3fa7723bf81f610c78e72bdb6f",
     "Proofs/P17SingleVertexKinematics.lean": "c38100ba4c386eb22755904a26c458f8daaaeb78a11f6b8e92894fc2af12e940",
     "Proofs/P18CubicExpansion.lean": "e5b82ef01a3a3920a9e96c2b901df3d6cb38ada5fc93c7938742f44dcc05ed7d",
-    "Proofs/P19DistanceContinuity.lean": "df974372bb3474c0a9fc0dd0d1fa356d7ae9f48bbd088b9ca21101cc15633ae2",
+    "Proofs/P19DistanceContinuity.lean": "0d7f07dddf30f822ec39c261048e42887ba843fbaf903505bb39f2dc6a9bf7ea",
     "Proofs/P20RigidBlueBox.lean": "e5128076f7c727e1a990230ae40ecb8505af3a25cc1cb53b6d4adaa28075ad8e",
     "Proofs/P21RigidArcContainment.lean": "8bd8834cda8a87a066152c96bf574b746e4bbcd3e4d37d06adeb411b21e95f4f",
     "Proofs/P22SphericalCapBounds.lean": "5dbaf9cb8d4fffaa58024755e3ed5228f161a1d35feeb8535cf35cbe45fb10b9",
@@ -40,18 +42,30 @@
     "Proofs/P24RigidTranslationCCD.lean": "0cc9cba84709204232f7ea87748c27fb839eb204e854fc24839949edf1b7f1a0",
     "Proofs/P25ArcFirstExit.lean": "ba5717df564bdf19c5c868dd21e97ec5d9487f94687e940c69c4dfd51c0ab06e",
     "Proofs/P26FirstCollision.lean": "22984c93224ec894f1caa02c9619e61d21a995fcd289969133b363ed3775b627",
-    "Proofs/PropertyAudit.lean": "02b82ce1542058eb8ed7c8c2c4b9f976067de5db17947a9a37a5c32ecbf3135f",
+    "Proofs/P27RotationalCandidates.lean": "fc9ddeb9b839fd26265ae16201d0a8c0ab3e7be01f012d8215bb0d1900d94db9",
+    "Proofs/P28RotationalIsolation.lean": "e288ce67fd5e94501b07508aaf81aa1149d1fee5931f49a85c97f6b8006790de",
+    "Proofs/P29RigidDifferentials.lean": "b639eb62df9862122c5097440f850fa78b6fc7069a49cc13632a366421092f23",
+    "Proofs/P30RigidInertia.lean": "27740ff00586cea67ffa68e8a8f62f749b01a8d56c31de67ac0e11330e034a7c",
+    "Proofs/P31RigidEnergy.lean": "767b97ac93910f48384466dbd8e274cac01e812acef8ca595253e95a59070447",
+    "Proofs/PropertyAudit.lean": "0735c69aaa7c0a26955f3893bee9593932284ba5b46c01b3d5dc5466fcc37187",
     "Proofs/Rigid.lean": "ab3573a2d80d98febd74e6f4b981d9a3a61a25a2922254c1825eb2e7b7cfae02",
-    "Proofs/Solver.lean": "e9a05149a19cb51a646fdbf9e7ff599ed94452a321459d48f60559825188ba2f",
+    "Proofs/RigidDerivatives.lean": "b8b9b7af738c2c01bedacf28ecffa3d88f954d3d98d57d786f5422c37bec5b69",
+    "Proofs/RigidEnergy.lean": "d03ff0bf7ad5394d2365c2d25bc37d2b03a356eff289a62d71368c0e368681b9",
+    "Proofs/RigidTrace.lean": "a1844f9cd60b0fa4e80c32ef5f7ef3229c0bf5f3f2010a4a0634036de29b8a4a",
+    "Proofs/RootIsolation.lean": "7dc2778b8e9cf849b4f0ba8295a1b5e601b9be3db0f64bea6b27da4ffff2d773",
+    "Proofs/RotationalGeometry.lean": "dd98ea4fe5ca6b640bb0f77b91b14210c6d244b6391064f465338f0a117dae3c",
+    "Proofs/RotationalMotion.lean": "296b3080b7e74312475eca45a45dddd1746a12af6eff27be31bf0e6711005409",
+    "Proofs/RotationalRoots.lean": "3a68dba8d8df05f72b5844f117d499e9e9fb78ceb57d06ad3b58a2ba0169aba3",
+    "Proofs/Solver.lean": "6f21ecb4d9c8668efcce698eb036ea68bfda0a0f337d9a301845c68d0956eaed",
     "Proofs/SphericalCaps.lean": "191f551382df28130d667baa5ea65c18168c97ac4e19972171936d476a532930",
     "Proofs/SupportingGeometry.lean": "b84d1e7c6ddc2755ffb81a42dd341712e8f8cee910002f96430a306718670806",
     "lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
     "lakefile.lean": "c13f5c1f143eadc7fd25af17998199572a093e4551095e8ecff126ab3714b0cb",
     "lake-manifest.json": "6d21c31ee84b7d83bfcd8485d0c4e45effd80dde3c5b43230a0b44669320b66b",
-    "manifest.json": "b64f87d291b7210891f141716125b0ddb5c4430c8b6e409aa6a9a955c18c3556",
-    "check_proofs.py": "cea0fdfebd18ca632f6668f23fe6d6028778b90a4dd133e8b90ea733bc34ae24",
-    "README.md": "d4161fd7f1d2a783b34c785a5b14aed42b7eb30735636c75dfd633549542523e",
-    "PROPERTY_AUDIT.md": "8273e3c0c177ae521f5ab0a3a6dc7bedbcc6eddfe0d13197471bf43d630b91d9"
+    "manifest.json": "c8ae5072a452a40d92696f29aeaab4a0915079399803942834f241e3e60d306b",
+    "check_proofs.py": "cdefb787137ab18c2ced39c2c20a3cc8aafe56db009790b751cca9951804fef4",
+    "README.md": "cbbc7e9aaa14eea573497c519a0ee3634bfd9f2ccfd62c6e1e224b5496d8ed09",
+    "PROPERTY_AUDIT.md": "335a6c7276cecb464606abc1ac13882626e8239036084db88a9c5bd34a5414eb"
   },
   "named_manuscript_proofs": 7,
   "selected": [
@@ -79,7 +93,12 @@
     "P23",
     "P24",
     "P25",
-    "P26"
+    "P26",
+    "P27",
+    "P28",
+    "P29",
+    "P30",
+    "P31"
   ],
   "proofs": [
     {
@@ -93,12 +112,19 @@
       "scope": "The four allowed relative-motion cases are connected to original vertex velocities by single_vertex_kinematics in P17. This statement concerns the coplanarity polynomial.",
       "source_reference": "Linear Continuous Collision Detection / Vertex–triangle",
       "status": "PASS",
-      "seconds": 7.032,
+      "theorem_axioms": {
+        "ProofCheck.vertex_triangle_linear": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 5.649,
       "log": "P01.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -112,12 +138,19 @@
       "scope": "The identity proves cancellation of the quadratic term in the scalar coplanarity equation.",
       "source_reference": "Linear Continuous Collision Detection / Edge–edge",
       "status": "PASS",
-      "seconds": 5.79,
+      "theorem_axioms": {
+        "ProofCheck.edge_edge_linear": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 3.733,
       "log": "P02.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -131,12 +164,19 @@
       "scope": "An accepted collision additionally requires a time in [0,1] and primitive containment. Persistent coplanarity requires a separate geometric test.",
       "source_reference": "Linear Continuous Collision Detection / affine coplanarity candidate equation",
       "status": "PASS",
-      "seconds": 5.81,
+      "theorem_axioms": {
+        "ProofCheck.linear_coplanarity_roots": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.144,
       "log": "P03.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -150,12 +190,19 @@
       "scope": "This is the supporting-line equation. A segment intersection also requires alpha and beta to lie in [0,1].",
       "source_reference": "Linear Continuous Collision Detection / Edge–edge",
       "status": "PASS",
-      "seconds": 6.041,
+      "theorem_axioms": {
+        "ProofCheck.edge_parameters": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.47,
       "log": "P04.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -169,12 +216,19 @@
       "scope": "The theorem checks the step filter relative to supplied confirmed times. Completeness of CCD is a separate solver condition. The revised paper value gamma = 0.9 is defined as 9/10 and checked separately in PropertyAudit.lean.",
       "source_reference": "Linear Continuous Collision Detection / CCD step size limitation",
       "status": "PASS",
-      "seconds": 5.899,
+      "theorem_axioms": {
+        "ProofCheck.step_filtering": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.116,
       "log": "P05.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -189,12 +243,19 @@
       "source_reference": "Collision-Free Guarantee / Conservative Pair Registration",
       "proof_correspondence": "Realize the minimum distance by two primitive points; use their reachable-container membership; convert the Euclidean norm bound into coordinate bounds; obtain the overlap used for registration. These are the vertex–triangle and edge–edge arguments in one compact-set proof.",
       "status": "PASS",
-      "seconds": 5.918,
+      "theorem_axioms": {
+        "ProofCheck.registration_complete": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.174,
       "log": "P06.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -207,14 +268,21 @@
       "checked_statement": "Starting from a collision-free configuration, every point of a simultaneous color update is collision-free if trajectories remain box-valid, the retained pair set is complete, other blocks stay fixed, each retained pair has at most one updated block, and every relevant single-block path is certified collision-free.",
       "scope": "ColorUpdateConditions states each premise explicitly. The theorem proves that independently certified block paths compose safely. It accepts the actual paths of rigid and deformable blocks as inputs.",
       "source_reference": "Collision-Free Guarantee / Safety of Parallel Updates",
-      "proof_correspondence": "For each pair and time, split retained from unretained pairs. A retained pair has either no updated block, so locality preserves initial safety, or one updated block, so locality reduces it to its certified single-block path. Coloring excludes two updated blocks. Completeness excludes any unretained colliding pair. The text selects a first collision; this file applies the same cases at arbitrary time, and P26 separately proves the first-time existence step.",
+      "proof_correspondence": "The paper states the result and refers to this complete Lean proof. Fix an arbitrary pair and time. An unretained pair has distance greater than the activation distance by unretained_pair_separated. A retained pair with no updated block has unchanged geometry. For a retained pair with an updated block, color_update_pair_locality proves equality of its simultaneous and isolated-block distances, using coloring on every incident vertex. The isolated-block CCD premise then supplies strict positivity. P26 separately checks first-collision existence for the step-filter discussion; P07 needs no first-time argument.",
       "status": "PASS",
-      "seconds": 5.846,
+      "theorem_axioms": {
+        "ProofCheck.color_update_safe": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.145,
       "log": "P07.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -229,12 +297,19 @@
       "source_reference": "Collision-Free Guarantee / Safety of Parallel Updates",
       "proof_correspondence": "Flatten the ordered color updates of all sweeps into an index k. The base case is the assumed safe initial configuration. The induction step applies P07, then identifies the endpoint with the next iterate. Finally apply P07 at every intermediate time. Rebuilding boxes, registration or colors is represented by changing the certificate while keeping the linked configuration fixed.",
       "status": "PASS",
-      "seconds": 5.794,
+      "theorem_axioms": {
+        "ProofCheck.collision_free_invariant": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.04,
       "log": "P08.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -249,12 +324,19 @@
       "source_reference": "Conservative Contact Culling / Convex Hull Culling",
       "proof_correspondence": "Extend valid linear projection bounds from the union of vertex boxes to its convex hull. Apply Cauchy–Schwarz to bound every hull-point distance, then minimize. Enclosing-set monotonicity gives the primitive-distance bound. Combine it with the previously established registration implication to show that a near pair fails the strict culling test.",
       "status": "PASS",
-      "seconds": 6.316,
+      "theorem_axioms": {
+        "ProofCheck.convex_hull_culling": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.492,
       "log": "P09.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -269,12 +351,19 @@
       "source_reference": "Conservative Contact Culling / Barrier Filtering",
       "proof_correspondence": "P14 proves the two geometric inequalities: every triangle point lies in the plane; cross-product orthogonality makes edge projected separation constant; Cauchy–Schwarz and minimization yield the bounds. Strict activation separation then implies a gap for the actual continuous distance. ContactPotentials.lean derives a locally zero barrier, zero current normal force, and locally zero friction energy, so the values and first two derivatives are zero. The two pair cases are quantified independently and do not require each other’s geometric assumptions.",
       "status": "PASS",
-      "seconds": 6.077,
+      "theorem_axioms": {
+        "ProofCheck.conservative_barrier_friction_filtering": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.288,
       "log": "P10.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -288,12 +377,19 @@
       "scope": "The point-displacement bound is derived from nonnegative barycentric weights that sum to one. Setting epsilon = 0 gives collision exclusion.",
       "source_reference": "Conservative Contact Culling / Reuse of separation certificates",
       "status": "PASS",
-      "seconds": 6.208,
+      "theorem_axioms": {
+        "ProofCheck.separation_reuse": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.556,
       "log": "P12.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -307,12 +403,19 @@
       "scope": "The finite family is nonempty. One, two and three vertices give a point, segment and triangle; degenerate primitives are included.",
       "source_reference": "Linear Continuous Collision Detection / Vertex–triangle; Conservative Contact Culling / Convex Hull Culling",
       "status": "PASS",
-      "seconds": 5.881,
+      "theorem_axioms": {
+        "ProofCheck.barycentric_containment": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.332,
       "log": "P13.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -327,12 +430,19 @@
       "source_reference": "Conservative Contact Culling / Barrier Filtering",
       "proof_correspondence": "For every triangle point use the supplied normal on the two edges, extend by barycentric weights, and apply Cauchy–Schwarz to the constant projected query-point separation. For edges derive y_e = a+s*u and y_f = b+t*v from membership, compute n = u cross v, prove both dot products zero, and apply the same norm bound. Taking the infimum over actual primitive points gives the two inequalities.",
       "status": "PASS",
-      "seconds": 5.811,
+      "theorem_axioms": {
+        "ProofCheck.supporting_distance_bounds": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.24,
       "log": "P14.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -346,12 +456,19 @@
       "scope": "For positive epsilon this certifies positive clearance. The formal inequality also holds for any real epsilon satisfying the separation premise.",
       "source_reference": "Conservative Contact Culling / CCD Culling / Positive clearance",
       "status": "PASS",
-      "seconds": 5.829,
+      "theorem_axioms": {
+        "ProofCheck.swept_positive_clearance": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.216,
       "log": "P15.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -365,12 +482,19 @@
       "scope": "This justifies endpoint bounds for linear motion. AABB convexity is a sufficient instance; rotational arcs require bounds on their actual paths.",
       "source_reference": "Conservative Contact Culling / CCD Culling / Linear trajectory bounds",
       "status": "PASS",
-      "seconds": 5.952,
+      "theorem_axioms": {
+        "ProofCheck.linear_trajectory_containment": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.27,
       "log": "P16.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -384,12 +508,19 @@
       "scope": "Index 0 is the isolated vertex, index 1 the triangle anchor, and indices 2 and 3 the remaining triangle vertices. This connects the physical motion condition to P01.",
       "source_reference": "Linear Continuous Collision Detection / Vertex–triangle",
       "status": "PASS",
-      "seconds": 5.823,
+      "theorem_axioms": {
+        "ProofCheck.single_vertex_kinematics": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.271,
       "log": "P17.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -403,12 +534,19 @@
       "scope": "No single-moving-vertex assumption is made in this identity. P01 proves the higher-order coefficients vanish under that additional condition.",
       "source_reference": "Linear Continuous Collision Detection / Vertex–triangle",
       "status": "PASS",
-      "seconds": 5.902,
+      "theorem_axioms": {
+        "ProofCheck.cubic_coplanarity_expansion": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.296,
       "log": "P18.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -422,12 +560,19 @@
       "scope": "The proof derives a Lipschitz bound with constant 2 for the product sup norm. Degenerate primitives are included, providing the distance-continuity premise used by P10.",
       "source_reference": "Conservative Contact Culling / Barrier Filtering",
       "status": "PASS",
-      "seconds": 6.21,
+      "theorem_axioms": {
+        "ProofCheck.primitive_distance_continuous": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.403,
       "log": "P19.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -442,12 +587,19 @@
       "source_reference": "Rigid Body Trust Regions / Spherical-Cap Bounding Boxes",
       "proof_correspondence": "Use quaternion conjugation to derive the Rodrigues lower bound on the inner product of the anchor and rotated unit radial directions. P22 proves the stated cap coordinate bounds using the angle-triangle/Cauchy–Schwarz geometry. Scale them by the material offset norm and add the center-of-mass intervals. Handle zero offsets and unrestricted angles explicitly. The needed conservative inequalities are checked; the text’s separate extremizer-attainment discussion is not asserted.",
       "status": "PASS",
-      "seconds": 6.322,
+      "theorem_axioms": {
+        "ProofCheck.rigid_blue_box_conservative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.549,
       "log": "P20.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -462,12 +614,19 @@
       "source_reference": "Rigid Body Trust Regions / Angular Trust Region Step Size Limitation",
       "proof_correspondence": "Prove that the explicit quaternion arc remains unit length. Align only the anchor sign and convert the angular constraint to an absolute dot-product threshold. P25 proves the amplitude/phase first-exit prefix bound. Convert that bound back to the original angular constraint and apply P20 at every point of the prefix. Zero motion and unrestricted angular regions are included; shortening the prefix preserves the result.",
       "status": "PASS",
-      "seconds": 5.948,
+      "theorem_axioms": {
+        "ProofCheck.rigid_arc_containment": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.276,
       "log": "P21.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -481,12 +640,19 @@
       "scope": "The result proves a universal conservative bound, including theta = 0 and theta >= pi. It does not assert attainment or optimality of the extrema.",
       "source_reference": "Rigid Body Trust Regions / Spherical-Cap Bounding Boxes / eq:supp_cap_extrema",
       "status": "PASS",
-      "seconds": 5.877,
+      "theorem_axioms": {
+        "ProofCheck.spherical_cap_coordinate_bounds": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.159,
       "log": "P22.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -501,12 +667,19 @@
       "source_reference": "Conservative Contact Culling / Barrier Filtering / mesh friction",
       "proof_correspondence": "The analytic inactive-neighborhood argument is shared in ContactPotentials.lean to avoid a circular import. The combined named lemma in P10 couples it to the two actual geometric certificates; this file retains its generic current-force friction consequence.",
       "status": "PASS",
-      "seconds": 6.223,
+      "theorem_axioms": {
+        "ProofCheck.friction_filtering": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.213,
       "log": "P23.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -520,12 +693,19 @@
       "scope": "The result checks the exact signed-volume identities. Finite-primitive intersection classification and conservative handling of degeneracy remain separate requirements.",
       "source_reference": "Rigid Body Continuous Collision Detection / Translational CCD",
       "status": "PASS",
-      "seconds": 6.139,
+      "theorem_axioms": {
+        "ProofCheck.rigid_translation_coplanarity": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.121,
       "log": "P24.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -539,12 +719,19 @@
       "scope": "The amplitude is the complex norm and the phase is Complex.arg(A+iB), which implements the stated atan2 branch when A is positive. The safe prefix is proved from these definitions and trigonometric inequalities.",
       "source_reference": "Rigid Body Trust Regions / Angular Trust Region Step Size Limitation / eq:supp_arc_clip",
       "status": "PASS",
-      "seconds": 6.659,
+      "theorem_axioms": {
+        "ProofCheck.first_exit_arc_prefix": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.468,
       "log": "P25.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
       ]
     },
     {
@@ -558,12 +745,229 @@
       "scope": "Continuity is required only on the interval itself. Finiteness and continuity are the conditions used in the revised prose first-collision argument. P07 retains a more general pointwise case proof that does not require selecting a first time.",
       "source_reference": "Collision-Free Guarantee / Safety of Parallel Updates / first-collision argument",
       "status": "PASS",
-      "seconds": 6.072,
+      "theorem_axioms": {
+        "ProofCheck.first_collision_exists": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.197,
       "log": "P26.log",
       "axioms": [
-        "propext",
         "Classical.choice",
-        "Quot.sound"
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "P27",
+      "file": "Proofs/P27RotationalCandidates.lean",
+      "theorem": "ProofCheck.rotational_candidate_roots",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Complete rotational scalar candidate roots",
+      "checked_statement": "For 0 <= Theta < 2*pi, rotationalRoots classifies every zero of A*cos(s*Theta)+B*sin(s*Theta)+C on [0,1], including zero motion, zero amplitude, tangency, and persistent coplanarity. quadraticRoots likewise classifies every real zero of a*x^2+b*x+c, including all affine and constant cases.",
+      "scope": "These are complete scalar candidate sets in exact real arithmetic. A none result denotes a persistent equation and must not be interpreted as no collision. The supporting checks derive the plane equation, the axial parameter, and the radial quadratic. P28 supplies a conservative reference isolator for the actual finite primitives.",
+      "source_reference": "Rigid Body Continuous Collision Detection / Rotational CCD / eq:supp_rotation_roots and eq:supp_rotation_radial",
+      "supporting_declarations": [
+        "ProofCheck.circular_plane_equation",
+        "ProofCheck.axial_parameter",
+        "ProofCheck.radial_quadratic",
+        "ProofCheck.axial_radial_reduction"
+      ],
+      "status": "PASS",
+      "theorem_axioms": {
+        "ProofCheck.rotational_candidate_roots": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.circular_plane_equation": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.axial_parameter": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.radial_quadratic": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.axial_radial_reduction": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.136,
+      "log": "P27.log",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "P28",
+      "file": "Proofs/P28RotationalIsolation.lean",
+      "theorem": "ProofCheck.rotational_root_isolation",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Conservative root isolation on actual rigid rotation paths",
+      "checked_statement": "For finite primitives whose selected vertices follow the stated unit-quaternion rotation arc and whose material offsets have norm at most R, the distance has Lipschitz constant 4*R*abs(Theta). Midpoint subdivision retains every zero in [0,1], returns intervals of width at most 2^(-depth), and gives a collision-free accepted prefix using a safety factor in (0,1) and positive initial distance.",
+      "scope": "The proof derives the distance bound from quaternion motion and actual convex-hull distances; it assumes no CCD certificate or nondegeneracy. Unresolved intervals are retained and the step may be zero. This is an exact-real reference algorithm, not a verification of the CPU/GPU arithmetic or equivalence to its production search.",
+      "source_reference": "Rigid Body Continuous Collision Detection / Rotational CCD / conservative reference isolation",
+      "status": "PASS",
+      "theorem_axioms": {
+        "ProofCheck.rotational_root_isolation": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.371,
+      "log": "P28.log",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "P29",
+      "file": "Proofs/P29RigidDifferentials.lean",
+      "theorem": "ProofCheck.rigid_rotation_differentials",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Quaternion rotation and normalized predictor derivatives",
+      "checked_statement": "The native quadratic quaternion rotation has the stated Frechet Jacobian and constant second derivative. The actual exponential orientation map is smooth at every angular velocity, including zero, and its incremental exponential is unit length. At a unit quaternion, the normalized rotation derivative in any direction w is J*w - 2*inner(q,w)*R(q)*X.",
+      "scope": "The normalization correction is proved for arbitrary w, including a nontangent lagged rate. Supporting checks give the trigonometric exponential representation and the expanded quaternion rotation Hessian. Q and its second derivatives are the actual Frechet derivatives of the exponential orientation map; numerical coefficient evaluation and Taylor truncation are outside the model.",
+      "source_reference": "Rigid Body Dynamics / Rotational Inertial Predictor and Gradient and Hessian Calculations",
+      "supporting_declarations": [
+        "ProofCheck.rigidExp_closed_form",
+        "ProofCheck.rotation_hessian_formula"
+      ],
+      "status": "PASS",
+      "theorem_axioms": {
+        "ProofCheck.rigid_rotation_differentials": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rigidExp_closed_form": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rotation_hessian_formula": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.222,
+      "log": "P29.log",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "P30",
+      "file": "Proofs/P30RigidInertia.lean",
+      "theorem": "ProofCheck.rigid_inertial_derivatives",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Rigid inertial energy gradients and Hessians",
+      "checked_statement": "The vertexwise rotational inertia sum has an actual first derivative sum_i m_i*inner(D_i,J_i*u) and second derivative sum_i m_i*(inner(J_i*u,J_i*v)+inner(D_i,H_i*u*v)). Supporting checks establish the translational mass gradient/Hessian, the angular second-order pullback, and the equality between the vertexwise energy and the second-moment trace formula.",
+      "scope": "The predictor is held fixed and need not be orthogonal. The trace identity uses the actual second moment sum_i m_i*X_i*X_i^T. First and second derivative existence is proved rather than inferred from equalities involving a total derivative operator.",
+      "source_reference": "Rigid Body Dynamics / Inertial Derivatives / eq:supp_rigid_inertia",
+      "supporting_declarations": [
+        "ProofCheck.translation_inertia_derivatives",
+        "ProofCheck.angular_inertia_derivatives",
+        "ProofCheck.second_moment_trace_pair",
+        "ProofCheck.rotation_moment_energy"
+      ],
+      "status": "PASS",
+      "theorem_axioms": {
+        "ProofCheck.rigid_inertial_derivatives": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.translation_inertia_derivatives": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.angular_inertia_derivatives": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.second_moment_trace_pair": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rotation_moment_energy": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 4.155,
+      "log": "P30.log",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "P31",
+      "file": "Proofs/P31RigidEnergy.lean",
+      "theorem": "ProofCheck.rigid_energy_derivatives",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Rigid potential energy gradients and Hessians",
+      "checked_statement": "For any scalar vertex-space potential that is C2 at the current rigid configuration, the actual exponential rigid vertex map has a differentiable energy and differentiable gradient. Its first derivative is DU*J and its Hessian is D2U(J*u,J*v)+DU*(D2x*u*v), including the kinematic curvature term and every cross-vertex coupling.",
+      "scope": "The smoothness premise is local to the current pose. All participating vertices enter one potential, so mixed vertex Hessian blocks are retained. The positive-semidefinite friction approximation is not asserted to equal the exact Hessian when the curvature term is omitted. Supporting checks establish the affine translational pullback and positive-semidefinite preservation for the curvature-free friction approximation.",
+      "source_reference": "Rigid Body Dynamics / Potential Energy Derivatives / eq:supp_rigid_pullback",
+      "supporting_declarations": [
+        "ProofCheck.rigid_translation_potential_derivatives",
+        "ProofCheck.friction_pullback_psd"
+      ],
+      "status": "PASS",
+      "theorem_axioms": {
+        "ProofCheck.rigid_energy_derivatives": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rigid_translation_potential_derivatives": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.friction_pullback_psd": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 6.011,
+      "log": "P31.log",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
       ]
     }
   ],
@@ -606,6 +1010,11 @@
         "Classical.choice",
         "Quot.sound"
       ],
+      "ProofCheck.PropertyAudit.conservative_prefix_filter_is_safe": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
       "ProofCheck.PropertyAudit.rotation_matches_quadratic_map": [
         "propext",
         "Classical.choice",
@@ -630,9 +1039,24 @@
         "propext",
         "Classical.choice",
         "Quot.sound"
+      ],
+      "ProofCheck.PropertyAudit.rotational_tangency_is_retained": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "ProofCheck.PropertyAudit.persistent_rotation_is_not_classified_clear": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "ProofCheck.PropertyAudit.rigid_rotation_curvature_is_nonzero": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
       ]
     },
-    "seconds": 6.365,
+    "seconds": 6.449,
     "log": "property_audit.log"
   },
   "sources_changed_during_run": false

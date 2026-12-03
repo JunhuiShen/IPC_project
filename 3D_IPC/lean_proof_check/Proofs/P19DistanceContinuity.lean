@@ -19,8 +19,8 @@ Lean declaration: `ProofCheck.primitive_distance_continuous`.
 
 Reference: Conservative Contact Culling / Barrier Filtering.
 -/
-theorem primitive_distance_continuous {n m : ℕ} :
-    Continuous (fun z : (Fin (n + 1) → Space) × (Fin (m + 1) → Space) =>
+lemma primitive_distance_lipschitz {n m : ℕ} :
+    LipschitzWith 2 (fun z : (Fin (n + 1) → Space) × (Fin (m + 1) → Space) =>
       distance (primitiveRegion z.1) (primitiveRegion z.2)) := by
   classical
   have hcomb : ∀ {k : ℕ} (v v' : Fin (k + 1) → Space) (w : Fin (k + 1) → ℝ),
@@ -80,7 +80,12 @@ theorem primitive_distance_continuous {n m : ℕ} :
     dsimp [f]
     apply abs_le.mpr
     constructor <;> linarith
-  exact hlip.continuous
+  exact hlip
+
+theorem primitive_distance_continuous {n m : ℕ} :
+    Continuous (fun z : (Fin (n + 1) → Space) × (Fin (m + 1) → Space) =>
+      distance (primitiveRegion z.1) (primitiveRegion z.2)) :=
+  primitive_distance_lipschitz.continuous
 
 #print axioms primitive_distance_continuous
 end ProofCheck

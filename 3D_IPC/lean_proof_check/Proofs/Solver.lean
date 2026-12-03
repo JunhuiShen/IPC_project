@@ -79,4 +79,40 @@ structure ColorUpdateConditions {Vertex Pair Block : Type*} [DecidableEq Block]
     (∃ i ∈ M.support p, β i = b) → ∀ t ∈ Set.Icc (0 : ℝ) 1,
       0 < M.pairDistance p (singleBlockPath β x path b t)
 
+/-- Uniform completeness has a uniform contrapositive: an unretained pair
+is separated by more than the activation distance at every box-valid state.
+This uses no CCD premise and is not restricted to the rebuild configuration. -/
+theorem unretained_pair_separated {Vertex Pair Block : Type*} [DecidableEq Block]
+    (M : CollisionModel Vertex Pair) (β : Vertex → Block)
+    (x : Config Vertex) (path : ℝ → Config Vertex)
+    (c : ColorUpdateConditions M β x path) {p : Pair} (hp : p ∉ c.retained)
+    {y : Config Vertex} (hy : BoxValid c.boxes y) :
+    c.activation < M.pairDistance p y := by
+  exact lt_of_not_ge (fun h => hp (c.complete y hy p h))
+
+/-- A retained pair with an updated incident block has exactly the same
+geometry along the simultaneous color path as along that block's isolated
+path. This equality is derived from coloring and vertex locality, without
+assuming the simultaneous path is safe. -/
+theorem color_update_pair_locality {Vertex Pair Block : Type*} [DecidableEq Block]
+    (M : CollisionModel Vertex Pair) (β : Vertex → Block)
+    (x : Config Vertex) (path : ℝ → Config Vertex)
+    (c : ColorUpdateConditions M β x path) {p : Pair} (hp : p ∈ c.retained)
+    {b : Block} (hb : b ∈ c.color) (hinc : ∃ i ∈ M.support p, β i = b)
+    (t : ℝ) (ht : t ∈ Set.Icc (0 : ℝ) 1) :
+    M.pairDistance p (path t) =
+      M.pairDistance p (singleBlockPath β x path b t) := by
+  classical
+  obtain ⟨i, hi, rfl⟩ := hinc
+  apply M.locality
+  intro j hj
+  by_cases hcj : β j ∈ c.color
+  · have heq := c.coloring p hp j hj i hi hcj hb
+    simp [singleBlockPath, heq]
+  · have hneq : β j ≠ β i := by
+      intro heq
+      apply hcj
+      rwa [heq]
+    simpa [singleBlockPath, hneq] using c.fixed t ht j hcj
+
 end ProofCheck

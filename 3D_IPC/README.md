@@ -185,7 +185,7 @@ See the [asset README](example_obj/README.md) for mesh credits and license refer
 | 19 | `example_obj/anchor/anchor.obj`, `spool.obj` and `example_obj/wrecking_ball/link.obj`; `--datadir` accepts `example_obj` or its `anchor` folder. |
 | 20 | `example_obj/arch/num_stones=101/stone-01.obj` through `stone-101.obj` and `example_obj/arch/plane.obj`; `--datadir` accepts `example_obj` or its `arch` folder. |
 | 21 | `example_obj/hyperboloid_gears/out/gear1_crank.obj`, `gear2.obj`, and `stand.obj`; `--datadir` accepts `example_obj` or its `hyperboloid_gears` folder. |
-| 22 | `example_obj/gear_system/simulation/` contains 19 shaft OBJs with the gear teeth in their assembled positions. `shafts.txt` lists the meshes and gives each shaft’s center, mass, and inertia. |
+| 22 | `example_obj/gear_system/` contains 19 shaft OBJs with the gear teeth in their assembled positions. `shafts.txt` lists the meshes and gives each shaft’s center, mass, and inertia. `--datadir` accepts `example_obj` or its `gear_system` folder. |
 
 Example 4 needs a directory supplied with `--datadir`, containing
 `dress_0000.obj`; the `body_0000.obj` loader is currently disabled. Other scenes
@@ -657,26 +657,16 @@ OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE \
   --outdir hyperboloid_gears_output --format geo
 
 # Example 22: spring-driven gear train on 19 fixed shafts
-OMP_NUM_THREADS=8 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE \
+OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE OMP_PROC_BIND=spread OMP_PLACES=cores \
 ./build/3D_sim --example 22 --datadir example_obj \
-  --num_frames 500 --fps 30 --substeps 12 --max_substep_iters 20 --fixed_iters \
-  --gear_system_drive_pins 1 --gear_system_drive_speed 30 --kpin 100 \
+  --num_frames 500 --fps 30 --substeps 9 --max_substep_iters 29 --fixed_iters \
+  --gear_system_drive_pins 1 --gear_system_drive_speed 30 --kpin 50 \
   --d_hat 0.000020 --k_barrier 1000 --friction_coefficient 0.15 \
-  --theta_box_min 0.001 --node_box_update_count 10 \
-  --outdir gear_system_one_pin_k100_ccw --format geo
+  --node_box_min 2e-7 --node_box_max 7e-5 \
+  --theta_box_min 0.002 --theta_box_max 0.012 --node_box_update_count 29 \
+  --use_simd true --exact_computation_fallback false \
+  --outdir gear_system_one_pin_k50_ccw --format geo
 ```
-
-Example 22 uses the CPU Gauss–Seidel solver. Each shaft has a fixed center and
-can spin about world Z. By default, one spring drives G01 at a radius of 50 mm.
-Set `--gear_system_drive_pins 3` or `--gear_system_drive_pins 4` to attach
-springs every 120° or 90° around the same rim. Each spring has its own rotating
-target and uses the full `--kpin` stiffness (1,000 N/m by default for Example 22).
-The command above drives one pin at 100 N/m. Its target ramps to 30°/s
-counterclockwise over 0.25 s. To reproduce the clockwise run, change the speed
-to `--gear_system_drive_speed -30` and the output to `--outdir gear_system_one_pin_k100_cw`.
-All 19 shafts start at rest. Gears on the same shaft turn together,
-and the 18 tooth contacts transmit motion between shafts. This gear train was
-reconstructed from the published views in [Lan et al., *Affine Body Dynamics*, Fig. 1](https://dannykaufman.io/projects/ABD/ABD.pdf).
 
 ### DAT scene commands
 

@@ -64,6 +64,11 @@ checked separately.
 | P24 | Every translated vertex of a rigid primitive shares the same displacement. Edge directions cancel that common translation, leaving an affine relative offset. Both VT and EE signed-volume identities are proved with their correct signs. |
 | P25 | The amplitude is the complex norm of A+iB and the phase is its argument, matching sqrt(A^2+B^2) and atan2(B,A). A >= c0 > 0 locates the initial phase inside the principal admissible interval. The min-based fraction bounds every prefix parameter, and cosine monotonicity proves the threshold throughout the prefix. |
 | P26 | The union of zero-distance sets is closed because the pair set is finite and each distance is continuous on [0,1]. Compactness gives a minimum time. Initial positivity excludes zero time; minimality and nonnegative distances give strict positivity before that time. This verifies the prose first-collision existence step separately from P07's pointwise case proof. |
+| P27 | The phase/amplitude reconstruction and finite angle-wrap enumeration give every scalar root on an arc shorter than a full turn. Zero angle, zero amplitude, tangency, persistent coplanarity, and every quadratic/affine/constant branch are classified. Supporting proofs derive the plane condition, axial parameter, and radial quadratic from their vector formulas. |
+| P28 | Quaternion-arc motion bounds and the actual finite-convex-hull distance Lipschitz estimate derive the midpoint exclusion test. Subdivision covers every zero, including tangent/degenerate/persistent cases, and bounds every retained leaf width. The step stops before the earliest unresolved leaf, or accepts the full interval only when all leaves are clear. No CCD certificate is a premise. The exact-real reference algorithm is not asserted to equal production code. |
+| P29 | Native quaternion conjugation is differentiated as a quadratic map, with actual first/second Frechet witnesses and an expanded constant Hessian. The exponential orientation map is smooth everywhere and its increments are unit. The normalized rotation derivative includes the correction for a nontangent lagged rate. Supporting checks recover the trigonometric exponential representation. |
+| P30 | The rotational inertial derivative and Hessian are derived from actual weighted squared vertex residuals, including the residual-weighted second kinematic term. Supporting proofs check translational mass derivatives, the angular second-order chain rule, the second-moment trace pairing, and equality of trace and vertexwise energies for an arbitrary fixed predictor matrix. |
+| P31 | Actual exponential rigid vertex maps feed a locally C2 scalar potential. The chain rule retains the full vertex-space Hessian and kinematic curvature. First and second derivative existence is proved. Separate supporting checks establish affine translation and PSD preservation of the curvature-free friction approximation, without asserting it is the exact Hessian. |
 
 ## Independent interpretation checks
 
@@ -95,6 +100,8 @@ checked separately.
 12. An inactive current barrier and zero current normal force do not cancel a
     positive frozen friction force, making the force-evaluation assumption explicit.
 
+13. Positive conservative prefix bounds, together with full-path certificates for all other pairs, imply strict positivity throughout the accepted step. `conservative_prefix_filter_is_safe` applies the P05 inequality at every parameter in the accepted interval. Its hypotheses explicitly partition the pairs into restricted and certified-clear cases; it does not certify a CCD implementation.
+
 ## Correspondence to the revised proof arguments
 
 The following outlines record how the supplied arguments are represented. Lean
@@ -103,7 +110,7 @@ the translation decisions rather than making the prose itself executable.
 
 **Completeness of pair registration** (`ProofCheck.registration_complete`). Realize the minimum distance by two primitive points; use their reachable-container membership; convert the Euclidean norm bound into coordinate bounds; obtain the overlap used for registration. These are the vertex–triangle and edge–edge arguments in one compact-set proof.
 
-**Safety of one color update** (`ProofCheck.color_update_safe`). For each pair and time, split retained from unretained pairs. A retained pair has either no updated block, so locality preserves initial safety, or one updated block, so locality reduces it to its certified single-block path. Coloring excludes two updated blocks. Completeness excludes any unretained colliding pair. The text selects a first collision; this file applies the same cases at arbitrary time, and P26 separately proves the first-time existence step.
+**Safety of one color update** (`ProofCheck.color_update_safe`). Fix any pair and time. `unretained_pair_separated` proves that an unretained pair has distance strictly above the activation distance at every box-valid configuration. A retained pair with no moving block has unchanged geometry. For a retained pair with a moving incident block, `color_update_pair_locality` derives equality of simultaneous and isolated-block pair distances by checking every incident vertex and using coloring. The isolated-block CCD premise supplies positivity. The manuscript points to this complete Lean proof; P26 separately checks first-collision existence used in the step-filter discussion.
 
 **Collision-free invariant** (`ProofCheck.collision_free_invariant`). Flatten the ordered color updates of all sweeps into an index k. The base case is the assumed safe initial configuration. The induction step applies P07, then identifies the endpoint with the next iterate. Finally apply P07 at every intermediate time. Rebuilding boxes, registration or colors is represented by changing the certificate while keeping the linked configuration fixed.
 
@@ -133,11 +140,19 @@ the full trajectory. These are the conditions under which the stated core
 mathematical ideas are checked. The review does not establish those conditions
 for a particular floating-point solver implementation.
 
-The inertia/predictor and gradient/Hessian derivations are not checked here. The
-rotational-CCD paragraph remains unspecified in the supplied revision, so its
-conservativeness cannot be derived from that text and remains an explicit premise.
-The cap inequalities are checked as conservative bounds; extremizer attainment
-is outside the present statement.
+P27-P31 check rotational scalar root classification, a conservative reference
+isolator for actual rotating finite primitives, normalized predictor and rotation
+differentiation, and rigid inertial/potential energy gradients and Hessians.
+The exponential orientation map is the actual analytic quaternion exponential;
+its derivatives are not supplied as unverified witnesses. The trace identity
+connects the checked vertexwise energy to the paper's precomputed second moment.
+Local C2 smoothness is the explicit premise for a generic world-space potential.
+
+Production floating-point arithmetic, tolerance/coefficient evaluation and
+specialized continuous-family searches are not proved equivalent to the exact-real
+reference isolator. A retained interval can be a false positive, and the certified
+step can be zero. The friction curvature omission is an approximation. Cap
+inequalities are conservative bounds; extremizer attainment remains outside scope.
 
 ## Current filtering amendment and removal
 
@@ -157,3 +172,15 @@ The standalone swept-AABB culling lemma was removed at the user's request as an
 elementary CCD-pruning observation. It is no longer included in the proof catalog
 or verification totals. The general enclosing-set and trajectory lemmas used
 elsewhere remain available.
+
+## SIGGRAPH proof references
+
+The manuscript presents the result statements and their assumptions, followed by Lean declaration references. The full P07 proof handles arbitrary pairs and times. The Solver helpers expose the uniform registration contrapositive and the equality between a pair on the simultaneous path and on its checked single-block path. P07 uses both helpers, so its transitive axiom audit covers their proofs. P08 retains the same induction with update-specific certificates. The conservative-prefix theorem is included in the independent property audit and axiom report. These additions preserve the existing CCD, containment, and coloring assumptions. The new rotational and derivative results are mapped to P27-P31. Their exact statements and production-code limits are recorded above; each supporting declaration is independently included in the transitive axiom audit.
+
+## Rotational and derivative corner cases
+
+The independent interpretation audit now also proves that a sinusoidal tangency
+at the middle of an arc is retained, that an identically zero rotational equation
+is unresolved rather than classified clear, and that the native rigid kinematic
+Hessian is nonzero in a concrete rotation direction. The last example exposes
+why a world-space Hessian pullback alone does not give the exact rigid Hessian.
