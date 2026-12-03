@@ -730,19 +730,58 @@ a &=
 (\Delta\mathbf{p}\times\Delta\mathbf{q})\cdot\Delta\mathbf{r}.
 \end{aligned}
 \]
-For any one-moving-vertex vertex--triangle query, $a=b=0$. Every
-term of $a$ and $b$ contains at least two of $\Delta\mathbf{p}$,
-$\Delta\mathbf{q}$, $\Delta\mathbf{r}$. If $\mathbf{x}$,
-$\mathbf{x}_2$, or $\mathbf{x}_3$ moves, only one of these is nonzero.
-If $\mathbf{x}_1$ moves with displacement $\mathbf{v}$, then
-$\Delta\mathbf{p}=\Delta\mathbf{q}=\Delta\mathbf{r}=-\mathbf{v}$, and
-each term is a triple product containing $\mathbf{v}$ twice. The
-identity is machine-checked for all four cases
-(\texttt{vertex\_triangle\_linear}, Appendix~\ref{sec:lean}).
+We now show that $a=b=0$ for any one-moving-vertex vertex--triangle query.
+
+If the isolated vertex $\mathbf{x}$ moves, then
+$\Delta\mathbf{r}=\Delta\mathbf{x}$ while
+$\Delta\mathbf{p}=\Delta\mathbf{q}=\mathbf{0}$. Hence
+\[
+    a=0,\qquad b=0.
+\]
+If triangle vertex $\mathbf{x}_2$ moves, then
+$\Delta\mathbf{p}=\Delta\mathbf{x}_2$ while
+$\Delta\mathbf{q}=\Delta\mathbf{r}=\mathbf{0}$. Hence again
+\[
+    a=0,\qquad b=0.
+\]
+If triangle vertex $\mathbf{x}_3$ moves, then
+$\Delta\mathbf{q}=\Delta\mathbf{x}_3$ while
+$\Delta\mathbf{p}=\Delta\mathbf{r}=\mathbf{0}$, so
+\[
+    a=0,\qquad b=0.
+\]
+Finally, if triangle vertex $\mathbf{x}_1$ moves, let
+$\mathbf{v}=\Delta\mathbf{x}_1$. Then
+\[
+    \Delta\mathbf{p}=\Delta\mathbf{q}=\Delta\mathbf{r}=-\mathbf{v}.
+\]
+Therefore
+\[
+    a=
+    ((-\mathbf{v})\times(-\mathbf{v}))\cdot(-\mathbf{v})=0,
+\]
+and
+\[
+\begin{aligned}
+b &=
+((-\mathbf{v})\times(-\mathbf{v}))\cdot\mathbf{r}_0
++
+((-\mathbf{v})\times\mathbf{q}_0)\cdot(-\mathbf{v})
++
+(\mathbf{p}_0\times(-\mathbf{v}))\cdot(-\mathbf{v})\\
+&=0,
+\end{aligned}
+\]
+because the first term contains $(-\mathbf{v})\times(-\mathbf{v})$,
+and the remaining two terms are dot products with $\mathbf{v}$ of
+vectors perpendicular to $\mathbf{v}$.
+
 Thus, in all one-moving-vertex cases,
 \[
     f(t)=d+ct .
 \]
+This identity is also machine-checked for all four cases
+(\texttt{vertex\_\allowbreak triangle\_\allowbreak linear}, Appendix~\ref{sec:lean}).
 If $c\neq 0$, the only candidate time of impact is
 \[
     t^*=-\frac{d}{c}.
@@ -782,13 +821,41 @@ Then
     f(t)=((\mathbf{a}-t\mathbf{v})\times\mathbf{b})
          \cdot(\mathbf{r}-t\mathbf{v}).
 \]
-\begin{sloppypar}
-\noindent Expanding, the only quadratic term is
-$t^2(\mathbf{v}\times\mathbf{b})\cdot\mathbf{v}$, which vanishes
-because $\mathbf{v}\times\mathbf{b}$ is orthogonal to $\mathbf{v}$
-(machine-checked as \texttt{edge\_edge\_linear},
-Appendix~\ref{sec:lean}). Thus the coplanarity function is linear:
-\end{sloppypar}
+Expanding the cross product gives
+\[
+    (\mathbf{a}-t\mathbf{v})\times\mathbf{b}
+    =
+    \mathbf{a}\times\mathbf{b}
+    -
+    t(\mathbf{v}\times\mathbf{b}).
+\]
+Therefore
+\[
+\begin{aligned}
+f(t)
+&=
+\bigl(\mathbf{a}\times\mathbf{b}
+-
+t(\mathbf{v}\times\mathbf{b})\bigr)
+\cdot
+(\mathbf{r}-t\mathbf{v})\\
+&=
+(\mathbf{a}\times\mathbf{b})\cdot\mathbf{r}
+-
+t(\mathbf{a}\times\mathbf{b})\cdot\mathbf{v}
+-
+t(\mathbf{v}\times\mathbf{b})\cdot\mathbf{r}
++
+t^2(\mathbf{v}\times\mathbf{b})\cdot\mathbf{v}.
+\end{aligned}
+\]
+The quadratic term vanishes because
+$\mathbf{v}\times\mathbf{b}$ is orthogonal to $\mathbf{v}$:
+\[
+    (\mathbf{v}\times\mathbf{b})\cdot\mathbf{v}=0.
+\]
+Thus the coplanarity function is linear (machine-checked as
+\texttt{edge\_\allowbreak edge\_\allowbreak linear}, Appendix~\ref{sec:lean}):
 \[
     f(t)=d+ct,
 \]
@@ -849,8 +916,9 @@ time. Consequently, the coplanarity function has the form
 \[
     f(t)=d+ct.
 \]
-The Lean proofs cited above verify this cancellation for every
-possible moving vertex in both vertex--triangle and edge--edge queries.
+The explicit expansions above verify this cancellation for every
+possible moving vertex in both vertex--triangle and edge--edge queries,
+and the same identities are verified in Lean (Appendix~\ref{sec:lean}).
 
 The case $c=0$ must be treated separately. If $c=0$ and $d\neq 0$, the
 primitives do not become coplanar during the local update. If $c=0$ and
