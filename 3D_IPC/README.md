@@ -660,10 +660,10 @@ OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE \
 OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE \
 ./build/3D_sim --example 22 --datadir example_obj \
   --num_frames 500 --fps 30 --substeps 12 --max_substep_iters 20 --fixed_iters \
-  --gear_system_drive_pins 1 --gear_system_drive_speed 30 --kpin 100 \
+  --gear_system_drive_pins 1 --gear_system_drive_speed 30 --kpin 50 \
   --d_hat 0.000020 --k_barrier 1000 --friction_coefficient 0.15 \
   --theta_box_min 0.001 --node_box_update_count 10 \
-  --outdir gear_system_one_pin_k100_ccw --format geo
+  --outdir gear_system_one_pin_k50_ccw --format geo
 ```
 
 Example 22 uses the CPU Gauss–Seidel solver. Each shaft has a fixed center and
@@ -671,9 +671,9 @@ can spin about world Z. By default, one spring drives G01 at a radius of 50 mm.
 Set `--gear_system_drive_pins 3` or `--gear_system_drive_pins 4` to attach
 springs every 120° or 90° around the same rim. Each spring has its own rotating
 target and uses the full `--kpin` stiffness (1,000 N/m by default for Example 22).
-The command above drives one pin at 100 N/m. Its target ramps to 30°/s
+The command above drives one pin at 50 N/m. Its target ramps to 30°/s
 counterclockwise over 0.25 s. To reproduce the clockwise run, change the speed
-to `--gear_system_drive_speed -30` and the output to `--outdir gear_system_one_pin_k100_cw`.
+to `--gear_system_drive_speed -30` and the output to `--outdir gear_system_one_pin_k50_cw`.
 All 19 shafts start at rest. Gears on the same shaft turn together,
 and the 18 tooth contacts transmit motion between shafts. This gear train was
 reconstructed from the published views in [Lan et al., *Affine Body Dynamics*, Fig. 1](https://dannykaufman.io/projects/ABD/ABD.pdf).
