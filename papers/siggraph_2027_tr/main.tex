@@ -16,6 +16,7 @@
 \usepackage{algorithm}
 \usepackage{algorithmic}
 \usepackage{enumitem}
+\usepackage{array}
 \usepackage{tikz}
 \usetikzlibrary{calc,fit,backgrounds,arrows.meta}
 
@@ -348,7 +349,7 @@ time, each CCD query has only one moving vertex. Therefore, the
 coplanarity condition reduces to a linear equation rather than the
 cubic equation required by standard CCD with four moving primitive
 vertices.
-Formal details, including the linear CCD derivation and the collision-free invariant, are provided in Appendix~\ref{sec:linear_ccd} and Appendix~\ref{sec:collision_free_guarantee}.
+Formal details, including the linear CCD derivation and the collision-free invariant, are provided in Appendix~\ref{sec:linear_ccd} and Appendix~\ref{sec:collision_free_guarantee}; the collision-free guarantee and the supporting CCD identities are machine-checked in Lean (Appendix~\ref{sec:lean}, supplemental material).
 We outline the entire process in Algorithm~\ref{alg:box_cons}.
 
 \begin{algorithm}[!ht]
@@ -960,23 +961,25 @@ The accepted update is then scaled by
     =
     \begin{cases}
     1, & \mathcal{T}_i=\emptyset,\\
-    \eta\,t_{\min}, & \mathcal{T}_i\neq\emptyset,
+    \gamma\,t_{\min}, & \mathcal{T}_i\neq\emptyset,
     \end{cases}
 \]
-where $\eta\in(0,1)$ is a safety factor. Since
-$\eta t_{\min}<t_{\min}$, the accepted displacement stops strictly
+where $\gamma\in(0,1)$ is a safety factor. Since
+$\gamma t_{\min}<t_{\min}$, the accepted displacement stops strictly
 before the earliest confirmed impact among all registered pairs
 involving vertex $i$.
 
 \section{Collision-Free Guarantee}
 \label{sec:collision_free_guarantee}
 
-We prove that the proposed CCD trust-region Gauss--Seidel solver
+We show that the proposed CCD trust-region Gauss--Seidel solver
 preserves collision freedom independently of the particular
 trust-region box sizes and pair-set rebuild frequency, provided that
 all accepted vertex trajectories remain within the current
 trust-region boxes and that the registered pair set is conservative
-for those boxes. Let $\mathcal P_{VT}$ denote
+for those boxes. We give the definitions and statements here together
+with proof sketches; complete proofs are machine-checked in Lean and
+described in Appendix~\ref{sec:lean}. Let $\mathcal P_{VT}$ denote
 the set of non-adjacent vertex--triangle pairs and let
 $\mathcal P_{EE}$ denote the set of non-adjacent edge--edge pairs.
 For a configuration $\mathbf x$, let
@@ -1034,22 +1037,15 @@ $d_p(\mathbf x)\le \hat d$, then $p\in\mathcal R$.
 In particular, every colliding pair is registered.
 \end{lemma}
 
-\begin{proof}
-Consider a vertex--triangle pair $(i,t)$.  If
-$d_{(i,t)}(\mathbf x)\le \hat d$, then there exists a point
-$q$ on triangle $t$ such that
-$\|\mathbf x_i-q\|\le \hat d$.  Since $\mathbf x_i\in B_i$ and
-$q\in R_t$, we have
-$\mathbf x_i\in B_i\cap (R_t\oplus \hat d)$, hence
-$(i,t)\in\mathcal R_{VT}$.
-
-The edge--edge case is identical.  If two edges $e$ and $f$ are
-within distance $\hat d$, then there exist points
-$q_e\in R_e$ and $q_f\in R_f$ with
-$\|q_e-q_f\|\le \hat d$.  Hence
-$q_e\in R_e\cap (R_f\oplus \hat d)$, so
-$(e,f)\in\mathcal R_{EE}$.
-\end{proof}
+\noindent\emph{Proof sketch.}
+The distance $d_p(\mathbf x)\le\hat d$ is realized by two points, one
+on each primitive. By box validity these points lie in the
+corresponding boxes ($B_i$ and $R_t$, or $R_e$ and $R_f$), and a
+Euclidean distance of at most $\hat d$ implies each coordinate differs
+by at most $\hat d$, so the first box meets the second expanded by
+$\hat d$. Lean: \texttt{registration\_complete}, stated once for
+arbitrary compact primitives and reachable sets and therefore covering
+both the vertex--triangle and edge--edge cases.\hfill$\square$
 
 \begin{lemma}[Safety of one color update]
 \label{lem:color_update_safe}
@@ -1078,50 +1074,21 @@ Then the configuration remains collision-free throughout the color
 update.
 \end{lemma}
 
-\begin{proof}
-We prove the claim by contradiction. Suppose that a collision occurs
-during the update of color group $C$. Since the configuration is
-collision-free before the color update, there must be a first time
-$\alpha^\star \in (0,1]$ at which some primitive pair $p$ collides.
-
-At this time,
-\[
-    d_p(\mathbf x(\alpha^\star)) = 0 .
-\]
-During the color update, every moving vertex remains inside its
-trust-region box, and all non-moving vertices remain fixed. Therefore
-the configuration is box-valid for every $\alpha\in[0,1]$. Since the
-colliding pair satisfies
-\[
-    d_p(\mathbf x(\alpha^\star)) = 0 \le \hat d,
-\]
-the completeness of pair registration implies that $p$ must be a
-registered pair.
-
-We now consider how many vertices of $p$ belong to the color group $C$.
-
-First, suppose that $p$ contains no vertex from $C$. Then none of the
-vertices of $p$ moved during this color update. Hence the geometry of
-$p$ is unchanged from the beginning of the color update. This is
-impossible because the configuration was collision-free before the
-update.
-
-Second, suppose that $p$ contains two or more vertices from $C$. This is
-also impossible. The pair $p$ is registered, and the conflict graph
-contains edges between vertices that appear together in a registered
-collision pair. Therefore such vertices cannot have the same color.
-
-The only remaining possibility is that $p$ contains exactly one vertex
-from $C$. In this case, the motion of $p$ during the color update is a
-single-moving-vertex CCD query because one vertex moves and all other vertices
-in the primitive pair are fixed. However, the step size for that moving
-vertex was clamped using CCD over every registered pair containing it.
-Thus the CCD check would have prevented $p$ from colliding on
-$\alpha\in[0,1]$.
-
-All possible cases lead to contradictions. Therefore no collision can
-occur during the color update.
-\end{proof}
+\noindent\emph{Proof sketch.}
+Suppose some pair $p$ collides during the update. The path is
+box-valid by assumption~1, so $p$ is registered by
+Lemma~\ref{lem:registration_complete}. If no vertex of $p$ lies in
+$C$, the pair did not move and was collision-free at the start; by
+assumption~3, $p$ cannot contain two vertices of $C$; and if exactly
+one vertex of $p$ lies in $C$, the motion of $p$ is a
+single-moving-vertex CCD query, which assumption~2 rules out. Lean:
+\texttt{color\_update\_safe}. Its hypotheses are bundled in the
+structure \texttt{ColorUpdateConditions}, whose fields
+\texttt{box\_valid}, \texttt{ccd} and \texttt{coloring} are
+assumptions~1--3 and whose field \texttt{complete} is the conclusion of
+Lemma~\ref{lem:registration_complete}. The formalization updates
+\emph{blocks} of vertices rather than single vertices; the cloth solver
+is the special case in which every block is one vertex.\hfill$\square$
 
 \begin{theorem}[Collision-free invariant]
 \label{thm:collision_free_invariant}
@@ -1136,39 +1103,72 @@ solve is collision-free. In particular, the final configuration
 $\mathbf x^{n+1}$ is collision-free.
 \end{theorem}
 
-\begin{proof}
-Let one Gauss--Seidel sweep consist of the ordered color updates
-$\mathcal C_1,\ldots,\mathcal C_K$.  Let
-$\mathbf x^{(\ell,k)}$ denote the configuration after the first $k$
-color updates of sweep $\ell$, with $\mathbf x^{(\ell,0)}$ denoting
-the configuration at the beginning of sweep $\ell$.
+\begin{sloppypar}
+\noindent\emph{Proof sketch.}
+Flatten the ordered color updates of all sweeps into a single sequence
+and induct on it, applying Lemma~\ref{lem:color_update_safe} at each
+step. Rebuilding boxes, registering pairs, and recoloring change no
+vertex positions, so they preserve collision freedom. Lean:
+\texttt{collision\_free\_invariant}, which allows the boxes, pair sets,
+colors, and step sizes to differ between updates.\hfill$\square$
+\end{sloppypar}
 
-We prove by induction on $k$ that
-\[
-    \mathbf x^{(\ell,k)} \text{ is collision-free}
-    \qquad
-    \text{for all } k=0,\ldots,K .
-\]
+\section{Machine-Checked Proofs}
+\label{sec:lean}
 
-For the base case, $k=0$, the configuration is collision-free by the
-induction hypothesis over sweeps. For the first sweep, this follows
-from the assumed collision-free initial configuration. Rebuilding the
-trust-region boxes, registering pairs, and coloring the conflict graph
-do not change any vertex positions, so these operations preserve
-collision freedom.
+The results of Appendix~\ref{sec:collision_free_guarantee} and the
+algebraic identities underlying the linear CCD of
+Appendix~\ref{sec:linear_ccd} are formalized in Lean~4 (v4.36.0) with
+Mathlib (v4.36.0) and provided as supplemental material.
+Table~\ref{tab:lean_map} maps each result to its Lean declaration. Every
+declaration is checked to contain no \texttt{sorry} and to depend only
+on Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice},
+\texttt{Quot.sound}). The proofs can be reproduced with
+\texttt{lake exe cache get}, \texttt{lake build}, and the included
+\texttt{check\_proofs.py} script.
 
-Now assume that $\mathbf x^{(\ell,k)}$ is collision-free for some
-$k<K$. The next update moves only vertices in color group
-$\mathcal C_{k+1}$. By Lemma~\ref{lem:color_update_safe}, this color
-update preserves collision freedom throughout the update, and therefore
-the resulting configuration $\mathbf x^{(\ell,k+1)}$ is
-collision-free.
+\paragraph{Scope.}
+The formalization concerns the mathematical model in exact real
+arithmetic, not the C++ implementation, and does not model
+floating-point error. Conservative CCD, trajectory containment within
+the trust-region boxes, complete pair registration, and a valid coloring
+appear as explicit hypotheses; the theorems show that these conditions
+imply collision freedom. Correspondingly, step filtering
+(\texttt{step\_filtering}) is checked relative to the supplied confirmed
+impact times, and the edge--edge parameter formulas
+(\texttt{edge\_parameters}) concern the supporting lines; the
+additional range checks on the segment parameters are part of the
+algorithm.
 
-Thus, by induction over $k$, every color-group update in sweep $\ell$
-preserves collision freedom. Since the same argument applies to every
-sweep, every intermediate configuration produced during the nonlinear
-solve is collision-free. In particular, the final iterate
-$\mathbf x^{n+1}$ is collision-free.
-\end{proof}
+\begin{table}[t]
+  \caption{Results in the paper and the Lean declarations that check
+  them. Each file in the supplement begins with an informal statement
+  of the checked property and its assumptions.}
+  \label{tab:lean_map}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.42\columnwidth}>{\raggedright\arraybackslash}p{0.52\columnwidth}@{}}
+    \toprule
+    Result & Lean declaration (file) \\
+    \midrule
+    VT coplanarity is linear in $t$ (App.~\ref{sec:linear_ccd})
+      & \texttt{vertex\_triangle\_linear} (P01) \\
+    EE coplanarity is linear in $t$ (App.~\ref{sec:linear_ccd})
+      & \texttt{edge\_edge\_linear} (P02) \\
+    Root cases of the linear equation (App.~\ref{sec:linear_ccd})
+      & \texttt{linear\_coplanarity\_roots} (P03) \\
+    EE intersection parameters (App.~\ref{sec:linear_ccd})
+      & \texttt{edge\_parameters} (P04) \\
+    Step filtering with safety factor $\gamma$
+      & \texttt{step\_filtering} (P05) \\
+    Lemma~\ref{lem:registration_complete}
+      & \texttt{registration\_complete} (P06) \\
+    Lemma~\ref{lem:color_update_safe}
+      & \texttt{color\_update\_safe} (P07) \\
+    Theorem~\ref{thm:collision_free_invariant}
+      & \texttt{collision\_free\_invariant} (P08) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \end{document}
