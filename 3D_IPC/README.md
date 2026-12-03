@@ -657,7 +657,7 @@ OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE \
   --outdir hyperboloid_gears_output --format geo
 
 # Example 22: spring-driven gear train on 19 fixed shafts
-OMP_NUM_THREADS=8 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE \
+OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE \
 ./build/3D_sim --example 22 --datadir example_obj \
   --num_frames 500 --fps 30 --substeps 12 --max_substep_iters 20 --fixed_iters \
   --gear_system_drive_pins 1 --gear_system_drive_speed 30 --kpin 100 \
