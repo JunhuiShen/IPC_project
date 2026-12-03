@@ -6604,7 +6604,7 @@ TEST(SceneSolverSelection, ClothUnrollingPreservesExplicitOgcAndPhysicalContactC
     EXPECT_NO_THROW(validate_dat_scene(mesh, params, &state));
 }
 
-TEST(GearSystemExample, OnlyTheInputGearIsDrivenAndAllShaftsStartAtRest) {
+TEST(GearSystemExample, All28FullWheelsRotateWithTheir19AuthoredShafts) {
     IPCArgs3D args;
     char program[] = "3D_sim", flag[] = "--example", scene[] = "22";
     char* argv[] = {program, flag, scene};
@@ -6618,23 +6618,97 @@ TEST(GearSystemExample, OnlyTheInputGearIsDrivenAndAllShaftsStartAtRest) {
     build_gear_system_example(args, mesh, state, X, pins, params);
 
     ASSERT_EQ(mesh.rb_nodes.size(), 19U);
-    ASSERT_EQ(state.orientations.size(), 19U);
+    ASSERT_EQ(state.deformed_positions.size(), 346996U);
+    ASSERT_EQ(mesh.tris.size(), 3U * 694516U);
+    ASSERT_EQ(state.orientations.size(), mesh.rb_nodes.size());
+    ASSERT_EQ(state.x_coms.size(), mesh.rb_nodes.size());
+    ASSERT_EQ(mesh.rb_update_modes.size(), mesh.rb_nodes.size());
     EXPECT_TRUE(mesh.deformable_nodes.empty());
     EXPECT_TRUE(params.gravity.isZero());
     EXPECT_DOUBLE_EQ(params.friction_coefficient, 0.15);
     EXPECT_DOUBLE_EQ(params.kpin, 1000.0);
     EXPECT_GT(params.d_hat, 0.0);
-    // Total includes the original webs and hubs, including on the reduced contact surface.
     EXPECT_NEAR(std::accumulate(mesh.total_mass.begin(), mesh.total_mass.end(), 0.0),
                 2.5403010186916326, 1e-10);
+    ASSERT_EQ(params.rigid_pins.size(), 1U);
+    const int driver = params.rigid_pins.front().body;
+    ASSERT_GE(driver, 0);
+    ASSERT_LT(static_cast<std::size_t>(driver), mesh.rb_nodes.size());
+    const Vec2 input_axis(-0.039206349142272584, 0.09112503416947719);
     for (std::size_t body = 0; body < mesh.rb_nodes.size(); ++body) {
-        EXPECT_FALSE(updates_rigid_translation(mesh.rb_update_modes[body]));
-        EXPECT_TRUE(updates_rigid_orientation(mesh.rb_update_modes[body]));
+        EXPECT_EQ(mesh.rb_update_modes[body], RigidBodyUpdateMode::WorldZRotationOnly);
         EXPECT_TRUE(state.v_coms[body].isZero());
         EXPECT_TRUE(state.omega[body].isZero());
+        ASSERT_FALSE(mesh.rb_nodes[body].empty());
+        if ((state.x_coms[body].head<2>() - input_axis).norm() < 1e-10)
+            EXPECT_EQ(static_cast<int>(body), driver);
     }
 
-    ASSERT_EQ(params.rigid_pins.size(), 1U);
+    const auto directory = std::filesystem::path(args.datadir) / "gear_system";
+    std::ifstream shafts(directory / "simulation/shafts.txt");
+    ASSERT_TRUE(shafts.is_open());
+    std::map<std::string, std::size_t> shaft_bodies;
+    std::string row;
+    while (std::getline(shafts, row)) {
+        SCOPED_TRACE(row);
+        std::istringstream record(row);
+        std::string shaft;
+        Vec3 center, diagonal;
+        double mass, ixy, ixz, iyz;
+        ASSERT_TRUE(record >> shaft >> center.x() >> center.y() >> center.z()
+                           >> mass >> diagonal.x() >> diagonal.y() >> diagonal.z()
+                           >> ixy >> ixz >> iyz);
+        const auto position = std::find_if(state.x_coms.begin(), state.x_coms.end(),
+            [&](const Vec3& x) { return (x - center).norm() < 1e-10; });
+        ASSERT_NE(position, state.x_coms.end());
+        const std::size_t body = position - state.x_coms.begin();
+        EXPECT_TRUE(shaft_bodies.emplace(shaft, body).second);
+        EXPECT_NEAR(mesh.total_mass.at(body), mass, 1e-10);
+        Mat33 expected_inertia;
+        expected_inertia << diagonal.x(), ixy, ixz, ixy, diagonal.y(), iyz, ixz, iyz, diagonal.z();
+        const Mat33& second_moment = mesh.I_hat.at(body);
+        const Mat33 inertia = second_moment.trace() * Mat33::Identity() - second_moment;
+        EXPECT_LT((inertia - expected_inertia).norm(), 1e-12);
+    }
+    ASSERT_EQ(shaft_bodies.size(), 19U);
+
+    // The node order within each shaft must also match exported frames and restarts.
+    std::ifstream gears(directory / "simulation/full_gears.txt");
+    ASSERT_TRUE(gears.is_open());
+    std::set<std::string> matched_wheels;
+    std::vector<std::size_t> next_vertex(mesh.rb_nodes.size(), 0);
+    while (std::getline(gears, row)) {
+        SCOPED_TRACE(row);
+        std::istringstream record(row);
+        std::string shaft, filename;
+        Vec3 origin;
+        double angle;
+        ASSERT_TRUE(record >> shaft >> filename >> origin.x() >> origin.y() >> origin.z() >> angle);
+        ASSERT_TRUE(matched_wheels.insert(filename).second);
+        ASSERT_TRUE(shaft_bodies.count(shaft));
+        const std::size_t body = shaft_bodies.at(shaft);
+        const auto& nodes = mesh.rb_nodes.at(body);
+        std::vector<Vec3> vertices;
+        std::vector<int> faces;
+        load_obj_mesh((directory / filename).string(), vertices, faces);
+        ASSERT_FALSE(vertices.empty());
+        ASSERT_LE(next_vertex[body] + vertices.size(), nodes.size());
+        const Eigen::AngleAxisd rotation(angle, Vec3::UnitZ());
+        for (const Vec3& point : vertices) {
+            const int node = nodes[next_vertex[body]++];
+            ASSERT_LT((state.deformed_positions.at(node) - (origin + rotation * point)).norm(), 1e-12);
+        }
+    }
+    EXPECT_EQ(matched_wheels.size(), 28U);
+    for (std::size_t body = 0; body < mesh.rb_nodes.size(); ++body)
+        EXPECT_EQ(next_vertex[body], mesh.rb_nodes[body].size());
+    for (std::size_t t = 0; t < mesh.tris.size(); t += 3) {
+        const int owner = mesh.node_to_rb.at(mesh.tris[t]);
+        ASSERT_GE(owner, 0);
+        ASSERT_EQ(owner, mesh.node_to_rb.at(mesh.tris[t+1]));
+        ASSERT_EQ(owner, mesh.node_to_rb.at(mesh.tris[t+2]));
+    }
+
     int driven_pins = 0;
     for (const RigidPin& pin : params.rigid_pins) {
         const Vec3 p = state.x_coms.at(pin.body)
@@ -6643,9 +6717,10 @@ TEST(GearSystemExample, OnlyTheInputGearIsDrivenAndAllShaftsStartAtRest) {
         if (pin.angular_velocity_z == 0.0) continue;
         ++driven_pins;
         const Vec3& c = state.x_coms.at(pin.body);
-        // World-space center of the G01 input shaft in the supplied OBJ assembly.
-        EXPECT_NEAR(c.x(), -0.039206349142272584, 1e-10);
-        EXPECT_NEAR(c.y(),  0.09112503416947719, 1e-10);
+        EXPECT_LT((c.head<2>() - input_axis).norm(), 1e-10);
+        EXPECT_NEAR(c.z(), 0.018893673574098366, 1e-10);
+        EXPECT_NEAR(mesh.total_mass.at(pin.body), 0.53299135907067263, 1e-10);
+        EXPECT_NEAR(p.z(), 0.027, 1e-12);
         EXPECT_LT((pin.rotation_axis - Vec3::UnitZ()).norm(), 1e-12);
         const Vec3 end = rigid_pin_target_position(pin, 0.5);
         EXPECT_GT((p - c).cross(end - c).z(), 0.0);
@@ -6653,7 +6728,7 @@ TEST(GearSystemExample, OnlyTheInputGearIsDrivenAndAllShaftsStartAtRest) {
     EXPECT_EQ(driven_pins, 1);
 }
 
-TEST(GearSystemExample, ThreeAndFourRimPinsDriveTheSameShaftWithSummedTorque) {
+TEST(GearSystemExample, ThreeAndFourG01RimPinsApplySummedTorqueToTheCompoundRotor) {
     constexpr double radius = 0.050;
     const double pi = std::acos(-1.0);
     for (const int count : {3, 4}) {

@@ -294,7 +294,7 @@ void build_hyperboloid_gears_example(
     DeformedState& state, std::vector<Vec2>& X,
     std::vector<Pin>& pins, SimParams& params);
 
-// Example 22: 28 gears coupled into 19 shafts, driven by one spring on G01.
+// Example 22: 28 gears on 19 fixed shafts. Coaxial groups turn together and G01 carries the drive pin.
 void build_gear_system_example(
     const IPCArgs3D& args, RefMesh& ref_mesh,
     DeformedState& state, std::vector<Vec2>& X,

@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -3261,7 +3262,30 @@ void build_gear_system_example(
         throw std::invalid_argument("Example 22 requires finite drive speed and positive pin stiffness and density");
 
     const auto directory = paper_scene_asset_directory(
-        args.datadir, "gear_system", {"shafts.txt"});
+        args.datadir, "gear_system", {"simulation/shafts.txt", "simulation/full_gears.txt"});
+    struct FullGear {
+        std::string mesh;
+        Vec3 origin;
+        double angle;
+    };
+    std::map<std::string, std::vector<FullGear>> full_gears;
+    {
+        std::ifstream parts(directory / "simulation/full_gears.txt");
+        std::string rotor;
+        FullGear gear;
+        int gear_count = 0;
+        while (parts >> rotor) {
+            if (!(parts >> gear.mesh >> gear.origin.x() >> gear.origin.y() >> gear.origin.z() >> gear.angle)
+                || !gear.origin.allFinite() || !std::isfinite(gear.angle))
+                throw std::runtime_error("Example 22 has an invalid gear record for shaft " + rotor
+                    + " in simulation/full_gears.txt");
+            full_gears[rotor].push_back(gear);
+            ++gear_count;
+        }
+        if (!parts.eof() || gear_count != 28 || full_gears.size() != 19)
+            throw std::runtime_error("Example 22 requires 28 full gear meshes on 19 shafts in simulation/full_gears.txt");
+    }
+
     clear_model(ref_mesh, state, X, pins);
     params.sdf_planes.clear();
     params.sdf_cylinders.clear();
@@ -3269,28 +3293,37 @@ void build_gear_system_example(
     params.rigid_pins.clear();
     params.rigid_pin_time = 0.0;
 
-    std::ifstream shafts(directory / "shafts.txt");
+    std::ifstream shafts(directory / "simulation/shafts.txt");
     std::string shaft;
     Vec3 center;
     double mass, ixx, iyy, izz, ixy, ixz, iyz;
     const double density_scale = params.rigid_density / 7800.0;
     int motors = 0;
-    while (shafts >> shaft >> center.x() >> center.y() >> center.z()
-                  >> mass >> ixx >> iyy >> izz >> ixy >> ixz >> iyz) {
-        // Each OBJ contains all gears on this shaft in world coordinates.
-        const auto mesh_path = directory / shaft;
-        std::vector<Vec3> vertices;
-        std::vector<int> faces;
-        load_obj_mesh(mesh_path.string(), vertices, faces);
-        if (vertices.empty() || faces.empty() || faces.size() % 3 != 0)
-            throw std::runtime_error("Example 22 requires a triangle surface in " + mesh_path.string());
+    while (shafts >> shaft) {
+        if (!(shafts >> center.x() >> center.y() >> center.z() >> mass >> ixx >> iyy >> izz >> ixy >> ixz >> iyz))
+            throw std::runtime_error("Example 22 has an invalid shaft record for " + shaft + " in simulation/shafts.txt");
+        const auto parts = full_gears.find(shaft);
+        if (parts == full_gears.end())
+            throw std::runtime_error("Example 22 has an unknown or repeated shaft " + shaft + " in simulation/shafts.txt");
 
-        const int first_node = static_cast<int>(state.deformed_positions.size());
-        for (const int node : faces) {
-            if (node < 0 || static_cast<std::size_t>(node) >= vertices.size())
-                throw std::runtime_error("Example 22 gear mesh has an invalid triangle index");
-            ref_mesh.tris.push_back(first_node + node);
+        std::vector<Vec3> vertices;
+        for (const FullGear& gear : parts->second) {
+            std::vector<Vec3> local_vertices;
+            std::vector<int> local_faces;
+            load_obj_mesh((directory / gear.mesh).string(), local_vertices, local_faces);
+            if (local_vertices.empty() || local_faces.empty())
+                throw std::runtime_error("Example 22 has an empty gear mesh in " + gear.mesh);
+            const int offset = static_cast<int>(state.deformed_positions.size() + vertices.size());
+            for (const int node : local_faces) {
+                if (node < 0 || static_cast<std::size_t>(node) >= local_vertices.size())
+                    throw std::runtime_error("Example 22 gear mesh has an invalid triangle index in " + gear.mesh);
+                ref_mesh.tris.push_back(offset + node);
+            }
+            const Eigen::AngleAxisd rotation(gear.angle, Vec3::UnitZ());
+            for (const Vec3& point : local_vertices)
+                vertices.push_back(gear.origin + rotation * point);
         }
+        full_gears.erase(parts);
 
         // The authored inertia is the conventional moment tensor around the shaft COM.
         // The solver expects the mass-weighted second moment in the body frame.
@@ -3298,7 +3331,7 @@ void build_gear_system_example(
         inertia << ixx, ixy, ixz, ixy, iyy, iyz, ixz, iyz, izz;
         const Mat33 second_moment = density_scale *
             (0.5 * inertia.trace() * Mat33::Identity() - inertia);
-        if (!center.allFinite() || !second_moment.allFinite() ||
+        if (!std::isfinite(mass) || mass <= 0.0 || !center.allFinite() || !second_moment.allFinite() ||
             second_moment.llt().info() != Eigen::Success)
             throw std::runtime_error("Example 22 has invalid shaft mass properties");
         const int body = create_rigid_body(vertices, Vec3::Zero(), Vec4(1, 0, 0, 0),
@@ -3308,7 +3341,7 @@ void build_gear_system_example(
         for (std::size_t i = 0; i < vertices.size(); ++i)
             ref_mesh.ref_positions[body][i] = vertices[i] - center;
 
-        if (shaft == "G16.obj") {
+        if (shaft == "G16") {
             // G01 shares G16's shaft. All pins lie on G01's solid rim at z = 27 mm.
             for (int i = 0; i < args.gear_system_drive_pins; ++i) {
                 const double azimuth = 2.0 * kPi * i / args.gear_system_drive_pins;

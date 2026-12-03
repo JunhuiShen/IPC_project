@@ -16,9 +16,10 @@ comes from the bundled `out/scene.json`. Pass `--datadir example_obj` or
 `--datadir example_obj/hyperboloid_gears`. See the
 [gear asset notes](hyperboloid_gears/README.md) for geometry details.
 
-Example 22 uses the 19 shaft OBJs in `gear_system/`, with all gears on each
-shaft combined into one rigid body. `shafts.txt` lists the meshes and each
-shaft's center, mass, and inertia. Pass `--datadir example_obj` or
+Example 22 uses all 28 gear OBJs in `gear_system/meshes/` for contact and output.
+Gears mounted on the same shaft form one rigid body. In `gear_system/simulation/`,
+`full_gears.txt` gives each gear's shaft and placement, and `shafts.txt` gives
+the center, mass, and inertia of each of the 19 shafts. Pass `--datadir example_obj` or
 `--datadir example_obj/gear_system`. These gear-train meshes were reconstructed
 from the published views in
 [Lan et al., *Affine Body Dynamics*, Fig. 1](https://dannykaufman.io/projects/ABD/ABD.pdf).

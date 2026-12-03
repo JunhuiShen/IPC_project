@@ -302,6 +302,14 @@ int main(int argc, char** argv) {
             std::cerr << "Error: failed to load restart frame " << restart_frame << "\n";
             return 1;
         }
+        if (state.deformed_positions.size() != ref_mesh.node_to_rb.size()
+            || state.x_coms.size() != num_rigid_bodies) {
+            std::cerr << "Error: restart frame " << restart_frame << " has "
+                      << state.deformed_positions.size() << " vertices and " << state.x_coms.size()
+                      << " rigid bodies. Example " << args.example << " expects " << num_vertices
+                      << " vertices and " << num_rigid_bodies << " rigid bodies.\n";
+            return 1;
+        }
     }
 
     using Clock = std::chrono::steady_clock;
