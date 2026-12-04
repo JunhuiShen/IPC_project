@@ -504,13 +504,17 @@ regions (panel~(b)), \emph{red} boxes enclose the region each edge or
 triangle can reach while its vertices stay in their blue boxes
 (panel~(c)), and \emph{green} boxes are red boxes padded by the barrier
 distance~$\hat d$ (panel~(c)).}
-For each vertex~$i$, we construct an isotropic (blue) box $B_i$ as the axis-aligned cube centered at a position~$\mathbf{x}_i$ with half-width~$r_i$ (see Figure~\ref{fig:boxes}(b)).
+At each rebuild, let $\bar{\mathbf x}_i$ denote the current position
+of vertex~$i$. Its isotropic blue box is
+$B_i=\bar{\mathbf x}_i+[-r_i,r_i]^3$, with half-width~$r_i$
+(see Figure~\ref{fig:boxes}(b)).
 \added{The half-width $r_i$ is not a physical parameter; it is the
 largest displacement per coordinate that vertex~$i$ may make before the
 boxes are rebuilt. Larger boxes allow longer steps but register more
 candidate pairs.}
-As is typical with trust region techniques \cite{Nocedal2006NumericalOptimization}, we adjust the trust region by updating the center of the box $\mathbf{x}_i$ after a user-specified number of Gauss-Seidel iterations.
-We use $rebuild\_count$ to denote this frequency (see Algorithm~\ref{alg:gs_ipc}).
+As is typical with trust region techniques \cite{Nocedal2006NumericalOptimization}, we adjust the trust region by updating its center $\bar{\mathbf x}_i$ after a user-specified number of Gauss-Seidel iterations.
+We denote this frequency by $R$ (the \texttt{rebuild\_count}
+parameter; see Algorithm~\ref{alg:gs_ipc}).
 We typically rebuild just once or twice per time step for efficiency.
 We choose the half-width adaptively based on displacement
 history and the inertial displacement
@@ -570,8 +574,13 @@ $\hat{d}$-neighborhood of that swept volume (see Figure~\ref{fig:boxes}(c)).
 
 \subsection{Pair Registration and CCD}
 \label{sec:pair_registration}
-A vertex--triangle pair~$(n,t)$ is registered whenever
-$B_n \cap G_t \neq \emptyset$ and $n$ is not a vertex of~$t$.
+We use $p,q$ for collision primitives, identified with their vertex
+index sets, and $r=(p,q)$ for a primitive pair. We write
+$d_r(\mathbf x)=d_{(p,q)}(\mathbf x)$ for their unsigned Euclidean
+distance at configuration $\mathbf x$. A vertex index $i$ also
+denotes the singleton primitive $\{i\}$.
+A vertex--triangle pair~$(i,t)$ is registered whenever
+$B_i \cap G_t \neq \emptyset$ and $i$ is not a vertex of~$t$.
 Edge--edge pairs~$(e_1,e_2)$ are registered whenever
 $R_{e_1} \cap G_{e_2} \neq \emptyset$ and the two edges share no
 vertex (see Figure~\ref{fig:boxes}(d)).
@@ -612,9 +621,10 @@ We outline the entire process in Algorithm~\ref{alg:box_cons}.
 \label{alg:box_cons}
 \begin{algorithmic}[1]
 \FOR{each vertex $i$}
+  \STATE $\bar{\mathbf x}_i\leftarrow\mathbf x_i$
   \STATE Compute $r_i$ using Eq.~\eqref{eq:blue_radius}
   \STATE \textcolor{blue!70!black}{Blue box:}\;
-    $B_i \leftarrow \operatorname{Box}(\mathbf{x}_i,r_i)$
+    $B_i \leftarrow \bar{\mathbf x}_i+[-r_i,r_i]^3$
 \ENDFOR
 \STATE \textcolor{red!70!black}{Red boxes:}\;
   $R_e \leftarrow \operatorname{AABB}
@@ -625,7 +635,7 @@ We outline the entire process in Algorithm~\ref{alg:box_cons}.
   $G_e \leftarrow R_e \oplus \hat{d}$,\;
   $G_t \leftarrow R_t \oplus \hat{d}$
 \STATE Register admissible pairs:\;
-  $(n,t)$ if $B_n \cap G_t \neq \emptyset$;\;
+  $(i,t)$ if $B_i \cap G_t \neq \emptyset$;\;
   $(e_1,e_2)$ if $R_{e_1} \cap G_{e_2} \neq \emptyset$
 \end{algorithmic}
 \end{algorithm}
@@ -765,7 +775,7 @@ procedure.
   $\mathbf{x}_i^{\mathrm{start}} \leftarrow \mathbf{x}^{n+1}_i$
 
 \FOR{$\ell = 1, \dots, N_{\max}$}
-  \IF{$\operatorname{mod}(\ell - 1,\mathrm{rebuild\_count})=0$}
+  \IF{$\operatorname{mod}(\ell - 1,R)=0$}
     \STATE Rebuild boxes and register pairs
       (Algorithm~\ref{alg:box_cons})
     \STATE Build conflict graph and color
@@ -778,10 +788,14 @@ procedure.
       \STATE Compute $\mathbf{g}_i$ and $\mathbf{H}_{ii}$ using barrier and friction filtering
       \STATE Solve
         $\boldsymbol{\delta}_i=-\HH_{ii}^{-1}\mathbf{g}_i$.
-      \STATE Clamp $s_i$ so that
-      $\mathbf{x}^{n+1}_i + s_i\boldsymbol{\delta}_i$
-      is in \textcolor{blue!70!black}{blue box}~$B_i$
-      \STATE Clamp $s_i$ based on single-moving-vertex CCD step (based on transition from $\mathbf{x}^{n+1}_i$ to $\mathbf{x}^{n+1}_i + s_i\boldsymbol{\delta}_i$) with swept AABB culling
+      \STATE Compute the box fraction $s_{\mathrm{TR},i}\in[0,1]$
+        so $\mathbf{x}^{n+1}_i+s_{\mathrm{TR},i}\boldsymbol{\delta}_i
+        \in B_i$
+      \STATE $\Delta\mathbf x_i\leftarrow
+        s_{\mathrm{TR},i}\boldsymbol{\delta}_i$
+      \STATE Compute the CCD fraction $s_{\mathrm{ccd}}$ for
+        $\Delta\mathbf x_i$ using swept AABB culling
+      \STATE $s_i\leftarrow s_{\mathrm{TR},i}s_{\mathrm{ccd}}$
       \STATE $\mathbf{x}^{n+1}_i\leftarrow
         \mathbf{x}^{n+1}_i+s_i\boldsymbol{\delta}_i$
     \ENDFOR
@@ -839,6 +853,8 @@ given by
 \end{align}
 where $\mathbf{X}_i$ is the material-space position of
 vertex $i$ relative to the center of mass.
+Let $V_b\subseteq V$ be the vertex index set of body $b$;
+its total mass is $m_b=\sum_{i\in V_b}m_i$.
 
 Analogous to Eq.~\eqref{eq:ipc}, we formulate rigid body
 dynamics using an incremental potential
@@ -862,7 +878,7 @@ where
 Here $\hat{\mathbf{c}}_b$ is the inertial extrapolation of
 the center of mass, $D_b=R(q_b)-\hat R_b$, where $\hat R_b$
 is the rotational inertial predictor, and
-$S_b=\sum_{i\in b}m_i\mathbf{X}_i\mathbf{X}_i^T$ is the
+$S_b=\sum_{i\in V_b}m_i\mathbf{X}_i\mathbf{X}_i^T$ is the
 material-space second moment matrix.
 The potential energy $PE_{\mathrm{rigid}}$ includes the
 gravitational, collision barrier and friction potentials.
@@ -1037,7 +1053,7 @@ the center-of-mass box.
 For the rotational correction, we construct the quaternion
 arc from the current orientation $q_b$ to the proposed
 orientation
-$q_b^*=q_b(\boldsymbol{\omega}_b+
+$q_b^{\mathrm{trial}}=q_b(\boldsymbol{\omega}_b+
 \boldsymbol{\delta}_\omega)$.
 We truncate this arc at its first exit from the angular
 trust region in Eq.~\eqref{eq:angular_trust_region}.
@@ -1117,7 +1133,7 @@ parallel rigid body Gauss--Seidel solve.
   collision-free configuration or a collision-filtered predictor
 \FOR{$\ell=1,\dots,N_{\max}$}
   \IF{$\operatorname{mod}
-      (\ell-1,\mathrm{rebuild\_count})=0$}
+      (\ell-1,R)=0$}
     \STATE Construct translational and angular trust regions
     \STATE Construct \textcolor{blue!70!black}{blue boxes}
       using Eq.~\eqref{eq:rigid_blue_box}
@@ -1139,10 +1155,10 @@ parallel rigid body Gauss--Seidel solve.
         $\Delta\mathbf c_b\leftarrow
         \operatorname{clip}(\mathbf c_b+\boldsymbol{\delta}_c)
         -\mathbf c_b$
-      \STATE Compute $s_c$ using linear CCD
+      \STATE Compute $s_{\mathrm{ccd}}$ using linear CCD
         with swept AABB culling
       \STATE $\mathbf c_b\leftarrow
-        \mathbf c_b+s_c\Delta\mathbf c_b$
+        \mathbf c_b+s_{\mathrm{ccd}}\Delta\mathbf c_b$
       \STATE Update vertex positions using
         Eq.~\eqref{eq:rigid_position}
       \STATE Compute $\mathbf g_\omega$ and
@@ -1152,13 +1168,14 @@ parallel rigid body Gauss--Seidel solve.
         $\mathbf H_{\omega\omega}\boldsymbol{\delta}_\omega
         =-\mathbf g_\omega$
       \STATE Compute proposed orientation
-        $q_b^*\leftarrow
+        $q_b^{\mathrm{trial}}\leftarrow
         q_b(\boldsymbol{\omega}_b+\boldsymbol{\delta}_\omega)$
-      \STATE Construct and limit the rotation arc $q(s)$,
-        $s\in[0,1]$, by the angular trust region
-      \STATE Compute $s_\omega$ using rotational CCD
-        with swept AABB culling
-      \STATE $q_b\leftarrow q(s_\omega)$
+      \STATE Construct the proposed arc $q(s)$, $s\in[0,1]$,
+        and compute its trust-region fraction $s_{\mathrm{TR}}$
+      \STATE Compute $s_{\mathrm{ccd}}$ on
+        $q(s_{\mathrm{TR}}\alpha)$, $\alpha\in[0,1]$,
+        using rotational CCD with swept AABB culling
+      \STATE $q_b\leftarrow q(s_{\mathrm{TR}}s_{\mathrm{ccd}})$
       \STATE Recover $\boldsymbol{\omega}_b$ from $q_b$ using the quaternion logarithm (Appendix~\ref{sec:supp_rigid_trust_regions})
       \STATE Update vertex positions using
         Eq.~\eqref{eq:rigid_position}
@@ -1202,8 +1219,8 @@ coupled system into
 \begin{equation}
     \mathbf z=
     \left(
-        \{\mathbf{x}_i\}_{i\in V_D},
-        \{\mathbf{c}_b,\boldsymbol{\omega}_b\}_{b\in V_R}
+        (\mathbf{x}_i)_{i\in V_D},
+        (\mathbf{c}_b,\boldsymbol{\omega}_b)_{b\in V_R}
     \right).
 \end{equation}
 The unified incremental potential is given by
@@ -1286,7 +1303,7 @@ Gauss--Seidel solve.
   collision-free configuration or a collision-filtered predictor
 \FOR{$\ell=1,\dots,N_{\max}$}
   \IF{$\operatorname{mod}
-      (\ell-1,\mathrm{rebuild\_count})=0$}
+      (\ell-1,R)=0$}
     \STATE Construct deformable and rigid body
       \textcolor{blue!70!black}{blue boxes}
     \STATE Construct \textcolor{red!70!black}{red boxes}
@@ -1927,26 +1944,28 @@ energy density~\cite{stomakhin2012elasticity}
 \end{equation}
 where $\mathbf{F}=\mathbf{R}\mathbf{S}$ is the polar decomposition,
 $J=\sqrt{\det(\mathbf{F}^{\mathsf T}\mathbf{F})}$, and $\mu,\lambda$
-are Lam\'{e} parameters. The element elastic energy is
+are the shell material's thickness-scaled Lam\'{e} coefficients,
+computed using $Eh$ in place of $E$. The element elastic energy is
 $E_t=A_t\,\psi(\mathbf{F})$ with rest area
 $A_t=\tfrac{1}{2}|\det\mathbf{D}_m|$, and the total stretching
 energy is $PE^{\mathrm{e}}=\sum_t E_t$.
 
 \paragraph{Volumetric elasticity.}
 For each tetrahedron $\tau$, we define the deformation
-gradient $F=D_sD_m^{-1}\in\mathbb{R}^{3\times3}$,
-where $D_m$ and $D_s$ are the reference and deformed
+gradient $\mathbf F=\mathbf D_s\mathbf D_m^{-1}\in\mathbb{R}^{3\times3}$,
+where $\mathbf D_m$ and $\mathbf D_s$ are the reference and deformed
 edge matrices, respectively.
 We use the corotated energy density
 \begin{equation}
-    \psi(F)=\mu\|F-R\|_F^2
+    \psi(\mathbf F)=\mu\|\mathbf F-\mathbf R\|_F^2
     +\frac{\lambda}{2}(J-1)^2,
-    \qquad J=\det(F),
+    \qquad J=\det(\mathbf F),
 \end{equation}
-where $R$ is the rotational factor of $F$.
+where $\mathbf R$ is the rotational factor of $\mathbf F$ and
+$\mu,\lambda$ are the unscaled volumetric Lam\'{e} coefficients.
 The elastic energy of the tetrahedron is given by
-$E_\tau=V_\tau\psi(F)$, where
-$V_\tau=|\det(D_m)|/6$ is its reference volume.
+$E_\tau=V_\tau\psi(\mathbf F)$, where
+$V_\tau=|\det(\mathbf D_m)|/6$ is its reference volume.
 The volumetric contribution to $PE^{\mathrm{e}}$
 is obtained by summing over all tetrahedral elements.
 
@@ -1972,7 +1991,8 @@ Gravity contributes a linear potential
  =-m_i\,\mathbf{g}_{\mathrm{grav}}^{\mathsf T}\mathbf{x}_i
 \]
 at each vertex, where $\mathbf{g}_{\mathrm{grav}}\in\mathbb{R}^3$ is
-the gravitational acceleration vector. Pinned vertices are enforced
+the gravitational acceleration vector; its vertical component is denoted $g_y$ in
+Table~\ref{tab:params}. Pinned vertices are enforced
 through a quadratic penalty
 \[
  PE_i^{\mathrm{pin}}(\mathbf{x}_i)
@@ -1987,21 +2007,21 @@ its world-space position.
 
 \paragraph{IPC barrier.}
 Contact between admissible rigid and deformable mesh primitives is modeled by the IPC
-log-barrier~\cite{li2020ipc}. For a primitive pair $(p,q)$ with
-unsigned distance $\delta_{pq}>0$, the barrier function is
+log-barrier~\cite{li2020ipc}. For a primitive pair $r=(p,q)$ with
+unsigned distance $d_r(\mathbf x)>0$, the barrier function is
 \begin{equation}
 \label{eq:barrier}
-b(\delta;\hat{d})
+b(d;\hat{d})
 =
 \begin{cases}
--(\delta-\hat{d})^2\ln(\delta/\hat{d}), & 0<\delta<\hat{d},\\
-0, & \delta\ge\hat{d},
+-(d-\hat{d})^2\ln(d/\hat{d}), & 0<d<\hat{d},\\
+0, & d\ge\hat{d},
 \end{cases}
 \end{equation}
 and the total barrier energy is
 \begin{equation}
 \label{eq:barrier_energy}
-PE^{\mathrm{bar}}(\mathbf{x}) = \kappa_{\mathrm{bar}} \sum_{(p,q)} b(\delta_{pq};\hat{d}),
+PE^{\mathrm{bar}}(\mathbf{x}) = \kappa_{\mathrm{bar}} \sum_r b(d_r(\mathbf x);\hat{d}),
 \end{equation}
 where $\kappa_{\mathrm{bar}}$ is the barrier stiffness and the sum
 ranges over active admissible vertex--triangle and edge--edge pairs.
@@ -2010,22 +2030,22 @@ Pairs internal to a rigid body are excluded.
 \paragraph{Friction.}
 Following Chen et al.~\cite{chen2024vbd}, we use a
 regularized Coulomb friction potential. For a contact
-pair $p$, the tangential relative displacement is
+pair $r=(p,q)$, the tangential relative displacement is
 \begin{equation}
- \mathbf u_p =
- (I_3-\mathbf n_p\mathbf n_p^T)
- \sum_{i\in p}w_i(\mathbf x_i-\mathbf x_i^n),
+ \mathbf u_r =
+ (\mathbf I_3-\mathbf n_r\mathbf n_r^T)
+ \sum_{i\in p\cup q}w_{ri}(\mathbf x_i-\mathbf x_i^n),
 \end{equation}
-where $\mathbf n_p$ is the unit contact normal and
-$w_i$ are the signed closest-point interpolation weights.
-The friction energy associated with contact pair $p$ is
+where $\mathbf n_r$ is the unit contact normal and
+$w_{ri}$ are the signed closest-point interpolation weights.
+The friction energy associated with contact pair $r$ is
 \begin{equation}
- E_p^{\mathrm{fric}} =
- \mu_f\lambda_p f_\epsilon(\norm{\mathbf u_p}),
+ E_r^{\mathrm{fric}} =
+ \mu_f\lambda_r f_\epsilon(\norm{\mathbf u_r}),
 \end{equation}
-where $\mu_f$ is the friction coefficient and $\lambda_p$
+where $\mu_f$ is the friction coefficient and $\lambda_r$
 is the magnitude of the normal contact force. When derived from the
-current barrier, $\lambda_p=-\kappa_{\mathrm{bar}}b'(\delta_p;\hat d)$.
+current barrier, $\lambda_r=-\kappa_{\mathrm{bar}}b'(d_r(\mathbf x);\hat d)$.
 For a local friction solve the contact normal, weights, and load may
 instead be frozen at its reference configuration. A frozen nonzero
 load is retained even if the current barrier becomes inactive; the
@@ -2047,7 +2067,7 @@ accounts for the motion of the closest material point
 on the obstacle, and the normal force is obtained
 from the SDF penalty.
 The total friction potential is
-$PE^{\mathrm{fric}}(\mathbf{x})=\sum_p E_p^{\mathrm{fric}}$,
+$PE^{\mathrm{fric}}(\mathbf{x})=\sum_r E_r^{\mathrm{fric}}$,
 where the sum ranges over all active contacts.
 
 \paragraph{Signed-Distance penalty energy}
@@ -2061,19 +2081,19 @@ outside. Define the piecewise-linear Heaviside
 H(z) =
 \begin{cases}
 1, & z < 0, \\
-(\epsilon - z) / \epsilon, & 0 \le z \le \epsilon, \\
-0, & z > \epsilon,
+(\epsilon_{\mathrm{sdf}} - z) / \epsilon_{\mathrm{sdf}}, & 0 \le z \le \epsilon_{\mathrm{sdf}}, \\
+0, & z > \epsilon_{\mathrm{sdf}},
 \end{cases}
 \]
 so that $H$ transitions linearly from full penetration to zero over
-a band of width $\epsilon$. The per-vertex penalty energy is
+a band of width $\epsilon_{\mathrm{sdf}}$. The per-vertex penalty energy is
 \begin{equation}
 \label{eq:pe_sdf}
 PE_i^{\mathrm{sdf}}(\mathbf{x}_i)
 = \tfrac{k_{\mathrm{sdf}}}{2}
-H\bigl(\phi(\mathbf{x}_i)\bigr)\bigl[\epsilon-\phi(\mathbf{x}_i)\bigr]^2,
+H\bigl(\phi(\mathbf{x}_i)\bigr)\bigl[\epsilon_{\mathrm{sdf}}-\phi(\mathbf{x}_i)\bigr]^2,
 \end{equation}
-where $k_{\mathrm{sdf}}$ is a stiffness parameter. For zero activation width, the implementation uses $\tfrac12 k_{\mathrm{sdf}}\min(0,\phi)^2$. Vertices with $\phi(\mathbf{x}_i)>\epsilon$ contribute zero energy and are skipped. This finite penalty is not part of the mesh-contact guarantee.
+where $k_{\mathrm{sdf}}$ is a stiffness parameter. For zero activation width, the implementation uses $\tfrac12 k_{\mathrm{sdf}}\min(0,\phi)^2$. Vertices with $\phi(\mathbf{x}_i)>\epsilon_{\mathrm{sdf}}$ contribute zero energy and are skipped. This finite penalty is not part of the mesh-contact guarantee.
 
 \section{Linear Continuous Collision Detection}
 \label{sec:linear_ccd}
@@ -2098,14 +2118,15 @@ where at most one displacement vector is nonzero in a single-moving-vertex CCD
 query.
 
 \paragraph{Vertex--triangle.}
+Locally label the four vertices by $0,1,2,3$.
 Consider a vertex--triangle pair consisting of a vertex
-$\mathbf{x}(t)$ and a triangle with vertices
+$\mathbf{x}_0(t)$ and a triangle with vertices
 $\mathbf{x}_1(t)$, $\mathbf{x}_2(t)$, and $\mathbf{x}_3(t)$.
 In a single-moving-vertex CCD query, the moving vertex may be either the isolated
-vertex $\mathbf{x}(t)$ or one of the triangle vertices
+vertex $\mathbf{x}_0(t)$ or one of the triangle vertices
 $\mathbf{x}_1(t)$, $\mathbf{x}_2(t)$, or $\mathbf{x}_3(t)$.
 Thus, at most one of
-$\Delta\mathbf{x}$, $\Delta\mathbf{x}_1$,
+$\Delta\mathbf{x}_0$, $\Delta\mathbf{x}_1$,
 $\Delta\mathbf{x}_2$, and $\Delta\mathbf{x}_3$ is nonzero.
 
 A necessary condition for contact is that the vertex and triangle become
@@ -2116,7 +2137,7 @@ f(t)=
 \times
 (\mathbf{x}_3(t)-\mathbf{x}_1(t))\bigr)
 \cdot
-(\mathbf{x}(t)-\mathbf{x}_1(t))=0 .
+(\mathbf{x}_0(t)-\mathbf{x}_1(t))=0 .
 \]
 Let
 \[
@@ -2125,8 +2146,8 @@ Let
 & \Delta\mathbf{p} &= \Delta\mathbf{x}_2-\Delta\mathbf{x}_1,\\
 \mathbf{q}_0 &= \mathbf{x}_3-\mathbf{x}_1,
 & \Delta\mathbf{q} &= \Delta\mathbf{x}_3-\Delta\mathbf{x}_1,\\
-\mathbf{r}_0 &= \mathbf{x}-\mathbf{x}_1,
-& \Delta\mathbf{r} &= \Delta\mathbf{x}-\Delta\mathbf{x}_1 .
+\mathbf{r}_0 &= \mathbf{x}_0-\mathbf{x}_1,
+& \Delta\mathbf{r} &= \Delta\mathbf{x}_0-\Delta\mathbf{x}_1 .
 \end{aligned}
 \]
 Then
@@ -2254,28 +2275,28 @@ classification based solely on the linear coplanarity equation.
 
 \paragraph{Step filtering and its CCD premise.}
 First clip the proposed displacement to the blue box, and parameterize
-that clipped path by $t\in[0,1]$. For each incident retained pair $p$,
-let $\tau_p$ be its first actual collision parameter, or $+\infty$ if
+that clipped path by $t\in[0,1]$. For each incident retained pair $r$,
+let $\tau_r$ be its first actual collision parameter, or $+\infty$ if
 the entire path is collision-free. For finite primitives on continuous
 paths with positive initial distance, first-collision existence is checked as
 \texttt{first\_\allowbreak{}collision\_\allowbreak{}exists} (P26).
 
 A conservative query must either certify the entire path, or return
-a bound $\ell_p\in[0,1]$ such that the prefix $[0,\ell_p)$ is safe.
-For a pair that collides, it must also have $\ell_p\leq\tau_p$.
+a bound $\ell_r\in[0,1]$ such that the prefix $[0,\ell_r)$ is safe.
+For a pair that collides, it must also have $\ell_r\leq\tau_r$.
 A certified separation test can replace the query. An unresolved
 predicate is not a no-collision certificate. Let $\mathcal T$ contain
 the bounds returned by all queries that do not certify the full path.
 With $\gamma=0.9$, choose
 \[
-\omega_{\mathrm{safe}}=
+s_{\mathrm{ccd}}=
 \begin{cases}
 1,&\mathcal T=\emptyset,\\
 \gamma\min\mathcal T,&\mathcal T\ne\emptyset.
 \end{cases}
 \]
 If $\min\mathcal T>0$, then
-$\omega_{\mathrm{safe}}<\ell_p$ for every restricted pair, so the
+$s_{\mathrm{ccd}}<\ell_r$ for every restricted pair, so the
 entire accepted prefix is safe. If the minimum is zero, reject the
 correction and keep the current safe configuration. When the bounds
 are exact confirmed impact times, this is the step-filtering
@@ -2292,9 +2313,9 @@ requirements of the CCD premise in Appendix~\ref{sec:collision_free_guarantee}.
 Following the variational formulation of rigid body dynamics
 \cite{ferguson2021ipc}, we express the inertial potential in terms of
 world-space vertex positions. Let $m_i$ be the mass associated with
-vertex $i$ of rigid body $b$, $m_b=\sum_{i\in b}m_i$, and let
+vertex $i$ of rigid body $b$, $m_b=\sum_{i\in V_b}m_i$, and let
 $\mathbf X_i$ be its material-space offset from the center of mass.
-By definition, $\sum_{i\in b}m_i\mathbf X_i=\mathbf 0$.
+By definition, $\sum_{i\in V_b}m_i\mathbf X_i=\mathbf 0$.
 We use scalar-first unit quaternions and world-space angular velocity.
 Define the quaternion exponential
 \begin{equation}
@@ -2320,15 +2341,19 @@ Writing $D_b=R(q_b)-\hat R_b$ and
 $\mathbf d_b=\mathbf c_b-\hat{\mathbf c}_b$, we obtain
 \begin{align*}
  \Phi_b^{\mathrm{in}}
- &=\frac12\sum_{i\in b}m_i\norm{\mathbf x_i-\hat{\mathbf x}_i}^2\\
- &=\frac12\sum_{i\in b}m_i\norm{\mathbf d_b+D_b\mathbf X_i}^2\\
+ &=\frac12\sum_{i\in V_b}m_i\norm{\mathbf x_i-\hat{\mathbf x}_i}^2\\
+ &=\frac12\sum_{i\in V_b}m_i\norm{\mathbf d_b+D_b\mathbf X_i}^2\\
  &=\frac{m_b}{2}\norm{\mathbf d_b}^2
- +\mathbf d_b^TD_b\sum_{i\in b}m_i\mathbf X_i  +\frac12\sum_{i\in b}m_i\mathbf X_i^TD_b^TD_b\mathbf X_i.
+ +\mathbf d_b^TD_b\sum_{i\in V_b}m_i\mathbf X_i  +\frac12\sum_{i\in V_b}m_i\mathbf X_i^TD_b^TD_b\mathbf X_i.
 \end{align*}
 The cross term vanishes because the material offsets are measured
 from the center of mass. Using the cyclic property of the trace,
 the remaining rotational term is $\tfrac12\operatorname{tr}(D_bS_bD_b^T)$,
-where $S_b=\sum_{i\in b}m_i\mathbf X_i\mathbf X_i^T$. Thus,
+where
+\[
+ S_b=\sum_{i\in V_b}m_i\mathbf X_i\mathbf X_i^T.
+\]
+Thus,
 \begin{equation}
  \Phi_b^{\mathrm{in}}=\frac{m_b}{2}\norm{\mathbf c_b-\hat{\mathbf c}_b}^2
  +\frac12\operatorname{tr}(D_bS_bD_b^T).
@@ -2344,9 +2369,9 @@ admissible interactions, with each contact term counted once.
 
 \subsection{Rotational Inertial Predictor}
 
-For a quaternion $q=(q_s,\mathbf q_v)$, where $q_s$
-and $\mathbf q_v$ denote its scalar and vector parts,
-respectively, we define $R_h(q)\in\mathbb{R}^{3\times3}$
+For a quaternion $q=(q_0,\mathbf q_v)$, where $q_0$
+is its scalar part and $\mathbf q_v=(q_1,q_2,q_3)^T$
+is its vector part, we define $R_h(q)\in\mathbb{R}^{3\times3}$
 through the quaternion sandwich product
 \begin{equation}
  R_h(q)\mathbf X
@@ -2356,9 +2381,9 @@ where $q^*$ denotes the quaternion conjugate and
 $\operatorname{vec}$ extracts the vector part of a
 quaternion. Expanding the quaternion product yields
 \begin{equation}
- R_h(q)=(q_s^2-\norm{\mathbf q_v}^2)I_3
+ R_h(q)=(q_0^2-\norm{\mathbf q_v}^2)\mathbf I_3
  +2\mathbf q_v\mathbf q_v^T
- +2q_s[\mathbf q_v]_\times,
+ +2q_0[\mathbf q_v]_\times,
  \label{eq:supp_rotation_numerator}
 \end{equation}
 where $[\mathbf q_v]_\times$ denotes the cross-product
@@ -2431,21 +2456,21 @@ The Jacobian of $E$ is
  =
  \begin{pmatrix}
      -ah\boldsymbol\omega^T\\
-     hI_3+A\boldsymbol\omega\boldsymbol\omega^T
+     h\mathbf I_3+A\boldsymbol\omega\boldsymbol\omega^T
  \end{pmatrix}.
 \end{equation}
 The Hessian of its scalar component is
 \begin{equation}
  \nabla_{\boldsymbol\omega}^2 E_0
  =
- -ahI_3-aA\boldsymbol\omega\boldsymbol\omega^T,
+ -ah\mathbf I_3-aA\boldsymbol\omega\boldsymbol\omega^T,
 \end{equation}
 and those of its vector components, $j=1,2,3$, are
 \begin{equation}
 \begin{split}
  \nabla_{\boldsymbol\omega}^2 E_j
  ={}&A\big(
-     \omega_j I_3
+     \omega_j \mathbf I_3
      +\mathbf e_j\boldsymbol\omega^T
      +\boldsymbol\omega\mathbf e_j^T
      \big) +B\omega_j\boldsymbol\omega\boldsymbol\omega^T,
@@ -2491,10 +2516,10 @@ Let
 Since $R_h$ is a homogeneous quadratic function of
 $q$, its second derivatives are constant:
 \begin{align}
- T_{00}&=2I_3,\\
+ T_{00}&=2\mathbf I_3,\\
  T_{0j}=T_{j0}&=2[\mathbf e_j]_\times,\\
  T_{jk}&=2(\mathbf e_j\mathbf e_k^T
-          +\mathbf e_k\mathbf e_j^T-\delta_{jk}I_3).
+          +\mathbf e_k\mathbf e_j^T-\delta_{jk}\mathbf I_3).
 \end{align}
 The rotation matrix and its first derivatives can
 therefore be expressed as
@@ -2512,15 +2537,15 @@ Eq.~\eqref{eq:supp_rigid_inertia} gives
  \mathbf g_c^{\mathrm{in}}
  =m_b(\mathbf c_b-\hat{\mathbf c}_b),
  \qquad
- H_{cc}^{\mathrm{in}}=m_bI_3.
+ \mathbf H_{cc}^{\mathrm{in}}=m_b\mathbf I_3.
 \end{equation}
 For the rotational inertial term
 $\frac12\operatorname{tr}(D_bS_bD_b^T)$, where
 $D_b=R_h(q)-\hat R_b$, the quaternion derivatives are
 \begin{align}
- (g_q)_\alpha
+ (\mathbf g_q^{\mathrm{in}})_\alpha
  &=\operatorname{tr}(D_b^TG_\alpha S_b),\\
- (H_{qq})_{\alpha\beta}
+ (\mathbf H_{qq}^{\mathrm{in}})_{\alpha\beta}
  &=\operatorname{tr}(G_\alpha^TG_\beta S_b)
  +\operatorname{tr}(D_b^TT_{\alpha\beta}S_b).
 \end{align}
@@ -2528,10 +2553,10 @@ Applying the first- and second-order chain rules
 to $q(\boldsymbol\omega)$ gives
 \begin{align}
  \mathbf g_\omega^{\mathrm{in}}
- &=Q^T\mathbf g_q,\\
- H_{\omega\omega}^{\mathrm{in}}
- &=Q^TH_{qq}Q
- +\sum_{\alpha=0}^3(g_q)_\alpha Q_\alpha^{(2)}.
+ &=Q^T\mathbf g_q^{\mathrm{in}},\\
+ \mathbf H_{\omega\omega}^{\mathrm{in}}
+ &=Q^T\mathbf H_{qq}^{\mathrm{in}}Q
+ +\sum_{\alpha=0}^3(\mathbf g_q^{\mathrm{in}})_\alpha Q_\alpha^{(2)}.
 \end{align}
 Since $S_b$ and $\hat R_b$ are precomputed, these
 inertial derivatives can be evaluated independently
@@ -2563,39 +2588,39 @@ $(M_{ik})_{\alpha\beta}=(T_{\alpha\beta}\mathbf X_i)_k$.
 
 \paragraph{Potential energy derivatives.}
 Let $U(\mathbf x)$ denote a scalar world-space
-potential, and let $A_b$ be the set of its participating
+potential, and let $V_b^U\subseteq V_b$ be the set of its participating
 vertices belonging to rigid body $b$.
 We denote the vertex-space derivatives by
 \begin{equation}
- \mathbf g_i=\frac{\partial U}{\partial\mathbf x_i},
+ \mathbf g_i^U=\frac{\partial U}{\partial\mathbf x_i},
  \qquad
- H_{ij}=\frac{\partial^2 U}
+ \mathbf H_{ij}^U=\frac{\partial^2 U}
  {\partial\mathbf x_i\partial\mathbf x_j}.
 \end{equation}
 The translational derivatives are
 \begin{equation}
- \mathbf g_c^U=\sum_{i\in A_b}\mathbf g_i,
+ \mathbf g_c^U=\sum_{i\in V_b^U}\mathbf g_i^U,
  \qquad
- H_{cc}^U=\sum_{i,j\in A_b}H_{ij},
+ \mathbf H_{cc}^U=\sum_{i,j\in V_b^U}\mathbf H_{ij}^U,
 \end{equation}
 since the vertex positions depend affinely on the
 center of mass. Similarly, the rotational derivatives
 are
 \begin{align}
  \mathbf g_\omega^U
- &=\sum_{i\in A_b}J_i^T\mathbf g_i,\\
- H_{\omega\omega}^U
- &=\sum_{i,j\in A_b}J_i^TH_{ij}J_j
- +\sum_{i\in A_b}\sum_{k=1}^3g_{ik}K_{ik}.
+ &=\sum_{i\in V_b^U}J_i^T\mathbf g_i^U,\\
+ \mathbf H_{\omega\omega}^U
+ &=\sum_{i,j\in V_b^U}J_i^T\mathbf H_{ij}^UJ_j
+ +\sum_{i\in V_b^U}\sum_{k=1}^3(\mathbf g_i^U)_kK_{ik}.
  \label{eq:supp_rigid_pullback}
 \end{align}
-For friction, we use the positive-semidefinite Hessian
-approximation
+For friction ($U=PE^{\mathrm{fric}}$), we use the
+positive-semidefinite Hessian approximation
 \begin{equation}
- H_{\omega\omega}^{\mathrm{fric}}
- =
- \sum_{i,j\in A_b}
- J_i^TH_{ij}^{\mathrm{fric}}J_j,
+ \mathbf H_{\omega\omega}^{\mathrm{fric}}
+ \approx
+ \sum_{i,j\in V_b^U}
+ J_i^T\mathbf H_{ij}^{\mathrm{fric}}J_j,
 \end{equation}
 omitting the second-order kinematic curvature term.
 Unlike a deformable vertex update, multiple vertices
@@ -2611,15 +2636,15 @@ we obtain
  \mathbf g_c
  &=\mathbf g_c^{\mathrm{in}}
    +(\Delta t)^2\mathbf g_c^{PE},\\
- H_{cc}
- &=H_{cc}^{\mathrm{in}}
-   +(\Delta t)^2H_{cc}^{PE},\\
+ \mathbf H_{cc}
+ &=\mathbf H_{cc}^{\mathrm{in}}
+   +(\Delta t)^2\mathbf H_{cc}^{PE},\\
  \mathbf g_\omega
  &=\mathbf g_\omega^{\mathrm{in}}
    +(\Delta t)^2\mathbf g_\omega^{PE},\\
- H_{\omega\omega}
- &=H_{\omega\omega}^{\mathrm{in}}
-   +(\Delta t)^2H_{\omega\omega}^{PE}.
+ \mathbf H_{\omega\omega}
+ &=\mathbf H_{\omega\omega}^{\mathrm{in}}
+   +(\Delta t)^2\mathbf H_{\omega\omega}^{PE}.
 \end{align}
 These give the two local Newton systems described
 in the main document. The rotational derivatives are
@@ -2652,12 +2677,14 @@ previous displacement history and the inertial motion:
 \end{align}
 Here $d_b^{\mathrm{prev}}$ and
 $\Delta\vartheta_b^{\mathrm{prev}}$ denote the
-translational and angular displacements of rigid
+translational and angular displacement magnitudes of rigid
 body $b$ during the previous time step, respectively,
 and $\eta=1.2$ is a temporal padding factor.
-The angular displacement is measured as
-$\Delta t\norm{\boldsymbol\omega_b^{\mathrm{end}}}$
-at the end of the previous time step.
+The previous angular displacement is
+$\Delta t_{\mathrm{prev}}\norm{\boldsymbol\omega_b^n}$,
+where $\Delta t_{\mathrm{prev}}=t^n-t^{n-1}$ is the previous
+time-step duration and $\boldsymbol\omega_b^n$ is its ending
+angular velocity.
 These adaptive radii affect the number of registered
 pairs and the permissible corrections, but do not
 affect the collision-free guarantee.
@@ -2710,9 +2737,10 @@ from the current center of mass to the clamped point remains in
 that box by convexity. A subsequent CCD truncation of the segment
 therefore also preserves this constraint.
 
-For the rotational correction, let $q$ and $q^*$ be the current and
-proposed unit quaternions. We retain their signs and form the relative
-quaternion $q^*q^{-1}=(w,\mathbf v)$. If $\norm{\mathbf v}>0$, define
+For the rotational correction, let $q$ and $q^{\mathrm{trial}}$ be
+the current and proposed unit quaternions. We retain their signs and
+form the relative quaternion $q^{\mathrm{trial}}q^{-1}=(w,\mathbf v)$.
+If $\norm{\mathbf v}>0$, define
 \begin{equation}
  \mathbf a=\frac{\mathbf v}{\norm{\mathbf v}},\qquad
  \Theta=2\operatorname{atan2}(\norm{\mathbf v},w).
@@ -2723,7 +2751,8 @@ The proposed rotation follows the arc
  \quad s\in[0,1].
  \label{eq:supp_quaternion_arc}
 \end{equation}
-Thus $q(0)=q$ and $q(1)=q^*$. We do not replace $q^*$ by $-q^*$ to
+Thus $q(0)=q$ and $q(1)=q^{\mathrm{trial}}$.
+We do not replace $q^{\mathrm{trial}}$ by $-q^{\mathrm{trial}}$ to
 select a shorter arc. Identical quaternions require no rotation;
 antipodal quaternions encode an ambiguous full turn whose axis cannot
 be recovered from the endpoints alone. Such an ambiguous arc is
@@ -2810,24 +2839,26 @@ intersection checks and conservative handling of degenerate cases.
 \textcolor{red}{This is from Codex, but need a careful check}\par
 Let $\mathbf a$ be the unit rotation axis and $0\le\Theta<2\pi$ the
 proposed relative angle of the well-defined quaternion arc.
-For an initial offset $\mathbf r=\mathbf x(0)-\mathbf c$,
-write $\mathbf r_\parallel=(\mathbf a^T\mathbf r)\mathbf a$ and
-$\mathbf r_\perp=\mathbf r-\mathbf r_\parallel$. The actual path is
+For a moving vertex $i$ on body $b$, let the initial offset be
+$\mathbf r=\mathbf x_i(0)-\mathbf c_b$ and write $\mathbf r_\parallel=(\mathbf a^T\mathbf r)\mathbf a$ and
+$\mathbf r_\perp=\mathbf r-\mathbf r_\parallel$, with analogous
+parallel and perpendicular components for other vectors below.
+The actual path is
 \begin{equation}
- \mathbf x(s)=\mathbf c+\mathbf r_\parallel
+ \mathbf x_i(s)=\mathbf c_b+\mathbf r_\parallel
  +\cos(s\Theta)\mathbf r_\perp
  +\sin(s\Theta)(\mathbf a\times\mathbf r_\perp),\quad s\in[0,1].
  \label{eq:supp_rotational_path}
 \end{equation}
 For a stationary triangle with plane normal $\mathbf n$ and vertex
-$\mathbf v_0$, its plane equation becomes
+$\mathbf x_a$, its plane equation becomes
 \begin{equation}
  A\cos(s\Theta)+B\sin(s\Theta)+C=0,
  \label{eq:supp_rotation_roots}
 \end{equation}
 where $A=\mathbf n^T\mathbf r_\perp$,
 $B=\mathbf n^T(\mathbf a\times\mathbf r_\perp)$, and
-$C=\mathbf n^T(\mathbf c+\mathbf r_\parallel-\mathbf v_0)$.
+$C=\mathbf n^T(\mathbf c_b+\mathbf r_\parallel-\mathbf x_a)$.
 For $\Theta>0$, $M=\sqrt{A^2+B^2}>0$, and $|C|\le M$, all candidates are
 $s=(\phi\pm\arccos(-C/M)+2\pi k)/\Theta$, where
 $\phi=\operatorname{atan2}(B,A)$ and $k\in\mathbb Z$.
@@ -2837,12 +2868,16 @@ relative rotation. The case $M=0$ distinguishes constant separation
 from persistent coplanarity; $\Theta=0$ gives a stationary path.
 
 For edge--edge queries, write the moving and stationary edges relative
-to $\mathbf c$ as $\mathbf p+t\mathbf d$ and $\mathbf q+u\mathbf e$.
-Their axial heights are $h_0+t(h_1-h_0)$ and $h_2+u e_n$.
+to $\mathbf c_b$ as $\mathbf p+t\mathbf d$ and $\mathbf q+u\mathbf e$,
+with segment parameters $t,u\in[0,1]$. Define
+$h_0=\mathbf a^T\mathbf p$,
+$h_1=\mathbf a^T(\mathbf p+\mathbf d)$,
+$h_2=\mathbf a^T\mathbf q$, and $e_\parallel=\mathbf a^T\mathbf e$.
+Their axial heights are $h_0+t(h_1-h_0)$ and $h_2+u e_\parallel$.
 If $h_1\ne h_0$, equal heights determine
-$t(u)=(h_2+u e_n-h_0)/(h_1-h_0)$. Set
+$t(u)=(h_2+u e_\parallel-h_0)/(h_1-h_0)$. Set
 $\mathbf p'=\mathbf p_\perp+(h_2-h_0)\mathbf d_\perp/(h_1-h_0)$ and
-$\mathbf v=e_n\mathbf d_\perp/(h_1-h_0)$. Their perpendicular components
+$\mathbf v=e_\parallel\mathbf d_\perp/(h_1-h_0)$. Their perpendicular components
 then have the form $\mathbf p'+u\mathbf v$ and
 $\mathbf q_\perp+u\mathbf e_\perp$, so equal radii give the quadratic
 \begin{equation}
@@ -2855,12 +2890,13 @@ radial vectors gives a candidate $s$; we retain angles in the proposed
 arc and take the earliest contact. Flat and persistently coplanar
 cases require planar or continuous-family tests.
 
-The Lean reference isolator additionally certifies the actual
-finite-primitive distance $d(s)$ without a nondegeneracy assumption.
-If every material offset has norm at most $R$, it proves the
-Lipschitz bound $|d(s)-d(t)|\le4R|\Theta|\,|s-t|$.
+For a fixed pair $r$, let $d(s)=d_r(\mathbf x(s))$ denote its distance
+along the full configuration path. The Lean reference isolator
+additionally certifies $d(s)$ without a nondegeneracy assumption.
+If every material offset has norm at most $\rho_{\max}$, it proves the
+Lipschitz bound $|d(s)-d(t)|\le4\rho_{\max}|\Theta|\,|s-t|$.
 An interval $[a,b]$ is certified clear when its midpoint distance
-exceeds $4R|\Theta|(b-a)/2$; otherwise it is subdivided.
+exceeds $4\rho_{\max}|\Theta|(b-a)/2$; otherwise it is subdivided.
 Unresolved leaves are retained, and the accepted step stops before
 their earliest left endpoint. This supplies an exact-real conservative
 reference certificate, including for tangent and degenerate contacts.
@@ -2902,9 +2938,12 @@ pairs in three dimensions, including rigid and deformable bodies.
   \draw[bluebox] (3.08,.23) rectangle (3.52,.67);
   \draw[bluebox,fill=blue!6] (2.43,2.03) rectangle (2.87,2.47);
   \draw[geom] (.6,2.25)--(3.3,.45);
-  \node[dot,label=left:$a$] at (.6,2.25) {};
-  \node[dot,label=below:$b$] at (3.3,.45) {};
-  \node[dot,label=above:$p$] at (2.65,2.25) {};
+  \node[dot] at (.6,2.25) {};
+  \node[dot] at (3.3,.45) {};
+  \node[dot] at (2.65,2.25) {};
+  \node[anchor=south,inner sep=1pt] at (.6,2.52) {$\mathbf x_a$};
+  \node[anchor=north,inner sep=1pt] at (3.3,.18) {$\mathbf x_b$};
+  \node[anchor=south,inner sep=1pt] at (2.65,2.52) {$\mathbf x_i$};
   % Supporting lines 2x+3y=9.05 and 2x+3y=10.95 (actual 9.05,10.95).
   \draw[support] (.82,2.47)--(3.82,.47);
   \draw[support] (1.68,2.53)--(4.18,.8633);
@@ -2920,39 +2959,37 @@ pairs in three dimensions, including rigid and deformable bodies.
 \end{scope}
 \begin{scope}[xshift=5.05cm]
   \path[use as bounding box] (-.20,-.87) rectangle (4.55,3.55);
-  % Current point and segment, with a pair still registered by larger boxes.
-  \draw[redbox] (.30,.15) rectangle (3.70,2.65);
-  \draw[bluebox] (2.35,1.75) rectangle (3.85,3.15);
+  % Current point and segment AABB determine the distance lower bound.
   \draw[black!55,thin] (.80,.45) rectangle (2.70,1.30);
   \draw[geom] (.80,1.30)--(2.70,.45);
   \node[dot] at (.80,1.30) {};
   \node[dot] at (2.70,.45) {};
-  \node[dot,label=above:$p$] at (3.10,2.45) {};
+  \node[dot,label=above:$\mathbf x_i$] at (3.10,2.45) {};
   \draw[<->,thick] (2.70,1.30)--(3.10,2.45) node[midway,right=2pt] {$d_A$};
-  \node[black!65] at (1.66,-.02) {$A_s$};
+  \node[black!65] at (1.75,.22) {$A_s$};
   \node at (1.05,3.10) {$d_A>\hat d$};
   \node[anchor=north] at (2.10,-.32) {\textbf{(b)} Barrier and Friction filtering};
 \end{scope}
 \begin{scope}[xshift=10.1cm]
   \path[use as bounding box] (-.20,-.87) rectangle (4.55,3.55);
-  \draw[redbox] (.30,.15) rectangle (3.70,2.65);
-  \draw[bluebox] (2.35,1.75) rectangle (3.85,3.15);
+  % Only the point moves: compare its swept AABB with the current segment AABB.
   \draw[black!55,thin] (.80,.45) rectangle (2.70,1.30);
   \draw[geom] (.80,1.30)--(2.70,.45);
   \node[dot] at (.80,1.30) {};
   \node[dot] at (2.70,.45) {};
-  \draw[blue!70!black,fill=blue!8] (2.65,1.90) rectangle (3.10,2.45);
+  \draw[violet!80!black,fill=violet!8] (2.65,1.90) rectangle (3.10,2.45);
   \draw[->,thick] (3.10,2.45)--(2.65,1.90);
-  \node[dot,label=above:$p$] at (3.10,2.45) {};
+  \node[dot,label=above:$\mathbf x_i$] at (3.10,2.45) {};
   \fill[white] (2.65,1.90) circle (1.7pt);
   \draw (2.65,1.90) circle (1.7pt);
-  \node[blue!70!black,anchor=west] at (3.17,2.13) {$S_p$};
-  \node[black!65] at (1.66,-.02) {$S_s$};
-  \node at (1.38,3.10) {$S_p\cap S_s=\emptyset$};
+  \node[anchor=east] at (2.54,1.90) {$\mathbf x_i+\Delta\mathbf x_i$};
+  \node[violet!80!black,anchor=west] at (3.17,2.13) {$S_i$};
+  \node[black!65] at (1.75,.22) {$S_s$};
+  \node at (1.38,3.10) {$S_i\cap S_s=\emptyset$};
   \node[anchor=north] at (2.10,-.32) {\textbf{(c)} CCD culling};
 \end{scope}
 \end{tikzpicture}
-\caption{Three levels of contact culling, illustrated using independent 2D point--segment examples (the analogue of vertex--triangle contact in 3D). (a) Although the point's blue box overlaps the segment's green box, the projection gap between the reachable convex hulls certifies separation until the next rebuild. (b) The distance $d_A$ between the current primitive AABBs exceeds the barrier activation distance; only the current barrier evaluation is skipped. (c) The swept AABBs of the proposed correction are disjoint, so CCD is unnecessary for that correction.}
+\caption{Three levels of contact culling, illustrated using independent 2D point--segment examples with vertex $i$ and segment $s=(a,b)$ (the analogue of vertex--triangle contact in 3D). (a) Although the vertex's blue box overlaps the segment's green box, the projection gap between the reachable convex hulls certifies separation until the next rebuild. (b) The distance $d_A$ between the current primitive AABBs exceeds the barrier activation distance; only the current barrier evaluation is skipped. (c) The purple swept AABB $S_i$ encloses the motion from $\mathbf x_i$ to $\mathbf x_i+\Delta\mathbf x_i$. It is disjoint from the gray AABB $S_s=A_s(\mathbf x)$ of the stationary segment, so CCD is unnecessary for that correction.}
 \Description{Three planar diagrams distinguishing whole-region
 convex-hull separation, current-configuration distance filtering,
 and swept-box separation for a proposed correction.}
@@ -3028,9 +3065,13 @@ projection direction stay fixed; see \texttt{convex\_\allowbreak{}hull\_\allowbr
 Pairs retained after convex hull culling may have zero barrier
 contribution at the current configuration. Let $A_p(\mathbf x)$
 be the AABB of primitive $p$ at its current positions (a single
-point for a vertex). We first use the distance between the
-current AABBs as a lower bound on the primitive distance. We
-additionally use the point--plane distance for a vertex--triangle
+point for a vertex). For a primitive pair $(p,q)$, the current
+AABB distance is the lower bound
+\[
+    d_A=\operatorname{dist}(A_p(\mathbf x),A_q(\mathbf x))
+    \leq d_{(p,q)}(\mathbf x).
+\]
+We additionally use the point--plane distance for a vertex--triangle
 pair or the supporting-line separation for an edge--edge pair
 when the corresponding normal is nonzero. These tests are
 configuration-specific and do not remove pairs from the incident
@@ -3076,37 +3117,51 @@ friction contribution only if its stored load is zero.
 
 \subsection{CCD Culling}
 
-For a proposed correction, let $S_i$ be an AABB enclosing
-the entire vertex trajectory $\mathbf x_i(\alpha)$,
-$\alpha\in[0,1]$. For linear trajectories, the two endpoints
-suffice to construct $S_i$, whereas for rigid rotations,
-we use the spherical-cap bounds associated with the
-proposed rotation arc. For a stationary vertex, $S_i$
-reduces to its current position. The swept AABB of
-primitive $p$ is then given by
+Let $\mathbf x$ be the configuration at the start of a proposed
+correction and $\mathbf x(\alpha)$ its path, with
+$\mathbf x(0)=\mathbf x$ and $\alpha\in[0,1]$.
+For each vertex $i$, let $S_i$ be an AABB enclosing
+$\{\mathbf x_i(\alpha):\alpha\in[0,1]\}$.
+For a linear correction $\Delta\mathbf x_i$,
+\[
+\begin{aligned}
+    \mathbf x_i(\alpha)&=\mathbf x_i+\alpha\Delta\mathbf x_i,\\
+    S_i&=\operatorname{AABB}
+    \{\mathbf x_i,\mathbf x_i+\Delta\mathbf x_i\}.
+\end{aligned}
+\]
+For rigid rotations, we instead use the spherical-cap bounds
+associated with the proposed rotation arc. For a stationary
+vertex, $S_i=\{\mathbf x_i\}$ is a degenerate AABB.
+The swept AABB of a primitive $p$ is
 \[
     S_p=\operatorname{AABB}\left(\bigcup_{i\in p}S_i\right).
 \]
-Disjoint swept boxes imply separation at every parameter.
-We may therefore skip the pair's CCD query when
-$S_p\cap S_q=\emptyset$~\cite{ericson2004collision}.
+For a primitive pair $(p,q)$, disjoint swept boxes imply
+separation at every parameter. We may therefore skip its CCD
+query when $S_p\cap S_q=\emptyset$~\cite{ericson2004collision}.
+In Figure~\ref{fig:contact_culling_layers}(c), these boxes are
+$S_i$ and $S_s$, with $S_s=A_s(\mathbf x)$ because segment $s$
+is stationary.
 
 \paragraph{Reuse of separation certificates.}
-For a single-moving-vertex correction $\Delta\mathbf x_i$,
-a point on the moving primitive with fixed barycentric weights
-moves by at most $\alpha\|\Delta\mathbf x_i\|$ at parameter
-$\alpha$. By the triangle inequality and minimization over
-primitive points,
+Suppose only vertex $i$ of primitive $p$ moves by the linear
+correction $\Delta\mathbf x_i$, while all other vertices of
+the pair $(p,q)$ remain fixed. A point on $p$ with fixed
+barycentric weights moves by at most
+$\alpha\|\Delta\mathbf x_i\|$. By the triangle inequality
+and minimization over primitive points,
 \[
     d_{(p,q)}(\mathbf x(\alpha))\geq
-    d_{(p,q)}(\mathbf x(0))-\alpha\|\Delta\mathbf x_i\|.
+    d_{(p,q)}(\mathbf x)-\alpha\|\Delta\mathbf x_i\|.
 \]
-Thus, a certified lower bound $D$ from the current configuration
-can also exclude collision along this correction if
-$D>\|\Delta\mathbf x_i\|$ (or
-$D>\|\Delta\mathbf x_i\|+\epsilon$ for positive clearance).
-This is another way to avoid CCD for sufficiently small
-corrections; only valid separation certificates may be reused.
+Thus, a certified current lower bound
+$D\leq d_{(p,q)}(\mathbf x)$, such as $d_A$, excludes collision
+along the correction if $D>\|\Delta\mathbf x_i\|$.
+For a prescribed CCD clearance $\epsilon_{\mathrm{ccd}}\geq0$,
+the sufficient condition is
+$D>\|\Delta\mathbf x_i\|+\epsilon_{\mathrm{ccd}}$.
+Only valid separation certificates may be reused.
 
 
 \section{Collision-Free Guarantee}
@@ -3118,33 +3173,35 @@ Let $\mathcal P=\mathcal P_{VT}\cup\mathcal P_{EE}$ be the finite set
 of admissible non-adjacent vertex--triangle and edge--edge pairs.
 Pairs internal to a rigid body are excluded. Volumetric objects use
 their boundary collision meshes, so the result does not test element
-inversion. For $p=(p_1,p_2)$, define
+inversion. Write
+$p(\mathbf x)=\operatorname{conv}\{\mathbf x_i:i\in p\}$
+for a primitive's current geometry. For a pair $r=(p,q)\in\mathcal P$, define
 \[
- d_p(\mathbf x)=\min_{\substack{\mathbf a\in p_1(\mathbf x)\\
-                               \mathbf b\in p_2(\mathbf x)}}
+ d_r(\mathbf x)=\min_{\substack{\mathbf a\in p(\mathbf x)\\
+                               \mathbf b\in q(\mathbf x)}}
                          \|\mathbf a-\mathbf b\|.
 \]
 Finite primitives are compact convex hulls of their vertices, so the
 minimum is attained. A configuration is collision-free when
-$d_p(\mathbf x)>0$ for every $p\in\mathcal P$. Each pair distance
+$d_r(\mathbf x)>0$ for every $r\in\mathcal P$. Each pair distance
 depends only on that pair's incident vertices.
 
 \subsection{Conservative pair registration}
 Fix blue boxes $B_i$ until the next rebuild and write
 $\mathcal Q_B=\{\mathbf x:\mathbf x_i\in B_i\ \forall i\}$.
-For a primitive $p_j$, let $R_{p_j}$ enclose the convex hull of its
-vertex boxes, using $R_{p_j}=B_i$ for a vertex. For $\hat d>0$,
+For a primitive $p$, let $R_p$ enclose the convex hull of its
+vertex boxes, using $R_p=B_i$ for a vertex $p=\{i\}$. For $\hat d>0$,
 the registered set is
 \[
- \mathcal R=\{(p_1,p_2)\in\mathcal P:
- R_{p_1}\cap(R_{p_2}\oplus[-\hat d,\hat d]^3)\ne\emptyset\}.
+ \mathcal R=\{(p,q)\in\mathcal P:
+ R_p\cap(R_q\oplus[-\hat d,\hat d]^3)\ne\emptyset\}.
 \]
 These are the blue--green VT and red--green EE overlap tests.
 
 \begin{lemma}[Completeness of pair registration]
 \label{lem:registration_complete}
-For every $\mathbf x\in\mathcal Q_B$ and $p\in\mathcal P$,
-$d_p(\mathbf x)\leq\hat d$ implies $p\in\mathcal R$.
+For every $\mathbf x\in\mathcal Q_B$ and $r\in\mathcal P$,
+$d_r(\mathbf x)\leq\hat d$ implies $r\in\mathcal R$.
 In particular, every colliding pair is registered.
 \end{lemma}
 
@@ -3155,8 +3212,8 @@ Let $\widetilde{\mathcal R}$ be the retained set after whole-region
 culling. Appendix~\ref{sec:culling_proof} shows that culling preserves
 the uniform completeness condition
 \begin{equation}
- \mathbf x\in\mathcal Q_B,\quad d_p(\mathbf x)\leq\hat d
- \quad\Longrightarrow\quad p\in\widetilde{\mathcal R}.
+ \mathbf x\in\mathcal Q_B,\quad d_r(\mathbf x)\leq\hat d
+ \quad\Longrightarrow\quad r\in\widetilde{\mathcal R}.
  \label{eq:uniform_completeness}
 \end{equation}
 Thus every unretained pair has distance greater than $\hat d$
@@ -3165,17 +3222,17 @@ not remove pairs from this retained set.
 
 \subsection{Safety of parallel updates}
 A block is one deformable vertex or all vertices of one rigid body.
-Let $\beta(i)$ be the block of vertex $i$ and $\mathcal B(p)$ the
-distinct blocks of pair $p$. The conflict coloring ensures
+Let $\beta(i)$ be the block of vertex $i$ and $\mathcal B(r)$ the
+distinct blocks of pair $r$. The conflict coloring ensures
 \begin{equation}
- |\mathcal B(p)\cap C|\leq1
- \qquad(p\in\widetilde{\mathcal R})
+ |\mathcal B(r)\cap C|\leq1
+ \qquad(r\in\widetilde{\mathcal R})
  \label{eq:one_block_per_pair}
 \end{equation}
-for every color $C$. Let $\mathbf X_C(\alpha)$ be the simultaneous
+for every color class $C\in\{\mathcal C_1,\ldots,\mathcal C_K\}$. Let $\mathbf X_C(\alpha)$ be the simultaneous
 accepted update of the blocks in $C$, starting at $\mathbf x$, with
-all other blocks fixed. Let $\mathbf X_b(\alpha)$ be the same path
-with only block $b$ moving and all other blocks held at $\mathbf x$.
+all other blocks fixed. Let $\mathbf X_u(\alpha)$ be the same path
+with only block $u\in V_B$ moving and all other blocks held at $\mathbf x$.
 For a deformable block, its path is the accepted vertex segment.
 For a rigid block, concatenate its translation and its subsequent
 rotation about the updated center of mass.
@@ -3187,9 +3244,9 @@ set satisfies Eq.~\eqref{eq:uniform_completeness}. Assume that:
 \begin{enumerate}[leftmargin=*,label=(\arabic*)]
 \item $\mathbf X_C(\alpha)$ remains box-valid for every
 $\alpha\in[0,1]$;
-\item for every updated block $b$ and retained pair $p$ incident to
-$b$, conservative CCD or certified separation gives
-$d_p(\mathbf X_b(\alpha))>0$ for every $\alpha\in[0,1]$;
+\item for every updated block $u$ and retained pair $r$ incident to
+$u$, conservative CCD or certified separation gives
+$d_r(\mathbf X_u(\alpha))>0$ for every $\alpha\in[0,1]$;
 \item the coloring satisfies Eq.~\eqref{eq:one_block_per_pair}.
 \end{enumerate}
 Then $\mathbf X_C(\alpha)$ is collision-free throughout the update.
