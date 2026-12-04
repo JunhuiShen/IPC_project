@@ -6,6 +6,10 @@
 
 % Submission ID assigned by the Linklings submission system.
 \acmSubmissionID{papers\_XXXX}
+% Submission year; a publication month has not been assigned.
+\acmYear{2027}
+\copyrightyear{2027}
+\acmMonth{0}
 
 % ------------------------------------------------
 % Packages (acmart already loads amsmath, amsthm, natbib, hyperref,
@@ -30,7 +34,7 @@
 % ------------------------------------------------
 \usepackage[normalem]{ulem}
 \newif\iftrackchanges
-\trackchangestrue
+\trackchangesfalse
 % \sout cannot strike through \cite, \shortcite or \ref directly, so
 % \removed boxes them first.
 \newcommand{\protectforsout}{%
@@ -92,7 +96,7 @@
 % ------------------------------------------------
 % Title and Authors (hidden while 'anonymous' is set)
 % ------------------------------------------------
-\title{Continuous Collision Detection Trust Regions for Cloth Simulation}
+\title{Continuous Collision Detection Trust Regions for Coupled Simulation}
 
 \author{Junhui Shen}
 \affiliation{%
@@ -184,7 +188,7 @@ on cloth and rigid-body scenarios.}
 \ccsdesc[500]{Computing methodologies~Physical simulation}
 \ccsdesc[500]{Computing methodologies~Collision detection}
 
-\keywords{cloth simulation, continuous collision detection, trust region, Gauss--Seidel, barrier potential}
+\keywords{cloth simulation, rigid body dynamics, continuous collision detection, trust region, Gauss--Seidel, barrier potential}
 
 % ----------------------------------------------
 % Teaser
@@ -395,32 +399,50 @@ bounds, and bodies remain exactly rigid. Our coloring guarantees that
 only one such move affects any registered pair at a time, so these
 single-motion queries suffice.}
 
-\section{Overview}
+\section{Deformable Dynamics}
 \label{sec:gs_ipc}
-We represent our thin elastic materials with triangle meshes.
-We use $\mathbf{x}^n\in\mathbb{R}^{3N_V}$ to denote the array of mesh vertex positions at time $t^n$ (where $N_V$ is the number of vertices in the mesh).
-$\mathbf{v}^n\in\mathbb{R}^{3N_V}$ represents the array of mesh vertex velocities.
+
+We first describe our solver for deformable materials
+and subsequently extend it to rigid bodies
+(Section~\ref{sec:rigid_solver}) and coupled
+rigid--deformable systems
+(Section~\ref{sec:unified_solver}).
+We represent our thin elastic materials with triangle
+meshes and volumetric elastic materials with
+tetrahedral meshes.
+We use $\mathbf{x}^n,\mathbf{v}^n\in\mathbb{R}^{3N_V}$
+to denote the arrays of mesh vertex positions and velocities
+at time $t^n$, respectively, where $N_V$ is the number
+of vertices.
 We use the notation $\mathbf{x}^n_i\in\mathbb{R}^3$ and $\mathbf{v}^n_i\in\mathbb{R}^3$ to represent the components corresponding to vertex $1\leq i \leq N_V$.
 Similarly we use $m_i$ to denote the mass of the vertex.
-Mesh edges $e=(v_a,v_b)$ and triangles $t=(v_a,v_b,v_c)$ are monitored for collision proximity.
-Here $1\leq v_a,v_b,v_c \leq N_V$ refer to the vertices in the edges and triangles.
-Lastly, we use $V=\left\{1,2,\hdots,N_V\right\}$ to denote the collection of all vertex indices.
+Mesh edges $e=(v_a,v_b)$ and triangles $t=(v_a,v_b,v_c)$
+are monitored for collision proximity.
+For volumetric materials, we only monitor the vertices,
+edges and triangles on the boundary of the tetrahedral mesh
+for collision.
+We use $\tau=(v_a,v_b,v_c,v_d)$ to denote a tetrahedral
+element.
+Here $1\leq v_a,v_b,v_c,v_d\leq N_V$ refer to the
+vertices in these mesh primitives.
+Lastly, we use $V=\left\{1,2,\ldots,N_V\right\}$ to denote the collection of all vertex indices.
 
 Our method is designed to solve the problem
 \begin{align}
 \xx^{n+1}=\underset{\yy\in\mathbb{R}^{3N_V}}{\argmin} \ \Phi(\yy), \
 \vv^{n+1}=\frac{\xx^{n+1}-\xx^n}{\Delta t}\label{eq:ipc}
 \end{align}
-where $\Phi(\yy)=\tfrac{1}{2}\,
-\|\mathbf{x}-\hat{\mathbf{x}}\|_{\mathbf{M}}^{2}
-+
-(\Delta t)^2\,PE(\mathbf{x})$ is the incremental potential \cite{ferguson2021ipc, li2020ipc} and $\hat{\mathbf{x}}=\mathbf{x}^n+\Delta t\,\mathbf{v}^n$ is the
+where $\Phi(\yy)=\tfrac{1}{2}
+\|\yy-\hat{\xx}\|_{\mathbf{M}}^2
++(\Delta t)^2 PE(\yy)$ is the incremental potential
+\cite{ferguson2021ipc,li2020ipc}
+and $\hat{\mathbf{x}}=\mathbf{x}^n+\Delta t\,\mathbf{v}^n$ is the
 inertial extrapolation with $\|\mathbf{v}\|_{\mathbf{M}}^{2}
 =\mathbf{v}^{\mathsf T}\mathbf{M}\mathbf{v}$ and
-$\mathbf{M}=\diag(m_1\mathbf{I}_3,\dots,m_N\mathbf{I}_3)$.
+$\mathbf{M}=\diag(m_1\mathbf{I}_3,\dots,m_{N_V}\mathbf{I}_3)$.
 The potential energy is a sum of the corotated elastic energy,
-bending energy, gravitational potential, collision barrier potential and pinning
-penalty respectively
+bending energy, gravitational potential, collision barrier
+potential, friction potential and pinning penalty, respectively,
 $PE(\yy)
 =
 PE^{\mathrm{e}}(\yy)
@@ -431,14 +453,30 @@ PE^{\mathrm{g}}(\yy)
 +
 PE^{\mathrm{bar}}(\yy)
 +
-PE^{\mathrm{pin}}(\yy)$.
-We refer the reader to Appendix~\ref{sec:energy_decomp},
-however we note that the barrier potential $PE^{\mathrm{bar}}(\yy)$ is only active when vertex--triangle and edge--edge pairs are within a characteristic distance $\hat{d}$.
+PE^{\mathrm{fric}}(\yy)
++
+PE^{\mathrm{pin}}(\yy).$
+We use the corotated elastic energy for both thin and
+volumetric elastic materials, whereas the bending energy
+is only used for thin elastic materials.
+For analytic rigid obstacles, we optionally include a
+signed-distance penalty.
+We follow the friction formulation of
+Chen et al.~\shortcite{chen2024vbd}, using the normal
+contact forces derived from our barrier potential.
+Appendix~\ref{sec:energy_decomp} defines these energy terms. In particular, the barrier potential
+$PE^{\mathrm{bar}}(\yy)$ is only active when admissible
+vertex--triangle and edge--edge pairs are within a
+characteristic distance $\hat{d}$.
 We solve this problem using nonlinear Gauss--Seidel \cite{chen2024vbd,chen2024xpbd}.
-We use $\gg_i=\frac{\partial \Phi}{\partial \yy_i}\in\mathbb{R}^3$ and $\HH_i=\frac{\partial^2 \Phi}{\partial \yy_i^2}\in\mathbb{R}^{3\times 3}$ to denote the vertex-wise gradient and Hessian respectively.
+We use $\mathbf{g}_i=\frac{\partial\Phi}{\partial\yy_i}
+\in\mathbb{R}^3$ and
+$\HH_{ii}=\frac{\partial^2\Phi}{\partial\yy_i^2}
+\in\mathbb{R}^{3\times3}$ to denote the vertex-wise
+gradient and diagonal Hessian block, respectively.
 With this convention, the Gauss--Seidel update is simply
 \begin{align}\label{eq:ngs}
-\xx_i^{n+1} \gets \xx_i^{n+1} - s_i \HH_i^{-1}\gg_i
+\xx_i^{n+1} \gets \xx_i^{n+1} - s_i \HH_{ii}^{-1}\mathbf{g}_i
 \end{align}
 where $s_i$ is a step size chosen from our CCD trust region technique (see Sections~\ref{sec:box_construction} and \ref{sec:pair_registration}).
 
@@ -452,6 +490,13 @@ single-moving-vertex property, so the guarantees of the sequential
 sweep carry over unchanged.}
 
 \section{Trust Regions} \label{sec:box_construction}
+
+
+We first construct trust regions for deformable vertices.
+The resulting box-based pair registration and contact
+culling procedures will also be used for rigid bodies
+and coupled rigid--deformable systems.
+
 The step size $s_i$ is chosen so that the update in Equation~\ref{eq:ngs} does not cause the vertex to leave an AABB and so that it does not violate a vertex--triangle or edge--edge CCD check (see Section~\ref{sec:pair_registration}).
 \added{We use three kinds of axis-aligned boxes, named by their colors
 in Figure~\ref{fig:boxes}: \emph{blue} boxes are per-vertex trust
@@ -467,12 +512,16 @@ candidate pairs.}
 As is typical with trust region techniques \cite{Nocedal2006NumericalOptimization}, we adjust the trust region by updating the center of the box $\mathbf{x}_i$ after a user-specified number of Gauss-Seidel iterations.
 We use $rebuild\_count$ to denote this frequency (see Algorithm~\ref{alg:gs_ipc}).
 We typically rebuild just once or twice per time step for efficiency.
-We choose the half-width adaptively based on displacement history
+We choose the half-width adaptively based on displacement
+history and the inertial displacement
 \begin{equation}
-  r_i = \operatorname{clamp} \, \!\bigl(
-    \eta\,\|\Delta\mathbf{x}_i^{\mathrm{prev}}\|,\;
-    r_{\min},\; r_{\max}
-  \bigr),
+  r_i = \operatorname{clamp}\!\left(
+    \eta\max\left(
+      \|\Delta\mathbf{x}_i^{\mathrm{prev}}\|,
+      \Delta t\|\mathbf{v}_i^n\|
+    \right),
+    r_{\min}, r_{\max}
+  \right).
   \label{eq:blue_radius}
 \end{equation}
 where $\Delta\mathbf{x}_i^{\mathrm{prev}}$ is the displacement of vertex~$i$ during the previous time step and $\eta=1.2$ is a temporal padding factor.
@@ -490,11 +539,16 @@ For each edge~$e=(v_a,v_b)$ and triangle~$t=(v_a,v_b,v_c)$, a
 red box is formed as the axis-aligned bounding box of the convex hull of
 its member blue boxes \added{(Figure~\ref{fig:boxes}(c), red)}
 \begin{equation}
-  R_e = \conv(B_{v_a} \cup B_{v_b}),
+  R_e=\operatorname{AABB}(B_{v_a}\cup B_{v_b}),
   \qquad
-  R_t = \conv(B_{v_a} \cup B_{v_b} \cup B_{v_c}).
+  R_t=\operatorname{AABB}
+    (B_{v_a}\cup B_{v_b}\cup B_{v_c}).
   \label{eq:red_box}
 \end{equation}
+For tetrahedral meshes, we construct blue boxes for all
+vertices, including interior vertices. However, red and
+green boxes are only constructed for the boundary edges
+and triangles involved in collision detection.
 Each red box is then inflated by the characteristic length of the barrier potential $\hat{d}$ to produce a green box \added{(Figure~\ref{fig:boxes}(c), green)}
 \begin{equation}
   G_e = R_e \oplus \hat{d},
@@ -525,14 +579,17 @@ These intersection tests are accelerated by constructing
 bounding volume hierarchies over the green triangle and green edge
 boxes, respectively.
 Pair registration is performed whenever vertex (blue) boxes are updated.
-Because each blue box encloses all positions its vertex can reach during the update in Equation~\eqref{eq:ngs}, and each
-green box conservatively encloses the $\hat{d}$-neighborhood of its
-primitive's reachable volume, every primitive pair that could come
-within distance~$\hat{d}$ during the Gauss-Seidel sweep is guaranteed to be
-registered.
+Because each blue box encloses all positions its vertex
+can reach until the next rebuild, and each green box
+conservatively encloses the $\hat{d}$-neighborhood of
+its primitive's reachable volume, every admissible
+primitive pair that could come within distance~$\hat{d}$
+before the next rebuild is guaranteed to be registered.
 Therefore, these registered pairs form a superset of all vertex--triangle and edge--edge pairs that will contribute to the barrier potential during the nonlinear Gauss-Seidel sweep obeying the trust regions.
 Furthermore, these pairs cover all possible edge--edge and vertex--triangle swept-volume interactions during the update.
 This means that as long as the initial guess for the Gauss-Seidel iteration was collision--free, any subsequent update using Equation~\eqref{eq:ngs} will remain collision--free as long as the step size $s_i$ is limited by a CCD check of all registered edge--edge and vertex--triangle pairs that contain the vertex.
+We use a safety factor $\gamma=0.9$ to stop before the
+first detected impact along the box-limited correction.
 Remarkably, since Equation~\eqref{eq:ngs} updates only one vertex at a
 time, each CCD query has only one moving vertex. Therefore, the
 coplanarity condition reduces to a linear equation rather than the
@@ -551,29 +608,123 @@ Formal details, including the linear CCD derivation and the collision-free invar
 We outline the entire process in Algorithm~\ref{alg:box_cons}.
 
 \begin{algorithm}[!ht]
-\caption{Box construction}
+\caption{Box construction and pair registration}
 \label{alg:box_cons}
 \begin{algorithmic}[1]
 \FOR{each vertex $i$}
-  \STATE $r_i \leftarrow \operatorname{clamp}(
-    \eta\,\|\Delta\mathbf{x}_i^{\mathrm{prev}}\|,\;
-    r_{\min},\; r_{\max})$
+  \STATE Compute $r_i$ using Eq.~\eqref{eq:blue_radius}
   \STATE \textcolor{blue!70!black}{Blue box:}\;
-    $B_i \leftarrow \operatorname{Box}(\mathbf{x}_i,\, r_i)$
+    $B_i \leftarrow \operatorname{Box}(\mathbf{x}_i,r_i)$
 \ENDFOR
 \STATE \textcolor{red!70!black}{Red boxes:}\;
-  $R_e \leftarrow \conv(\bigcup_{v \in e} B_v)$,\;
-  $R_t \leftarrow \conv(\bigcup_{v \in t} B_v)$
+  $R_e \leftarrow \operatorname{AABB}
+    (\bigcup_{v\in e} B_v)$,\;
+  $R_t \leftarrow \operatorname{AABB}
+    (\bigcup_{v\in t} B_v)$
 \STATE \textcolor{green!50!black}{Green boxes:}\;
   $G_e \leftarrow R_e \oplus \hat{d}$,\;
   $G_t \leftarrow R_t \oplus \hat{d}$
-\STATE Register pairs:\;
+\STATE Register admissible pairs:\;
   $(n,t)$ if $B_n \cap G_t \neq \emptyset$;\;
   $(e_1,e_2)$ if $R_{e_1} \cap G_{e_2} \neq \emptyset$
 \end{algorithmic}
 \end{algorithm}
 
-\section{Parallel Gauss--Seidel Solver}
+\subsection{Contact Culling}
+\label{sec:contact_culling}
+
+Although our registered pair set is conservative over
+the entire trust region, many of these pairs may not
+contribute to the barrier potential or require CCD
+during a particular Gauss--Seidel update.
+We employ three levels of culling that apply to both
+deformable and rigid body solvers.
+
+\paragraph{Convex hull culling.}
+The pair registration procedure in Algorithm~\ref{alg:box_cons} may conservatively register
+vertex--triangle and edge--edge pairs that cannot interact within the current trust regions. For each
+primitive $p$, consider the convex hull of its
+constituent blue boxes
+\begin{equation}
+    \mathcal H_p =
+    \conv\left(\bigcup_{i\in p} B_i\right).
+    \label{eq:reachable_hull}
+\end{equation}
+Since every point on a primitive is a convex
+combination of its vertices, $\mathcal H_p$ encloses
+all positions reachable by the primitive within
+the trust regions and is generally tighter than
+its red box $R_p$.
+
+Rather than explicitly constructing these convex
+hulls, we use a separating-axis test
+\cite{ericson2004collision} along the unit direction
+$\mathbf n$ connecting the closest points of a
+registered pair $(p,q)$ at the time of rebuilding.
+If this direction is undefined, we retain the pair.
+The projection interval of $\mathcal H_p$ is
+$[L_p,U_p]$, where
+\begin{equation}
+\begin{aligned}
+    L_p &=
+    \min_{i\in p}\min_{\mathbf z\in B_i}
+    \mathbf n^T\mathbf z,\\
+    U_p &=
+    \max_{i\in p}\max_{\mathbf z\in B_i}
+    \mathbf n^T\mathbf z.
+\end{aligned}
+\end{equation}
+If
+\begin{equation}
+    \max(L_p-U_q,L_q-U_p)>\hat d,
+    \label{eq:contact_pruning}
+\end{equation}
+the pair cannot contribute to the barrier potential
+or collide for any configuration within the current
+trust regions. We therefore remove such pairs from
+the incident contact lists until the next rebuild,
+while retaining the original conflict coloring.
+Since the blue boxes and separation direction remain
+fixed until the next rebuild, this certificate remains
+valid throughout the subsequent Gauss--Seidel iterations.
+Its validity depends only on the containment of vertices
+within their blue boxes and is therefore independent
+of their underlying kinematics.
+
+\paragraph{Barrier and friction filtering.}
+Even when a pair cannot be culled over the entire
+trust region, its barrier and friction potentials may be inactive
+at the current configuration. Before evaluating their
+gradients and Hessians, we compute the distance
+between the AABBs of the two primitives at their
+current positions. If this distance exceeds $\hat d$, the barrier
+and a friction term using the current barrier normal force vanish.
+A frozen friction term may be skipped only when its own stored normal
+force is zero; current separation does not cancel an earlier force.
+We further use the distance between a
+vertex and the supporting plane of a triangle, or
+between the supporting lines of two edges, as
+additional lower bounds on the primitive distance.
+Unlike convex hull culling, these tests do not remove
+pairs from the registered pair set.
+
+\paragraph{CCD culling.}
+Similarly, not all registered pairs require a CCD
+query during a Gauss--Seidel correction. Given a
+proposed correction, we construct swept AABBs of
+the corresponding primitives. For linear trajectories,
+the vertex swept boxes are determined by their
+initial and proposed positions. For rigid body
+rotations, the swept boxes are constructed using
+the spherical-cap bounds described in
+Section~\ref{sec:rigid_trust_regions}.
+If the swept AABBs of the two primitives do not
+intersect, the corresponding collision query is skipped.
+This test is performed for each proposed correction
+independently.
+Appendix~\ref{sec:culling_proof} states these criteria and their Lean references.
+
+\section{Parallel Deformable Gauss--Seidel Solver}
 \label{sec:solver}
 \removed{The Gauss-Seidel updates must be done in parallel to maximize efficiency.}
 \added{Sections~\ref{sec:gs_ipc} and~\ref{sec:box_construction} assumed
@@ -581,10 +732,17 @@ a sequential sweep. For efficiency, we update many vertices in parallel.}
 Two vertices $i$ and $j$ cannot be updated simultaneously if their local subproblems are coupled.
 We build an undirected conflict graph $G=(V,E)$ with $(i,j)\in E$ whenever $i$ and $j$ belong to the
 same elastic stencil, or a registered edge--edge or vertex--triangle pair involves both $i$ and $j$.
-The first condition captures coupling from the corotated elastic forces (triangle stencils) and the bending forces (hinge stencils consisting of the four vertices of each pair of adjacent triangles); the second captures couplings from the collision barrier forces and CCD checks.
+The first condition captures coupling from the corotated
+elastic forces (triangle stencils for thin elastic materials
+and tetrahedral stencils for volumetric elastic materials)
+and the bending forces (hinge stencils consisting of the
+four vertices of each pair of adjacent triangles);
+the second captures couplings from the collision barrier
+forces and CCD checks.
 We emphasize that restricting each vertex update to its blue AABB trust region (and registering pairs accordingly) is the key guarantee that all Gauss--Seidel couplings between vertices $i$ and $j$ are accounted for.
 We partition $V$ into independent color sets $\mathcal{C}_1,\dots,\mathcal{C}_K$ by greedy graph coloring of $G=(V,E)$ (see Figure~\ref{fig:coloring}).
-Within each color, no two vertices share a mesh triangle or a registered edge--edge or vertex--triangle pair.
+Within each color group, no two vertices share an elastic
+stencil or a registered edge--edge or vertex--triangle pair.
 Therefore every vertex in a given color can be updated via Equation~\eqref{eq:ngs} at the same time without race conditions.
 Furthermore, this guarantees that the CCD step size limitation (Section~\ref{sec:pair_registration}) is still done with only one moving vertex, avoiding the cubic solve (see Figure~\ref{fig:linear_ccd}).
 \added{Because no energy term or registered pair couples two vertices of
@@ -595,131 +753,1126 @@ parallel solver (Lemma~\ref{lem:color_update_safe} and
 Theorem~\ref{thm:collision_free_invariant}).} Algorithm~\ref{alg:gs_ipc} summarizes the complete parallel Gauss--Seidel time step
 procedure.
 
+
 \begin{algorithm}[!ht]
-\caption{Parallel CCD Trust Region Gauss--Seidel}
+\caption{Parallel Deformable CCD Trust Region Gauss--Seidel}
 \label{alg:gs_ipc}
 \begin{algorithmic}[1]
 
-\STATE Save positions: $\mathbf{x}_i^{\mathrm{start}} \leftarrow \mathbf{x}^{n+1}_i$
+\STATE Initialize $\mathbf x^{n+1}\leftarrow\mathbf x^n$,
+  or use a collision-filtered predictor
+\STATE Save positions:
+  $\mathbf{x}_i^{\mathrm{start}} \leftarrow \mathbf{x}^{n+1}_i$
 
-\FOR{$\ell = 1, \dots, N_{\mathrm{max}}$}
-  \IF{mod($\ell$,$rebuild\_count$)==0}
-  \STATE Rebuild boxes (Algorithm \ref{alg:box_cons})\;
-  \STATE Build conflict graph and color\;
+\FOR{$\ell = 1, \dots, N_{\max}$}
+  \IF{$\operatorname{mod}(\ell - 1,\mathrm{rebuild\_count})=0$}
+    \STATE Rebuild boxes and register pairs
+      (Algorithm~\ref{alg:box_cons})
+    \STATE Build conflict graph and color
+    \STATE Perform convex hull culling
+      (Eq.~\eqref{eq:contact_pruning})
   \ENDIF
   \STATE Let $\mathcal{C}_1,\dots,\mathcal{C}_K$ be the color sets
   \FOR{each color $k = 1, \dots, K$}
     \FOR{each vertex $i \in \mathcal{C}_k$ \textbf{(in parallel)}}
-      \STATE Compute
-      $\mathbf{H}_{ii}\,\boldsymbol{\delta}_i
-      = -\mathbf{g}_{i}$
+      \STATE Compute $\mathbf{g}_i$ and $\mathbf{H}_{ii}$ using barrier and friction filtering
+      \STATE Solve
+        $\boldsymbol{\delta}_i=-\HH_{ii}^{-1}\mathbf{g}_i$.
       \STATE Clamp $s_i$ so that
       $\mathbf{x}^{n+1}_i + s_i\boldsymbol{\delta}_i$
       is in \textcolor{blue!70!black}{blue box}~$B_i$
-      \STATE Clamp $s_i$ based on single-moving-vertex CCD step (based on transition from $\mathbf{x}^{n+1}_i$ to $\mathbf{x}^{n+1}_i + s_i\boldsymbol{\delta}_i$)
+      \STATE Clamp $s_i$ based on single-moving-vertex CCD step (based on transition from $\mathbf{x}^{n+1}_i$ to $\mathbf{x}^{n+1}_i + s_i\boldsymbol{\delta}_i$) with swept AABB culling
+      \STATE $\mathbf{x}^{n+1}_i\leftarrow
+        \mathbf{x}^{n+1}_i+s_i\boldsymbol{\delta}_i$
     \ENDFOR
   \ENDFOR
 \ENDFOR
 
 \STATE Update displacement history for blue box sizing:\;
   $\Delta\mathbf{x}_i^{\mathrm{prev}} \leftarrow
-  \mathbf{x}^{n+1}_i - \mathbf{x}_i^{\mathrm{start}}$.
+  \mathbf{x}^{n+1}_i-\mathbf{x}_i^{\mathrm{start}}$
+\STATE Update velocities using Eq.~\eqref{eq:ipc}
 \end{algorithmic}
 \end{algorithm}
 
-\section{Results}
-We evaluate our method with three representative cloth simulation scenarios: twisting cloth (see Figure~\ref{fig:twist}), two-cylinder twist (see Figure~\ref{fig:teaser}) and cylinder wrap (see Figure~\ref{fig:cylwrap}).
-These exhibit extreme self-collision and cloth-obstacle contact.
-All simulations produce movies consisting of 30 frames per second.
-We use substeps to indicate time steps taken between frames $\Delta t=\frac{1}{30 \ \textrm{substeps}}$.
-We used 10 Gauss--Seidel iterations per substep in all examples ($N_{max}=10$ in Algorithm~\ref{alg:gs_ipc}).
-All experiments were performed on an AMD EPYC 9554P 64-core processor (3.76\,GHz max boost) and 377\,GB RAM, running Ubuntu 22.04 with 64 threads.
 
-We use the same cloth constitutive materials in all examples: Young's modulus $E=115,000$\,Pa, Poisson's ratio $\nu=0.25$,
-density $\rho=900$\,kg/m$^3$, thickness $h=0.001$\,m, bending stiffness $k_B=0.009$\,J, barrier distance $\hat{d}=0.005$\,m, and barrier stiffness $\kappa_{\mathrm{bar}}=100$\,N/m.
-Parameters that vary across scenes are listed in
-Table~\ref{tab:params}; runtime statistics are reported in
-Table~\ref{tab:perf} and Table~\ref{tab:speedup}.
-Note that in the three examples we observe speedups of $10.43\times$, $25.10\times$ and $20.86\times$ respectively over Chen et al. \shortcite{chen2025ogc}.
-We note that Chen et al. \shortcite{chen2025ogc} produced low-quality/unconverged results when run with our substep counts (5,3 and 5 respectively, see Table~\ref{tab:params}) and $N_{max}=10$.
-We had to increase to 15, 12 and 18 substeps (keeping $N_{max}=10$) to produce the same quality.
-In Table~\ref{tab:speedup} we isolate the source of our acceleration by running with the AABB trust regions (Section~\ref{sec:box_construction}) but without CCD step limitation (Section~\ref{sec:pair_registration}).
-Instead of CCD, we use the conservative geometric proximity limiting of Chen et al. \shortcite{chen2025ogc} after the AABB limit.
-Note that in this case we see speedups of $2.43\times$, $1.93\times$ and $2.44\times$ respectively.
-This illustrates the advantage of using the AABBs to register conservative collision pairs.
-Without this, pairs must be determined every Gauss--Seidel iteration or they will be stale.
+
+
+
+\section{Rigid Body Solver}
+\label{sec:rigid_solver}
+
+We extend our CCD trust region technique to rigid bodies.
+Unlike deformable materials, where each vertex is an
+independent degree of freedom, the positions of all vertices
+belonging to a rigid body are determined by its center of mass
+and orientation. We perform translational and rotational
+corrections separately during the nonlinear Gauss--Seidel
+iteration, allowing us to construct conservative blue boxes
+and simplify the corresponding CCD queries.
+
+\subsection{Rigid Body Dynamics}
+\label{sec:rigid_dynamics}
+
+Let $\mathbf{c}_b^n\in\mathbb{R}^3$,
+$q_b^n\in\mathbb{R}^4$ with $\|q_b^n\|=1$,
+$\mathbf{v}_b^n\in\mathbb{R}^3$, and
+$\boldsymbol{\omega}_b^n\in\mathbb{R}^3$
+denote the center of mass, unit orientation quaternion,
+translational velocity, and angular velocity of rigid
+body $b$ at time $t^n$, respectively.
+We use the center of mass $\mathbf{c}_b$ and angular
+velocity $\boldsymbol{\omega}_b$ as the six independent
+degrees of freedom during the nonlinear solve.
+The orientation and world-space vertex positions are
+given by
+\begin{align}
+    q_b(\boldsymbol{\omega}_b)
+    &=
+    \exp\left(\frac{\Delta t}{2}
+    (0,\boldsymbol{\omega}_b)\right)q_b^n,
+    \label{eq:rigid_quaternion}\\
+    \mathbf{x}_i
+    &=
+    \mathbf{c}_b+R(q_b)\mathbf{X}_i,
+    \label{eq:rigid_position}
+\end{align}
+where $\mathbf{X}_i$ is the material-space position of
+vertex $i$ relative to the center of mass.
+
+Analogous to Eq.~\eqref{eq:ipc}, we formulate rigid body
+dynamics using an incremental potential
+\cite{ferguson2021ipc,li2020ipc},
+\begin{equation}
+    \Phi_{\mathrm{rigid}}
+    =
+    \sum_b\Phi_b^{\mathrm{in}}
+    +(\Delta t)^2 PE_{\mathrm{rigid}}(\mathbf{x}),
+    \label{eq:rigid_potential}
+\end{equation}
+where
+\begin{equation}
+    \Phi_b^{\mathrm{in}}
+    =
+    \frac{m_b}{2}
+    \|\mathbf{c}_b-\hat{\mathbf{c}}_b\|^2
+    +\frac{1}{2}\tr(D_bS_bD_b^T).
+    \label{eq:rigid_inertia}
+\end{equation}
+Here $\hat{\mathbf{c}}_b$ is the inertial extrapolation of
+the center of mass, $D_b=R(q_b)-\hat R_b$, where $\hat R_b$
+is the rotational inertial predictor, and
+$S_b=\sum_{i\in b}m_i\mathbf{X}_i\mathbf{X}_i^T$ is the
+material-space second moment matrix.
+The potential energy $PE_{\mathrm{rigid}}$ includes the
+gravitational, collision barrier and friction potentials.
+We use the same barrier potential as in the deformable
+solver, excluding collision pairs internal to a rigid body.
+Appendix~\ref{sec:supp_rigid_dynamics} derives the incremental
+potential, rotational inertial predictor, and their derivatives.
+
+Rather than solving a coupled $6\times6$ Newton system,
+we perform two successive $3\times3$ solves,
+\begin{align}
+    \mathbf{H}_{cc}\boldsymbol{\delta}_c
+    &=-\mathbf{g}_c,
+    \label{eq:rigid_translation_update}\\
+    \mathbf{H}_{\omega\omega}\boldsymbol{\delta}_\omega
+    &=-\mathbf{g}_\omega.
+    \label{eq:rigid_rotation_update}
+\end{align}
+The rotational correction is computed after applying the
+CCD-limited translational correction.
+This splitting is particularly advantageous for CCD:
+during translation, all vertices undergo the same linear
+displacement, whereas during rotation, they follow circular
+trajectories about a common axis.
+
+
+\subsection{Rigid Body Trust Regions}
+\label{sec:rigid_trust_regions}
+
+As in the deformable case, we construct a blue box for
+each rigid body vertex. However, rather than constraining
+individual vertices directly, we constrain the translation
+and rotation of the rigid body.
+
+Let $\bar{\mathbf{c}}_b$ and $\bar q_b$ denote the center
+of mass and orientation at the time of rebuilding.
+We restrict the center of mass to an axis-aligned cube
+and the orientation to an angular neighborhood,
+\begin{align}
+    \mathbf{c}_b
+    &\in \bar{\mathbf{c}}_b+[-r_b,r_b]^3,
+    \label{eq:rigid_com_box}\\
+    2\arccos(|\bar q_b^Tq_b|)
+    &\leq\vartheta_b.
+    \label{eq:angular_trust_region}
+\end{align}
+Analogous to Eq.~\eqref{eq:blue_radius}, the translational
+and angular radii are chosen adaptively based on the
+previous displacements and inertial motion.
+Appendix~\ref{sec:supp_rigid_trust_regions} defines these radii.
+
+\paragraph{Blue box construction.}
+Let $\rho_i=\|\mathbf{X}_i\|$ denote the distance of
+vertex $i$ from the center of mass and let
+$\mathbf{u}_i=R(\bar q_b)\mathbf{X}_i/\rho_i$ denote
+its unit radial direction for $\rho_i>0$.
+The angular trust region restricts the position of
+vertex $i$ relative to the center of mass to a spherical cap
+\begin{equation}
+    \mathcal S_i=
+    \left\{
+        \rho_i\mathbf{u}:
+        \|\mathbf{u}\|=1,\;
+        \mathbf{u}_i^T\mathbf{u}\geq\cos\vartheta_b
+    \right\}.
+    \label{eq:spherical_cap}
+\end{equation}
+Let $L_k$ and $U_k$ denote the lower and upper bounds
+of coordinate $k$ of the corresponding unit spherical cap.
+Combining the rotational bounds with the translational
+trust region gives the blue box
+\begin{equation}
+    B_i=
+    \prod_{k=1}^3
+    \left[
+        \bar c_{bk}+\rho_iL_k-r_b,\,
+        \bar c_{bk}+\rho_iU_k+r_b
+    \right].
+    \label{eq:rigid_blue_box}
+\end{equation}
+Figure~\ref{fig:rigid_trust_region} illustrates this
+construction in 2D.
+For $\rho_i=0$, the blue box is simply the center-of-mass
+trust region.
+The coordinate extrema of the spherical cap can be
+computed analytically (Appendix~\ref{sec:supp_rigid_trust_regions}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1.03cm,y=1.03cm,font=\footnotesize,
+  bluebox/.style={draw=blue!70!black,thick},
+  rotbox/.style={draw=black!55,dashed,thin},
+  vertex/.style={circle,fill=black,inner sep=1.4pt},
+  radial/.style={draw=black!65,thin}]
+% A planar analogue of the spherical cap: radius 2.15, reference
+% direction 30 degrees, angular half-width 35 degrees.
+\def\rad{2.15}
+\def\ang{30}
+\def\half{35}
+\def\pad{.28}
+\pgfmathsetmacro{\amin}{\ang-\half}
+\pgfmathsetmacro{\amax}{\ang+\half}
+\pgfmathsetmacro{\xminrot}{\rad*cos(\amax)}
+\pgfmathsetmacro{\xmaxrot}{\rad}
+\pgfmathsetmacro{\yminrot}{\rad*sin(\amin)}
+\pgfmathsetmacro{\ymaxrot}{\rad*sin(\amax)}
+% (a) The rotational reachable region, with COM fixed.
+\begin{scope}
+  \coordinate (c) at (0,0);
+  \coordinate (v) at (\ang:\rad);
+  \draw[rotbox] (\xminrot,\yminrot) rectangle (\xmaxrot,\ymaxrot);
+  \draw[black!60,thin,fill=black!3] (-.48,.64)--(v)--(-.48,-.64)--cycle;
+  \draw[radial,dashed] (c)--(\amin:\rad);
+  \draw[radial,dashed] (c)--(\amax:\rad);
+  \draw[black,thin] (c)--(v) node[pos=.73,below,sloped] {$\rho_i$};
+  \draw[blue!70!black,very thick] (\amin:\rad)
+      arc[start angle=\amin,end angle=\amax,radius=\rad];
+  \draw[black,thin] (\amin:.62) arc[start angle=\amin,end angle=\ang,radius=.62];
+  \node at (12:1.02) {$\vartheta_b$};
+  \draw[black,thin] (\ang:.62) arc[start angle=\ang,end angle=\amax,radius=.62];
+  \node at (49:.97) {$\vartheta_b$};
+  \node[vertex,label=below left:$\bar{\mathbf c}_b$] at (c) {};
+  \node[vertex,label=above right:$\bar{\mathbf x}_i$] at (v) {};
+  \node[blue!70!black,anchor=south east,inner sep=1pt] at (\xminrot,\ymaxrot) {$\mathcal S_i$};
+  \node[anchor=north] at (.9,-.91) {\textbf{(a)} Angular bound};
+\end{scope}
+% (b) Minkowski addition of the rotational box and the COM cube.
+\begin{scope}[xshift=3.85cm]
+  \coordinate (c2) at (0,0);
+  \coordinate (v2) at (\ang:\rad);
+  \draw[bluebox,fill=blue!4]
+      ({\xminrot-\pad},{\yminrot-\pad}) rectangle
+      ({\xmaxrot+\pad},{\ymaxrot+\pad});
+  \draw[rotbox] (\xminrot,\yminrot) rectangle (\xmaxrot,\ymaxrot);
+  \draw[radial,dashed] (c2)--(\amin:\rad);
+  \draw[radial,dashed] (c2)--(\amax:\rad);
+  \draw[radial] (c2)--(v2);
+  \draw[blue!70!black,thick] (\amin:\rad)
+      arc[start angle=\amin,end angle=\amax,radius=\rad];
+  \draw[bluebox,fill=blue!8] (-\pad,-\pad) rectangle (\pad,\pad);
+  \node[vertex] at (c2) {};
+  \node[anchor=north east,inner sep=1pt] at (-\pad,-\pad) {$\bar{\mathbf c}_b$};
+  \draw[<->,thin] (0,-.48)--(\pad,-.48) node[midway,below=1pt] {$r_b$};
+  \draw[black!55,thin] (0,-\pad)--(0,-.51) (\pad,-\pad)--(\pad,-.51);
+  \node[vertex] at (v2) {};
+  \node[blue!70!black,anchor=south] at ({.5*(\xminrot+\xmaxrot)},{\ymaxrot+\pad}) {$B_i$};
+  \node[anchor=north] at (1.05,-.91) {\textbf{(b)} Vertex blue box};
+\end{scope}
+\end{tikzpicture}
+\caption{Rigid body trust region construction, illustrated in 2D.
+\textbf{(a)} With the center of mass fixed at $\bar{\mathbf c}_b$,
+the angular trust region bounds the motion of vertex $i$ to a circular
+arc (the analogue of the spherical cap $\mathcal S_i$ in 3D).
+The dashed rectangle bounds this rotational motion.
+\textbf{(b)} Expanding the rotational bounding box by the
+center-of-mass trust-region half-width $r_b$ in each coordinate
+direction yields the vertex blue box $B_i$, which conservatively
+contains all vertex positions allowed by both trust regions.}
+\Description{Two planar diagrams showing a rigid vertex's angular
+reachable arc and its bounding box expanded by the center-of-mass box.}
+\label{fig:rigid_trust_region}
+\end{figure}
+
+Once the blue boxes have been constructed, the red and
+green box construction, pair registration, and convex
+hull culling procedures described in
+Section~\ref{sec:box_construction} apply directly.
+
+\paragraph{Trust region step size limitation.}
+We restrict the translational correction to remain inside
+the center-of-mass box.
+For the rotational correction, we construct the quaternion
+arc from the current orientation $q_b$ to the proposed
+orientation
+$q_b^*=q_b(\boldsymbol{\omega}_b+
+\boldsymbol{\delta}_\omega)$.
+We truncate this arc at its first exit from the angular
+trust region in Eq.~\eqref{eq:angular_trust_region}.
+This ensures that the entire rotational trajectory,
+rather than just its endpoint, remains within the trust
+region. Appendix~\ref{sec:supp_rigid_trust_regions} gives the
+analytical first-exit calculation.
+
+
+\subsection{Rigid Body CCD}
+\label{sec:rigid_ccd}
+
+As in the deformable solver, our coloring guarantees
+that at most one rigid body participating in a registered
+collision pair is updated at a time.
+Since we perform translational and rotational corrections
+separately, we consider their CCD queries independently.
+
+\paragraph{Translational CCD}
+During translation, all vertices of the moving rigid body
+undergo the same linear displacement.
+By considering the relative motion of the two primitives,
+the vertex--triangle and edge--edge coplanarity conditions
+reduce to linear equations.
+We therefore use the linear CCD queries described in
+Section~\ref{sec:pair_registration}.
+
+\paragraph{Rotational CCD}
+\textcolor{red}{This is from Codex, but need a careful check}\par
+With the center of mass fixed, each moving vertex follows a circular
+arc. Vertex--triangle queries reduce to a sinusoidal plane equation;
+edge--edge queries match axial heights and radial distances, yielding
+a quadratic in a segment parameter. We retain candidates within the
+proposed angular interval and the finite primitives, then take the
+earliest contact. Coplanar cases use lower-dimensional tests; an
+unresolved query requires a conservative bound.
+Appendix~\ref{sec:supp_rigid_ccd} gives the essential equations.
+
+\paragraph{CCD step size limitation.}
+We limit each trust-region-limited correction using
+the earliest impact over its incident registered pairs,
+as in the deformable solver.
+For rotational corrections, the CCD step size scales the
+relative rotation angle rather than the world-space vertex
+displacements.
+We also use the three levels of contact culling described
+in Section~\ref{sec:contact_culling}, constructing swept
+AABBs for rotational trajectories using spherical-cap
+bounds.
+
+
+\subsection{Parallel Rigid Body Gauss--Seidel Solver}
+\label{sec:parallel_rigid_solver}
+
+Similar to the deformable solver described in
+Section~\ref{sec:solver}, we construct an undirected
+conflict graph $G_R=(V_R,E_R)$, where $V_R$ is the set
+of rigid bodies and $(a,b)\in E_R$ whenever a registered
+vertex--triangle or edge--edge pair involves both rigid
+bodies $a$ and $b$.
+
+We partition $V_R$ into independent color sets
+$\mathcal{C}_1,\dots,\mathcal{C}_K$ by greedy graph
+coloring. Within each color group, no two rigid bodies
+participate in the same registered collision pair.
+Consequently, both the translational and rotational
+corrections of rigid bodies in the same color can be
+performed independently and in parallel.
+Algorithm~\ref{alg:rigid_gs} summarizes the complete
+parallel rigid body Gauss--Seidel solve.
+
+\begin{algorithm}[!ht]
+\caption{Parallel Rigid Body CCD Trust Region Gauss--Seidel}
+\label{alg:rigid_gs}
+\begin{algorithmic}[1]
+\STATE Construct inertial predictors; initialize at the previous
+  collision-free configuration or a collision-filtered predictor
+\FOR{$\ell=1,\dots,N_{\max}$}
+  \IF{$\operatorname{mod}
+      (\ell-1,\mathrm{rebuild\_count})=0$}
+    \STATE Construct translational and angular trust regions
+    \STATE Construct \textcolor{blue!70!black}{blue boxes}
+      using Eq.~\eqref{eq:rigid_blue_box}
+    \STATE Construct \textcolor{red!70!black}{red boxes}
+      and \textcolor{green!50!black}{green boxes}; register pairs
+    \STATE Build rigid body conflict graph and color
+    \STATE Perform convex hull culling
+      (Eq.~\eqref{eq:contact_pruning})
+  \ENDIF
+  \STATE Let $\mathcal{C}_1,\dots,\mathcal{C}_K$ be the color sets
+  \FOR{each color $k=1,\dots,K$}
+    \FOR{each rigid body $b\in\mathcal{C}_k$
+         \textbf{(in parallel)}}
+      \STATE Compute $\mathbf g_c$ and $\mathbf H_{cc}$
+        using barrier and friction filtering
+      \STATE Solve
+        $\mathbf H_{cc}\boldsymbol{\delta}_c=-\mathbf g_c$
+      \STATE Clamp the proposed center of mass to its box:
+        $\Delta\mathbf c_b\leftarrow
+        \operatorname{clip}(\mathbf c_b+\boldsymbol{\delta}_c)
+        -\mathbf c_b$
+      \STATE Compute $s_c$ using linear CCD
+        with swept AABB culling
+      \STATE $\mathbf c_b\leftarrow
+        \mathbf c_b+s_c\Delta\mathbf c_b$
+      \STATE Update vertex positions using
+        Eq.~\eqref{eq:rigid_position}
+      \STATE Compute $\mathbf g_\omega$ and
+        $\mathbf H_{\omega\omega}$
+        using barrier and friction filtering
+      \STATE Solve
+        $\mathbf H_{\omega\omega}\boldsymbol{\delta}_\omega
+        =-\mathbf g_\omega$
+      \STATE Compute proposed orientation
+        $q_b^*\leftarrow
+        q_b(\boldsymbol{\omega}_b+\boldsymbol{\delta}_\omega)$
+      \STATE Construct and limit the rotation arc $q(s)$,
+        $s\in[0,1]$, by the angular trust region
+      \STATE Compute $s_\omega$ using rotational CCD
+        with swept AABB culling
+      \STATE $q_b\leftarrow q(s_\omega)$
+      \STATE Recover $\boldsymbol{\omega}_b$ from $q_b$ using the quaternion logarithm (Appendix~\ref{sec:supp_rigid_trust_regions})
+      \STATE Update vertex positions using
+        Eq.~\eqref{eq:rigid_position}
+    \ENDFOR
+  \ENDFOR
+\ENDFOR
+\STATE Update translational velocities:
+  $\mathbf v_b^{n+1}\leftarrow
+  (\mathbf c_b-\mathbf c_b^n)/\Delta t$
+\STATE Update translational and angular displacement histories
+\end{algorithmic}
+\end{algorithm}
+
+The collision-free guarantee of the deformable solver
+extends directly to rigid bodies.
+The blue boxes ensure conservative pair registration,
+while the coloring ensures that each CCD query involves
+at most one moving rigid body.
+Since both translational and rotational corrections are
+limited by their corresponding trust regions and CCD,
+each color update preserves collision freedom under
+conservative motion bounds and CCD.
+Appendix~\ref{sec:collision_free_guarantee} states the invariant and its Lean reference.
+
+\section{Unified Solver}
+\label{sec:unified_solver}
+
+The deformable and rigid body solvers described in
+Sections~\ref{sec:solver} and~\ref{sec:rigid_solver}
+share the same collision barrier potential, spatial trust
+region structure, and pair registration procedure.
+We combine the two solvers to simulate coupled systems
+consisting of thin elastic materials, volumetric elastic
+materials, and rigid bodies.
+
+\paragraph{Unified incremental potential.}
+Let $V_D$ denote the set of deformable vertices and
+$V_R$ denote the set of rigid bodies.
+We collect the independent degrees of freedom of the
+coupled system into
+\begin{equation}
+    \mathbf z=
+    \left(
+        \{\mathbf{x}_i\}_{i\in V_D},
+        \{\mathbf{c}_b,\boldsymbol{\omega}_b\}_{b\in V_R}
+    \right).
+\end{equation}
+The unified incremental potential is given by
+\begin{equation}
+    \Phi(\mathbf z)
+    =
+    \frac{1}{2}\sum_{i\in V_D}
+    m_i\|\mathbf{x}_i-\hat{\mathbf{x}}_i\|^2
+    +\sum_{b\in V_R}\Phi_b^{\mathrm{in}}
+    +(\Delta t)^2 PE(\mathbf{x}(\mathbf z)),
+    \label{eq:unified_potential}
+\end{equation}
+where $\Phi_b^{\mathrm{in}}$ is defined in
+Eq.~\eqref{eq:rigid_inertia} and $\mathbf{x}(\mathbf z)$
+denotes the world-space positions of all vertices.
+The collision barrier and friction potentials account for
+deformable--deformable, rigid--rigid, and
+rigid--deformable interactions.
+
+\paragraph{Unified trust regions.}
+We construct blue boxes for deformable vertices as
+described in Section~\ref{sec:box_construction} and
+for rigid body vertices as described in
+Section~\ref{sec:rigid_trust_regions}.
+Although the underlying vertex trajectories are
+different, both are confined to their respective
+blue boxes. Consequently, the red and green box
+construction, pair registration, and convex hull
+culling procedures are identical for all types
+of materials.
+
+\paragraph{Block coloring.}
+We combine the deformable vertex coloring and rigid body
+coloring into a coloring of blocks.
+Each deformable vertex constitutes an independent
+block, whereas all vertices belonging
+to the same rigid body constitute a single block.
+
+Let $\beta(i)$ denote the block associated
+with vertex $i$. We construct an undirected conflict
+graph $G=(V_B,E_B)$, where $V_B$ is the set of
+blocks. Two distinct blocks $\beta(i)$
+and $\beta(j)$ are connected whenever vertices $i$
+and $j$ belong to the same elastic stencil or
+participate in the same registered vertex--triangle
+or edge--edge pair.
+
+As before, we partition $V_B$ into independent color
+sets $\mathcal{C}_1,\dots,\mathcal{C}_K$ by greedy
+graph coloring. Within each color group, no two
+distinct blocks participate in the
+same elastic stencil or registered collision pair.
+Therefore, deformable vertices and rigid bodies
+belonging to the same color can be updated in parallel.
+
+\paragraph{Coupled Gauss--Seidel updates.}
+For each block, we perform either the
+deformable vertex correction described in
+Section~\ref{sec:solver} or the successive translational
+and rotational corrections described in
+Section~\ref{sec:parallel_rigid_solver}.
+
+Notably, no additional CCD formulation is required
+for rigid--deformable interactions.
+When a deformable vertex is updated, the interacting
+rigid primitive remains stationary, and we use
+single-moving-vertex CCD. Conversely, when a rigid
+body is updated, the interacting deformable primitive
+remains stationary, and we use the translational
+and rotational CCD queries described in
+Section~\ref{sec:rigid_ccd}.
+Algorithm~\ref{alg:unified_gs} summarizes the unified
+Gauss--Seidel solve.
+
+\begin{algorithm}[!ht]
+\caption{Unified CCD Trust Region Gauss--Seidel}
+\label{alg:unified_gs}
+\begin{algorithmic}[1]
+\STATE Construct inertial predictors; initialize at the previous
+  collision-free configuration or a collision-filtered predictor
+\FOR{$\ell=1,\dots,N_{\max}$}
+  \IF{$\operatorname{mod}
+      (\ell-1,\mathrm{rebuild\_count})=0$}
+    \STATE Construct deformable and rigid body
+      \textcolor{blue!70!black}{blue boxes}
+    \STATE Construct \textcolor{red!70!black}{red boxes}
+      and \textcolor{green!50!black}{green boxes}; register pairs
+    \STATE Build block conflict graph and color
+    \STATE Perform convex hull culling
+  \ENDIF
+  \FOR{each color $k=1,\dots,K$}
+    \FOR{each block in $\mathcal{C}_k$
+         \textbf{(in parallel)}}
+      \IF{deformable vertex}
+        \STATE Perform local vertex correction
+          (Section~\ref{sec:solver})
+      \ELSE
+        \STATE Perform successive translational and
+          rotational corrections
+          (Section~\ref{sec:parallel_rigid_solver})
+      \ENDIF
+    \ENDFOR
+  \ENDFOR
+\ENDFOR
+\STATE Update velocities and displacement histories
+\end{algorithmic}
+\end{algorithm}
+
+The collision-free guarantee of the individual solvers
+extends directly to the unified solver. The blue boxes
+ensure conservative pair registration, while the block
+coloring guarantees that each registered collision pair
+involves at most one moving block during
+a color update. Together with conservative CCD step size
+limitation, these properties preserve collision freedom
+throughout the coupled Gauss--Seidel solve.
+Appendix~\ref{sec:collision_free_guarantee} states the invariant and its Lean reference.
+
+\paragraph{AI-assisted formalization.}
+AI tools assisted with drafting and revising the Lean definitions,
+theorem statements, and proof scripts for the rotational CCD and rigid
+energy results, and with diagnosing proof-checking errors. The reported
+declarations were compiled with the pinned Lean and Mathlib versions
+and audited for proof holes and unapproved axioms using the supplied
+checking script. The authors reviewed their mathematical interpretation
+and correspondence to the manuscript.
+
+\section{Results}
+
+We evaluate our method with fourteen representative
+simulation scenarios involving thin elastic materials,
+volumetric elastic materials, and rigid bodies.
+These exhibit extreme self-collision, multilayer contact,
+interlocking rigid body contact, and coupled
+rigid--deformable interactions.
+All simulations produce movies consisting of 30 frames
+per second.
+We use substeps to indicate time steps taken between
+frames, with $\Delta t=1/(30N_{\mathrm{sub}})$, where
+$N_{\mathrm{sub}}$ is the number of substeps per frame.
+The number of Gauss--Seidel iterations per substep
+($N_{\max}$), material parameters, and contact parameters
+vary across examples and are listed in Table~\ref{tab:params}.
+All experiments were performed on an AMD EPYC 9554P
+64-core processor (3.76\,GHz max boost) and 377\,GB RAM,
+running Ubuntu 22.04 with 64 threads.
+
+\paragraph{Deformable simulation.}
+We evaluate our deformable solver with six representative
+cloth simulation scenarios: twisting cloth, two-cylinder
+twist, cylinder wrap, cloth unrolling down a ramp,
+oscillating cloth layers, and fifty cloth sheets falling
+over a cylinder.
+These examples exhibit large deformations, extreme
+self-collision, cloth--obstacle contact, and contact
+between multiple cloth layers.
+
+\paragraph{Rigid body simulation.}
+We evaluate our rigid body solver with seven representative
+scenarios: bolt and nut, wrecking ball, bicycle chain,
+anchor and chain, stone arch, hyperboloid gears, and a
+compound gear train.
+These examples exhibit complex rotational motion,
+interlocking geometry, frictional contact, and
+interactions between large numbers of rigid bodies.
+
+\paragraph{Coupled rigid--deformable simulation.}
+We evaluate our unified solver with four layers of
+volumetric elastic Bunny and Spot models, rigid cubes,
+and rigid gears falling onto a pinned cloth sheet.
+This example demonstrates the coupling between thin
+elastic materials, volumetric elastic materials, and
+rigid bodies within a single Gauss--Seidel solver.
+
+\paragraph{Performance comparison.}
+The geometry, material, contact, and solver parameters
+for all examples are listed in Table~\ref{tab:params}.
+We compare our method with the isotropic and planar
+variants of DAT~\cite{chen2026dat} (Isotropic-DAT
+and Planar-DAT, respectively) on selected simulation
+scenarios.
+The number of substeps per frame and iterations per substep,
+average solver time per frame, and corresponding
+speedups are reported in Table~\ref{tab:perf}.
+
+We select the substep and iteration counts based on
+the expected physical behavior of each example.
+For examples with distinct physical regimes, such as
+free fall followed by contact or the impact of the
+wrecking ball with the wall, we use different
+substep and iteration counts across phases.
+In some cases, the selection involves quantitative
+considerations, such as the acceleration during free
+fall or the ability of the driven sprocket in the
+bicycle chain example to approach its target angular
+velocity.
+In other cases, we consider qualitative behavior,
+such as the spreading of falling cloth sheets or the
+formation of folds in the twisting cloth examples.
+
+For the baseline methods, we initially adopt the
+substep and iteration counts used in their respective
+papers.
+When these settings do not adequately reproduce the
+expected physical behavior, we explore alternative
+combinations of substeps and iterations.
+For example, in the layered objects example, we
+increase the computational budget during the initial
+free-fall phase to better reproduce the gravitational
+acceleration.
+For rigid body examples without corresponding
+experimental settings in the DAT paper, we empirically
+select the substep and iteration counts to achieve
+the desired physical behavior while minimizing runtime.
+We adapt the publicly available DAT implementation
+to our CPU simulation framework.
+All solvers share the same energy gradient and Hessian
+evaluation routines and are executed on the same
+hardware with the same number of CPU threads.
 
 \begin{figure}[!htbp]
     \centering
-    \includegraphics[width=\columnwidth]{examples/ex1_still_all_plaid_frames.png}
-    \Description{Rendered frames of a plaid square cloth clamped at two opposite edges, progressively twisted into tight helical folds.}
+    \includegraphics[width=\linewidth]{examples/ex1_still_all_plaid_frames.png}
+    \Description{Rendered frames of a plaid cloth sheet developing
+helical folds under counter-rotating clamps.}
     \caption{A square cloth sheet is clamped along two opposite edges, which are spun in opposite directions about the shared midline at $0.25$\,turns/s ($0.5$\,turns/s relative), reaching $4$ full turns over the reference run. As the twist tightens, the sheet develops deep helical folds that bring distant regions of the surface into close proximity, producing tight self-contact and buckling.}
     \label{fig:twist}
 \end{figure}
 
 \begin{figure}[!htbp]
     \centering
-    \includegraphics[width=\columnwidth]{examples/ex3_still_all_w_frames.png}
-    \Description{Rendered frames of a cloth strip hanging under a horizontal cylinder with both top edges clamped, twisting as the cylinder rotates and then unwinding.}
+    \includegraphics[width=\linewidth]{examples/ex3_still_all_w_frames.png}
+    \Description{A cloth strip wraps tightly around a rotating cylinder
+and unwinds when the rotation reverses.}
     \caption{Cylinder wrap. A rectangular cloth strip is draped under a horizontal cylinder with both top edges fixed on either side. The cylinder rotates about the vertical axis at $0.3$\,turns/s, twisting the cloth between the fixed clamps (left to center). After reaching $4$ full turns, the rotation reverses and the cloth unwinds back to rest (center to right).}
     \label{fig:cylwrap}
 \end{figure}
 
-\begin{table}[!htbp]
-  \centering
-  \caption{Scene-specific parameters.}
-  \label{tab:params}
-  \begin{tabular}{lccc}
-    \toprule
-    Parameter & Twist & Two-cyl.\ & Cyl.\ wrap \\
-    \midrule
-    Vertices                                   & 10\,000   & 12\,308   & 10\,136   \\
-    Triangles                                  & 19\,602   & 23\,040   & 19\,800   \\
-    Pin stiffness $k_{\mathrm{pin}}$ (N/m)     & $10^9$    & $5\!\times\!10^6$ & $10^8$ \\
-    SDF stiffness $k_{\mathrm{sdf}}$ (N/m)     & ---       & $10^5$    & $10^9$    \\
-    SDF range $\epsilon_{\mathrm{sdf}}$ (m)     & ---       & 0.002     & 0.002     \\
-    Substeps / frame                           & 5         & 3         & 5         \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+\begin{table*}[!htbp]
+\centering
+\fontsize{6.5}{7.5}\selectfont
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\parampair}[2]{\shortstack[r]{#1\\#2}}
+\caption{Geometry, material, contact, and solver parameters
+for all simulation examples.
+$N_V$, $N_T$, $N_{\mathrm{tet}}$, and $N_R$ denote
+the numbers of vertices, collision mesh triangles,
+tetrahedra, and rigid bodies, respectively.
+$E$ and $\nu$ are Young's modulus and Poisson's ratio,
+$\rho$ is the density, $h$ is the cloth thickness,
+and $k_B$ is the bending stiffness.
+$R$ denotes the number of Gauss--Seidel iterations
+between trust-region rebuilds.
+$N_{\mathrm{sub}}$ and $N_{\max}$ denote
+the number of substeps per frame and iterations per substep,
+respectively.
+Slash-separated values indicate different simulation
+phases, materials, or friction settings.
+Dashes indicate inapplicable parameters.
+All dimensional parameters are expressed in SI units.}
+\label{tab:params}
 
-\begin{table}[!htbp]
-  \centering
-  \caption{Performance comparison.}
-  \label{tab:perf}
-  \small
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{lccc}
-    \toprule
-    & Twist & Two-cyl. & Cyl. wrap \\
-    \midrule
-    Chen et al. (s/frame) & 19.82 & 68.01 & 52.56 \\
-    Box structure + Chen et al.\ (s/frame) & 4.61 & 5.23 & 6.14 \\
-    Box structure (s/frame) & 1.90 & 2.71 & 2.52 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l*{14}{r}}
+\toprule
+Scene
+& \parampair{$N_V$}{$N_T$}
+& \parampair{$N_{\mathrm{tet}}$}{$N_R$}
+& \parampair{$E$}{$\nu$}
+& \parampair{$\rho$}{$h$}
+& \parampair{$k_B$}{$g_y$}
+& $k_{\mathrm{pin}}$
+& $\hat d$
+& $\kappa_{\mathrm{bar}}$
+& \parampair{$\mu_f$}{$\epsilon_v$}
+& \parampair{$k_{\mathrm{sdf}}$}{$\epsilon_{\mathrm{sdf}}$}
+& \parampair{$r_{\min}$}{$r_{\max}$}
+& \parampair{$\vartheta_{\min}$}{$\vartheta_{\max}$}
+& $R$
+& $N_{\mathrm{sub}}\times N_{\max}$ \\
+\midrule
 
-\begin{table}[!htbp]
-  \centering
-  \caption{Speedup of our box structure over the baselines.}
-  \label{tab:speedup}
-  \begin{tabular}{lccc}
-    \toprule
-    & Twist & Two-cyl. & Cyl. wrap \\
-    \midrule
-    vs.\ OGC solver & $10.43\times$ & $25.10\times$ & $20.86\times$ \\
-    vs.\ Box structure + Chen et al.\ & $2.43\times$ & $1.93\times$ & $2.44\times$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+\multicolumn{15}{l}{\textit{Deformable simulation}}\\
+
+Twisting cloth
+& \parampair{10\,000}{19\,602}
+& \parampair{--}{--}
+& \parampair{$1.15{\times}10^5$}{0.25}
+& \parampair{900}{0.001}
+& \parampair{0.009}{$-9.81$}
+& $10^9$
+& 0.005
+& $10^2$
+& \parampair{0}{--}
+& \parampair{--}{--}
+& \parampair{0.001}{0.01}
+& \parampair{--}{--}
+& 3
+& $3\times3$ \\
+
+Two-cylinder twist
+& \parampair{12\,308}{23\,040}
+& \parampair{--}{--}
+& \parampair{$1.15{\times}10^5$}{0.25}
+& \parampair{900}{0.001}
+& \parampair{0.009}{$-9.81$}
+& $5{\times}10^6$
+& 0.005
+& $10^2$
+& \parampair{0}{--}
+& \parampair{$10^5$}{0.002}
+& \parampair{0.00025}{0.01}
+& \parampair{--}{--}
+& 2
+& $4\times2$ \\
+
+Cylinder wrap
+& \parampair{10\,136}{19\,800}
+& \parampair{--}{--}
+& \parampair{$1.15{\times}10^5$}{0.25}
+& \parampair{900}{0.001}
+& \parampair{0.009}{$-9.81$}
+& $10^8$
+& 0.005
+& $10^2$
+& \parampair{0}{--}
+& \parampair{$10^9$}{0.002}
+& \parampair{0.00025}{0.01}
+& \parampair{--}{--}
+& 3
+& $6\times3$ \\
+
+Cloth unrolling
+& \parampair{4\,025}{7\,680}
+& \parampair{--}{--}
+& \parampair{$10^6$}{0.30}
+& \parampair{900}{0.001}
+& \parampair{0.0025}{$-9.81$}
+& $10^5$
+& 0.005
+& $10^2$
+& \parampair{0.1}{0.01}
+& \parampair{$10^5$}{0.002}
+& \parampair{0.001}{0.01}
+& \parampair{--}{--}
+& 2
+& $10\times2$ \\
+
+Oscillating layers
+& \parampair{7\,500}{14\,406}
+& \parampair{--}{--}
+& \parampair{$10^6$}{0.30}
+& \parampair{900}{0.001}
+& \parampair{0.01}{0}
+& $10^5$
+& 0.002
+& $10^2$
+& \parampair{0.1}{0.01}
+& \parampair{--}{--}
+& \parampair{0.0001}{0.01}
+& \parampair{--}{--}
+& 2
+& $10\times10$ \\
+
+Falling cloth sheets
+& \parampair{245\,000}{476\,100}
+& \parampair{--}{--}
+& \parampair{$10^6$}{0.30}
+& \parampair{900}{0.001}
+& \parampair{0.001}{$-9.81$}
+& --
+& 0.0048
+& $10^3$
+& \parampair{0}{--}
+& \parampair{$10^5$}{0.015}
+& \parampair{0.0002/0.0001}{0.0025}
+& \parampair{--}{--}
+& 3/2
+& \parampair{$24\times3$}{$16\times2$} \\
+
+\midrule
+\multicolumn{15}{l}{\textit{Rigid body simulation}}\\
+
+Bolt and nut
+& \parampair{29\,842}{59\,680}
+& \parampair{--}{2}
+& \parampair{--}{--}
+& \parampair{900}{--}
+& \parampair{--}{$-9.81$}
+& --
+& 0.00058
+& $10^2$
+& \parampair{0}{--}
+& \parampair{--}{--}
+& \parampair{0.00025}{0.01}
+& \parampair{0.005}{0.1}
+& 2
+& $10\times2$ \\
+
+Wrecking ball
+& \parampair{7\,652}{13\,064}
+& \parampair{--}{574}
+& \parampair{--}{--}
+& \parampair{11\,000/900}{--}
+& \parampair{--}{$-9.81$}
+& --
+& 0.003
+& $6{\times}10^9$
+& \parampair{0}{--}
+& \parampair{$10^8/10^{10}$}{0.002}
+& \parampair{0.004}{0.03/0.025}
+& \parampair{0.004}{0.06/0.04}
+& 20
+& \parampair{$18\times160$}{$14\times280$} \\
+
+Bicycle chain
+& \parampair{47\,761}{95\,658}
+& \parampair{--}{138}
+& \parampair{--}{--}
+& \parampair{900}{--}
+& \parampair{--}{0}
+& 900
+& $3{\times}10^{-5}$
+& $3.6{\times}10^3$
+& \parampair{0}{--}
+& \parampair{--}{--}
+& \parampair{$2{\times}10^{-5}$}{0.0001}
+& \parampair{0.0004}{0.008}
+& 25
+& $25\times120$ \\
+
+Anchor and chain
+& \parampair{9\,156}{18\,304}
+& \parampair{--}{23}
+& \parampair{--}{--}
+& \parampair{900}{--}
+& \parampair{--}{$-9.81$}
+& $10^7$
+& 0.005
+& $10^8$
+& \parampair{0}{--}
+& \parampair{--}{--}
+& \parampair{0.0005}{0.1}
+& \parampair{0.001}{0.01}
+& 10
+& $20\times20$ \\
+
+Stone arch
+& \parampair{808}{1\,212}
+& \parampair{--}{101}
+& \parampair{--}{--}
+& \parampair{900}{--}
+& \parampair{--}{$-9.81$}
+& --
+& 0.05
+& $10^7$
+& \parampair{0.5/0}{0.001}
+& \parampair{$10^{10}$}{0.002}
+& \parampair{0.01}{0.2}
+& \parampair{0.001}{0.05}
+& 5
+& $1\times10$ \\
+
+Hyperboloid gears
+& \parampair{45\,921}{91\,838}
+& \parampair{--}{3}
+& \parampair{--}{--}
+& \parampair{900}{--}
+& \parampair{--}{$-9.81$}
+& $10^5$
+& 0.0001
+& $10^5$
+& \parampair{0}{--}
+& \parampair{--}{--}
+& \parampair{$5{\times}10^{-6}$}{0.001}
+& \parampair{0.0025}{0.005}
+& 10
+& $10\times10$ \\
+
+Compound gear train
+& \parampair{346\,996}{694\,516}
+& \parampair{--}{19}
+& \parampair{--}{--}
+& \parampair{7\,800}{--}
+& \parampair{--}{0}
+& 50
+& $2{\times}10^{-5}$
+& $10^3$
+& \parampair{0.15}{0.01}
+& \parampair{--}{--}
+& \parampair{$2{\times}10^{-7}$}{$7{\times}10^{-5}$}
+& \parampair{0.002}{0.012}
+& 42
+& $9\times42$ \\
+
+\midrule
+\multicolumn{15}{l}{\textit{Coupled simulation}}\\
+
+Layered objects
+& \parampair{19\,221}{31\,616}
+& \parampair{43\,488}{8}
+& \parampair{$1.25{\times}10^9/1.25{\times}10^5$}{0.25}
+& \parampair{900}{0.001}
+& \parampair{0.001}{$-9.81$}
+& $10^5$
+& 0.00208
+& $10^3$
+& \parampair{0}{--}
+& \parampair{--}{--}
+& \parampair{0.00025/0.001}{0.01}
+& \parampair{0.01}{0.1}
+& 23/25
+& \parampair{$25\times23$}{$10\times25$} \\
+
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[!htbp]
+\centering
+\fontsize{6.5}{7.5}\selectfont
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.15}
+\caption{Performance comparison across our simulation examples.
+$N_{\mathrm{sub}}$ and $N_{\max}$ denote
+the number of substeps per frame and iterations per substep,
+respectively.
+$\overline{T}$ denotes the average solver time in
+seconds per frame.
+Speedups are computed as the baseline solver time
+divided by our solver time.
+Stacked entries indicate different simulation phases.
+Dashes indicate unavailable or inapplicable results.}
+\label{tab:perf}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+& \multicolumn{2}{c}{Our method}
+& \multicolumn{3}{c}{Isotropic-DAT}
+& \multicolumn{3}{c}{Planar-DAT} \\
+\cmidrule(lr){2-3}
+\cmidrule(lr){4-6}
+\cmidrule(lr){7-9}
+Scene
+& $N_{\mathrm{sub}}\times N_{\max}$ & $\overline{T}$
+& $N_{\mathrm{sub}}\times N_{\max}$ & $\overline{T}$ & Speedup
+& $N_{\mathrm{sub}}\times N_{\max}$ & $\overline{T}$ & Speedup \\
+\midrule
+\multicolumn{9}{l}{\textit{Deformable simulation}}\\
+
+Twisting cloth
+& $3\times3$ & 0.088
+& $10\times10$ & 1.200 & $13.65\times$
+& $10\times10$ & 1.159 & $13.17\times$ \\
+
+Two-cylinder twist
+& $4\times2$ & 0.109
+& -- & -- & --
+& -- & -- & -- \\
+
+Cylinder wrap
+& $6\times3$ & 0.132
+& -- & -- & --
+& -- & -- & -- \\
+
+Cloth unrolling
+& $10\times2$ & 0.132
+& $10\times10$ & 1.136 & $8.60\times$
+& $10\times10$ & 0.835 & $6.32\times$ \\
+
+Oscillating layers
+& $10\times10$ & 0.380
+& $10\times10$ & 2.219 & $5.85\times$
+& $10\times10$ & 2.378 & $6.27\times$ \\
+
+Falling cloth sheets
+& \shortstack{$24\times3$\\$16\times2$} & 8.773
+& -- & -- & --
+& $20\times10$ & 118.899 & $13.55\times$ \\
+
+\midrule
+\multicolumn{9}{l}{\textit{Rigid body simulation}}\\
+
+Bolt and nut
+& $10\times2$ & 0.343
+& -- & -- & --
+& -- & -- & -- \\
+
+Wrecking ball
+& \shortstack{$18\times160$\\$14\times280$} & 3.402
+& -- & -- & --
+& -- & -- & -- \\
+
+Bicycle chain
+& $25\times120$ & 15.963
+& -- & -- & --
+& -- & -- & -- \\
+
+Anchor and chain
+& $20\times20$ & 0.425
+& -- & -- & --
+& $48\times40$ & 45.411 & $106.85\times$ \\
+
+Stone arch
+& $1\times10$ & 0.022
+& -- & -- & --
+& -- & -- & -- \\
+
+Hyperboloid gears
+& $10\times10$ & 0.341
+& -- & -- & --
+& -- & -- & -- \\
+
+Compound gear train
+& $9\times42$ & 1.715
+& -- & -- & --
+& -- & -- & -- \\
+
+\midrule
+\multicolumn{9}{l}{\textit{Coupled simulation}}\\
+
+Layered objects
+& \shortstack{$25\times23$\\$10\times25$} & 0.686
+& -- & -- & --
+& \shortstack{$64\times32$\\$20\times10$}
+& 11.868 & $17.30\times$ \\
+
+\bottomrule
+\end{tabular}
+\end{table*}
+
 
 \section{Discussion and Limitations}
-We presented a trust region technique for cloth simulation that uses continuous collision detection with axis-aligned bounding boxes to guarantee collision-free states throughout the nonlinear Gauss--Seidel solve. By confining each vertex to a local AABB, we identify a superset of all possible barrier and CCD interactions ahead of time, enabling a graph coloring that ensures only one vertex moves per CCD check. This reduces the standard rounding-sensitive cubic solve to a simple linear one, yielding speedups of $10$--$25\times$ over the OGC baseline. A limitation of our method is that the blue box sizes are determined by a heuristic based on the previous time step's displacement and the user-controlled rebuild frequency. We did not investigate many variations of this heuristic.
-Furthermore, our solver suffers from the well-known drawbacks of Gauss--Seidel, e.g. slow convergence on the low-frequency components of error and sensitivity to problem stiffness. Incorporating preconditioning strategies could reduce the number of sweeps needed and further improve performance.
+\textcolor{red}{need full reivison}\par
+We presented a trust region technique for cloth simulation that uses
+continuous collision detection with axis-aligned bounding boxes to
+guarantee collision-free states throughout the nonlinear Gauss--Seidel
+solve. By confining each vertex to a local AABB, we identify a superset
+of all possible barrier and CCD interactions ahead of time, enabling
+a graph coloring that ensures only one vertex moves per CCD check.
+This reduces the standard rounding-sensitive cubic solve to a simple
+linear one, yielding speedups of $10$--$25\times$ over the OGC baseline.
+A limitation of our method is that the blue box sizes are determined
+by a heuristic based on the previous time step's displacement and the
+user-controlled rebuild frequency. We did not investigate many
+variations of this heuristic.
+
+Furthermore, our solver suffers from the well-known drawbacks of
+Gauss--Seidel, e.g. slow convergence on the low-frequency components of
+error and sensitivity to problem stiffness. Incorporating
+preconditioning strategies could reduce the number of sweeps needed
+and further improve performance.
+
+% Keep the disclosure visible during anonymous review: acmart suppresses acks.
+% SIGGRAPH 2027 requires AI disclosure but omits general acknowledgements in review.
+\section*{Generative AI Disclosure}
+The authors used generative AI tools to assist with manuscript drafting,
+organization, and language refinement. All technical claims, mathematical
+formulations, experimental results, and references were reviewed and
+verified by the authors, who take full responsibility for the content
+of this work.
+
+AI assistance with the Lean formalization is described in
+Section~\ref{sec:unified_solver}.
 
 \begin{acks}
-% Leave empty while anonymous.
+% General acknowledgements are omitted during anonymous review.
+% For the camera-ready version, the writing disclosure may be moved here.
 \end{acks}
 
 \bibliographystyle{ACM-Reference-Format}
@@ -731,7 +1884,7 @@ Furthermore, our solver suffers from the well-known drawbacks of Gauss--Seidel, 
 \label{sec:energy_decomp}
 
 We decompose the potential energy introduced in the main document as
-\begin{equation}
+\begin{multline}
 \label{eq:pe_decomp}
 PE(\mathbf{x})
 =
@@ -740,15 +1893,23 @@ PE^{\mathrm{e}}(\mathbf{x})
 PE^{\mathrm{b}}(\mathbf{x})
 +
 PE^{\mathrm{g}}(\mathbf{x})
-+\;
+\\
++
 PE^{\mathrm{bar}}(\mathbf{x})
 +
+PE^{\mathrm{fric}}(\mathbf{x})
++
 PE^{\mathrm{pin}}(\mathbf{x}),
-\end{equation}
-corresponding respectively to corotated elastic stretching,
-discrete shell bending, gravity, IPC barrier contact, and pinning
-constraints. In scenes with rigid obstacles, an additional
-signed-distance penalty $PE^{\mathrm{sdf}}(\mathbf{x})$ is included. We now briefly state each term.
+\end{multline}
+corresponding respectively to corotated elasticity,
+discrete shell bending, gravity, IPC barrier contact,
+friction, and pinning constraints.
+Elastic and bending energies apply only to deformable
+materials, with bending energy restricted to thin
+elastic materials.
+In scenes with analytic rigid obstacles, an additional
+signed-distance penalty $PE^{\mathrm{sdf}}(\mathbf{x})$
+is included. We now briefly describe each term.
 
 \paragraph{Corotated elasticity.}
 On each triangle with rest-shape matrix
@@ -771,8 +1932,26 @@ $E_t=A_t\,\psi(\mathbf{F})$ with rest area
 $A_t=\tfrac{1}{2}|\det\mathbf{D}_m|$, and the total stretching
 energy is $PE^{\mathrm{e}}=\sum_t E_t$.
 
+\paragraph{Volumetric elasticity.}
+For each tetrahedron $\tau$, we define the deformation
+gradient $F=D_sD_m^{-1}\in\mathbb{R}^{3\times3}$,
+where $D_m$ and $D_s$ are the reference and deformed
+edge matrices, respectively.
+We use the corotated energy density
+\begin{equation}
+    \psi(F)=\mu\|F-R\|_F^2
+    +\frac{\lambda}{2}(J-1)^2,
+    \qquad J=\det(F),
+\end{equation}
+where $R$ is the rotational factor of $F$.
+The elastic energy of the tetrahedron is given by
+$E_\tau=V_\tau\psi(F)$, where
+$V_\tau=|\det(D_m)|/6$ is its reference volume.
+The volumetric contribution to $PE^{\mathrm{e}}$
+is obtained by summing over all tetrahedral elements.
+
 \paragraph{Bending.}
-Following Grinspun et al.~\shortcite{grinspun2003discrete}, the discrete
+Following Grinspun et al.~\cite{grinspun2003discrete}, the discrete
 shell bending energy for a hinge edge $e$ with dihedral angle
 $\theta$ and rest value $\bar{\theta}$ is
 \begin{equation}
@@ -787,21 +1966,27 @@ two adjacent rest triangles measured from the shared edge.
 The total bending energy is $PE^{\mathrm{b}}=\sum_e w_e$.
 
 \paragraph{Gravity and pinning.}
-\begin{sloppypar}
 Gravity contributes a linear potential
-$PE_i^{\mathrm{g}}(\mathbf{x}_i)
-=-m_i\,\mathbf{g}_{\mathrm{grav}}^{\mathsf T}\mathbf{x}_i$
+\[
+ PE_i^{\mathrm{g}}(\mathbf{x}_i)
+ =-m_i\,\mathbf{g}_{\mathrm{grav}}^{\mathsf T}\mathbf{x}_i
+\]
 at each vertex, where $\mathbf{g}_{\mathrm{grav}}\in\mathbb{R}^3$ is
 the gravitational acceleration vector. Pinned vertices are enforced
 through a quadratic penalty
-$PE_i^{\mathrm{pin}}(\mathbf{x}_i)
-=\tfrac{k_{\mathrm{pin}}}{2}
-\|\mathbf{x}_i-\mathbf{x}_i^{\mathrm{pin}}\|^2$
-with $k_{\mathrm{pin}}$ chosen sufficiently large.
-\end{sloppypar}
+\[
+ PE_i^{\mathrm{pin}}(\mathbf{x}_i)
+ =\tfrac{k_{\mathrm{pin}}}{2}
+ \|\mathbf{x}_i-\mathbf{x}_i^{\mathrm{pin}}\|^2
+\]
+with stiffness $k_{\mathrm{pin}}$. For a rigid body, the gravity
+potential reduces to $-m_b\mathbf g_{\mathrm{grav}}^T\mathbf c_b$,
+since its mass-weighted material offsets sum to zero. A pin on a
+rigid material point uses the same quadratic penalty evaluated at
+its world-space position.
 
 \paragraph{IPC barrier.}
-Non-penetration between deformable primitives is enforced by the IPC
+Contact between admissible rigid and deformable mesh primitives is modeled by the IPC
 log-barrier~\cite{li2020ipc}. For a primitive pair $(p,q)$ with
 unsigned distance $\delta_{pq}>0$, the barrier function is
 \begin{equation}
@@ -819,10 +2004,54 @@ and the total barrier energy is
 PE^{\mathrm{bar}}(\mathbf{x}) = \kappa_{\mathrm{bar}} \sum_{(p,q)} b(\delta_{pq};\hat{d}),
 \end{equation}
 where $\kappa_{\mathrm{bar}}$ is the barrier stiffness and the sum
-ranges over all active vertex--triangle and edge--edge pairs.
+ranges over active admissible vertex--triangle and edge--edge pairs.
+Pairs internal to a rigid body are excluded.
+
+\paragraph{Friction.}
+Following Chen et al.~\cite{chen2024vbd}, we use a
+regularized Coulomb friction potential. For a contact
+pair $p$, the tangential relative displacement is
+\begin{equation}
+ \mathbf u_p =
+ (I_3-\mathbf n_p\mathbf n_p^T)
+ \sum_{i\in p}w_i(\mathbf x_i-\mathbf x_i^n),
+\end{equation}
+where $\mathbf n_p$ is the unit contact normal and
+$w_i$ are the signed closest-point interpolation weights.
+The friction energy associated with contact pair $p$ is
+\begin{equation}
+ E_p^{\mathrm{fric}} =
+ \mu_f\lambda_p f_\epsilon(\norm{\mathbf u_p}),
+\end{equation}
+where $\mu_f$ is the friction coefficient and $\lambda_p$
+is the magnitude of the normal contact force. When derived from the
+current barrier, $\lambda_p=-\kappa_{\mathrm{bar}}b'(\delta_p;\hat d)$.
+For a local friction solve the contact normal, weights, and load may
+instead be frozen at its reference configuration. A frozen nonzero
+load is retained even if the current barrier becomes inactive; the
+filtering claim in Appendix~\ref{sec:culling_proof} applies only to a
+current barrier-derived load or a stored zero load.
+The regularization function is
+\begin{equation}
+ f_\epsilon(s)=
+ \begin{cases}
+ \dfrac{s^2}{\epsilon}-\dfrac{s^3}{3\epsilon^2},
+ &0\leq s<\epsilon,\\[4pt]
+ s-\epsilon/3,&s\geq\epsilon,
+ \end{cases}
+\end{equation}
+where $\epsilon=\Delta t\,\epsilon_v$ and $\epsilon_v$
+is the friction regularization velocity.
+For analytic SDF obstacles, the relative displacement
+accounts for the motion of the closest material point
+on the obstacle, and the normal force is obtained
+from the SDF penalty.
+The total friction potential is
+$PE^{\mathrm{fric}}(\mathbf{x})=\sum_p E_p^{\mathrm{fric}}$,
+where the sum ranges over all active contacts.
 
 \paragraph{Signed-Distance penalty energy}
-We additionally enforce non-penetration with respect to rigid
+We additionally model contact with analytic rigid
 obstacles through a penalty energy composed from the signed distance
 function and a piecewise-linear Heaviside. Let
 $\Omega \subset \mathbb{R}^3$ denote the obstacle region with signed
@@ -842,11 +2071,9 @@ a band of width $\epsilon$. The per-vertex penalty energy is
 \label{eq:pe_sdf}
 PE_i^{\mathrm{sdf}}(\mathbf{x}_i)
 = \tfrac{k_{\mathrm{sdf}}}{2}
-\bigl[H\bigl(\phi(\mathbf{x}_i)\bigr)\bigr]^2,
+H\bigl(\phi(\mathbf{x}_i)\bigr)\bigl[\epsilon-\phi(\mathbf{x}_i)\bigr]^2,
 \end{equation}
-where $k_{\mathrm{sdf}}$ is a stiffness parameter. Vertices with
-$\phi(\mathbf{x}_i) > \epsilon$ contribute zero energy and are
-skipped.
+where $k_{\mathrm{sdf}}$ is a stiffness parameter. For zero activation width, the implementation uses $\tfrac12 k_{\mathrm{sdf}}\min(0,\phi)^2$. Vertices with $\phi(\mathbf{x}_i)>\epsilon$ contribute zero energy and are skipped. This finite penalty is not part of the mesh-contact guarantee.
 
 \section{Linear Continuous Collision Detection}
 \label{sec:linear_ccd}
@@ -911,83 +2138,23 @@ f(t)=
 \cdot
 (\mathbf{r}_0+t\Delta\mathbf{r}) .
 \]
-Expanding in powers of $t$ gives
+For any choice of the single moving vertex, the coplanarity function is
 \[
-    f(t)=d+ct+bt^2+at^3,
+ f(t)=d+ct,
 \]
-where
-\[
-\begin{aligned}
-d &=
-(\mathbf{p}_0\times\mathbf{q}_0)\cdot\mathbf{r}_0,\\
-c &=
-(\Delta\mathbf{p}\times\mathbf{q}_0)\cdot\mathbf{r}_0
-+
-(\mathbf{p}_0\times\Delta\mathbf{q})\cdot\mathbf{r}_0
-+
-(\mathbf{p}_0\times\mathbf{q}_0)\cdot\Delta\mathbf{r},\\
-b &=
-(\Delta\mathbf{p}\times\Delta\mathbf{q})\cdot\mathbf{r}_0
-+
-(\Delta\mathbf{p}\times\mathbf{q}_0)\cdot\Delta\mathbf{r}
-+
-(\mathbf{p}_0\times\Delta\mathbf{q})\cdot\Delta\mathbf{r},\\
-a &=
-(\Delta\mathbf{p}\times\Delta\mathbf{q})\cdot\Delta\mathbf{r}.
-\end{aligned}
-\]
-We now show that $a=b=0$ for any one-moving-vertex vertex--triangle query.
-
-If the isolated vertex $\mathbf{x}$ moves, then
-$\Delta\mathbf{r}=\Delta\mathbf{x}$ while
-$\Delta\mathbf{p}=\Delta\mathbf{q}=\mathbf{0}$. Hence
-\[
-    a=0,\qquad b=0.
-\]
-If triangle vertex $\mathbf{x}_2$ moves, then
-$\Delta\mathbf{p}=\Delta\mathbf{x}_2$ while
-$\Delta\mathbf{q}=\Delta\mathbf{r}=\mathbf{0}$. Hence again
-\[
-    a=0,\qquad b=0.
-\]
-If triangle vertex $\mathbf{x}_3$ moves, then
-$\Delta\mathbf{q}=\Delta\mathbf{x}_3$ while
-$\Delta\mathbf{p}=\Delta\mathbf{r}=\mathbf{0}$, so
-\[
-    a=0,\qquad b=0.
-\]
-Finally, if triangle vertex $\mathbf{x}_1$ moves, let
-$\mathbf{v}=\Delta\mathbf{x}_1$. Then
-\[
-    \Delta\mathbf{p}=\Delta\mathbf{q}=\Delta\mathbf{r}=-\mathbf{v}.
-\]
-Therefore
-\[
-    a=
-    ((-\mathbf{v})\times(-\mathbf{v}))\cdot(-\mathbf{v})=0,
-\]
-and
+with
 \[
 \begin{aligned}
-b &=
-((-\mathbf{v})\times(-\mathbf{v}))\cdot\mathbf{r}_0
-+
-((-\mathbf{v})\times\mathbf{q}_0)\cdot(-\mathbf{v})
-+
-(\mathbf{p}_0\times(-\mathbf{v}))\cdot(-\mathbf{v})\\
-&=0,
+ d&=(\mathbf p_0\times\mathbf q_0)\cdot\mathbf r_0,\\
+ c&=(\Delta\mathbf p\times\mathbf q_0)\cdot\mathbf r_0
+   +(\mathbf p_0\times\Delta\mathbf q)\cdot\mathbf r_0\\
+  &\quad +(\mathbf p_0\times\mathbf q_0)\cdot\Delta\mathbf r.
 \end{aligned}
 \]
-because the first term contains $(-\mathbf{v})\times(-\mathbf{v})$,
-and the remaining two terms are dot products with $\mathbf{v}$ of
-vectors perpendicular to $\mathbf{v}$.
+The complete identities for all four moving-vertex cases are checked
+by \texttt{vertex\_\allowbreak{}triangle\_\allowbreak{}linear} (P01), with the kinematic
+reduction in \texttt{single\_\allowbreak{}vertex\_\allowbreak{}kinematics} (P17).
 
-Thus, in all one-moving-vertex cases,
-\[
-    f(t)=d+ct .
-\]
-This identity is also machine-checked for all four cases
-(\texttt{vertex\_\allowbreak triangle\_\allowbreak linear}, Appendix~\ref{sec:lean}).
 If $c\neq 0$, the only candidate time of impact is
 \[
     t^*=-\frac{d}{c}.
@@ -1027,44 +2194,8 @@ Then
     f(t)=((\mathbf{a}-t\mathbf{v})\times\mathbf{b})
          \cdot(\mathbf{r}-t\mathbf{v}).
 \]
-Expanding the cross product gives
-\[
-    (\mathbf{a}-t\mathbf{v})\times\mathbf{b}
-    =
-    \mathbf{a}\times\mathbf{b}
-    -
-    t(\mathbf{v}\times\mathbf{b}).
-\]
-Therefore
-\[
-\begin{aligned}
-f(t)
-&=
-\bigl(\mathbf{a}\times\mathbf{b}
--
-t(\mathbf{v}\times\mathbf{b})\bigr)
-\cdot
-(\mathbf{r}-t\mathbf{v})\\
-&=
-(\mathbf{a}\times\mathbf{b})\cdot\mathbf{r}
--
-t(\mathbf{a}\times\mathbf{b})\cdot\mathbf{v}
--
-t(\mathbf{v}\times\mathbf{b})\cdot\mathbf{r}
-+
-t^2(\mathbf{v}\times\mathbf{b})\cdot\mathbf{v}.
-\end{aligned}
-\]
-The quadratic term vanishes because
-$\mathbf{v}\times\mathbf{b}$ is orthogonal to $\mathbf{v}$:
-\[
-    (\mathbf{v}\times\mathbf{b})\cdot\mathbf{v}=0.
-\]
-Thus the coplanarity function is linear (machine-checked as
-\texttt{edge\_\allowbreak edge\_\allowbreak linear}, Appendix~\ref{sec:lean}):
-\[
-    f(t)=d+ct,
-\]
+The coplanarity function is again $f(t)=d+ct$, checked by
+\texttt{edge\_\allowbreak{}edge\_\allowbreak{}linear} (P02),
 where
 \[
 \begin{aligned}
@@ -1109,23 +2240,9 @@ The collision is accepted if
     0\le \beta\le 1 .
 \]
 
-\paragraph{Remark.}
-The linearity of the preceding CCD queries follows from a simple
-geometric observation. The coplanarity function is the signed volume of
-a tetrahedron formed by the relevant primitive vertices. When all
-vertices move, this signed volume is generally cubic in time because
-multiple time-dependent edge vectors are multiplied together. In a
-Gauss--Seidel local update, however, only one vertex moves while all
-other vertices remain fixed. The signed volume is therefore affine in
-the position of the moving vertex, whose trajectory is itself affine in
-time. Consequently, the coplanarity function has the form
-\[
-    f(t)=d+ct.
-\]
-The explicit expansions above verify this cancellation for every
-possible moving vertex in both vertex--triangle and edge--edge queries,
-and the same identities are verified in Lean (Appendix~\ref{sec:lean}).
-
+\paragraph{Degenerate cases.}
+The root classification is checked by
+\texttt{linear\_\allowbreak{}coplanarity\_\allowbreak{}roots} (P03).
 The case $c=0$ must be treated separately. If $c=0$ and $d\neq 0$, the
 primitives do not become coplanar during the local update. If $c=0$ and
 $d=0$, they remain coplanar throughout the motion, so the coplanarity
@@ -1135,251 +2252,1108 @@ projected tests. Nearly parallel edge pairs and degenerate primitives
 similarly require specialized or conservative treatment rather than
 classification based solely on the linear coplanarity equation.
 
-\paragraph{Step filtering.}
-Let $i$ be the vertex currently being updated, and let
-$\Delta\mathbf{x}_i$ denote its proposed displacement. We
-parameterize the tentative motion by
+\paragraph{Step filtering and its CCD premise.}
+First clip the proposed displacement to the blue box, and parameterize
+that clipped path by $t\in[0,1]$. For each incident retained pair $p$,
+let $\tau_p$ be its first actual collision parameter, or $+\infty$ if
+the entire path is collision-free. For finite primitives on continuous
+paths with positive initial distance, first-collision existence is checked as
+\texttt{first\_\allowbreak{}collision\_\allowbreak{}exists} (P26).
+
+A conservative query must either certify the entire path, or return
+a bound $\ell_p\in[0,1]$ such that the prefix $[0,\ell_p)$ is safe.
+For a pair that collides, it must also have $\ell_p\leq\tau_p$.
+A certified separation test can replace the query. An unresolved
+predicate is not a no-collision certificate. Let $\mathcal T$ contain
+the bounds returned by all queries that do not certify the full path.
+With $\gamma=0.9$, choose
 \[
-    \mathbf{x}_i(t)=\mathbf{x}_i+t\,\Delta\mathbf{x}_i,
-    \qquad t\in[0,1].
+\omega_{\mathrm{safe}}=
+\begin{cases}
+1,&\mathcal T=\emptyset,\\
+\gamma\min\mathcal T,&\mathcal T\ne\emptyset.
+\end{cases}
 \]
-Let $\mathcal{R}_i$ denote the set of registered primitive pairs that
-contain vertex $i$. For each pair $p\in\mathcal{R}_i$, the
-single-moving-vertex CCD query either reports no valid impact time, or
-returns a confirmed first time of impact
+If $\min\mathcal T>0$, then
+$\omega_{\mathrm{safe}}<\ell_p$ for every restricted pair, so the
+entire accepted prefix is safe. If the minimum is zero, reject the
+correction and keep the current safe configuration. When the bounds
+are exact confirmed impact times, this is the step-filtering
+inequality checked by \texttt{step\_\allowbreak{}filtering} (P05). That algebraic
+result does not prove that an implementation found every impact;
+completeness and conservative numerical predicates are additional
+requirements of the CCD premise in Appendix~\ref{sec:collision_free_guarantee}.
+
+\section{Rigid Body Dynamics}
+\label{sec:supp_rigid_dynamics}
+
+\subsection{Rigid Body Incremental Potential}
+
+Following the variational formulation of rigid body dynamics
+\cite{ferguson2021ipc}, we express the inertial potential in terms of
+world-space vertex positions. Let $m_i$ be the mass associated with
+vertex $i$ of rigid body $b$, $m_b=\sum_{i\in b}m_i$, and let
+$\mathbf X_i$ be its material-space offset from the center of mass.
+By definition, $\sum_{i\in b}m_i\mathbf X_i=\mathbf 0$.
+We use scalar-first unit quaternions and world-space angular velocity.
+Define the quaternion exponential
+\begin{equation}
+ E(\boldsymbol\omega)=\left(\cos(a r),
+ \frac{\sin(a r)}{r}\boldsymbol\omega\right),
+ \quad a=\frac{\Delta t}{2},\quad r=\norm{\boldsymbol\omega},
+ \label{eq:supp_quaternion_exp}
+\end{equation}
+with its continuous limit at $r=0$. The orientation and vertex
+positions are
+\begin{align}
+ q_b(\boldsymbol\omega_b)&=E(\boldsymbol\omega_b)q_b^n,
+ \label{eq:supp_rigid_quaternion}\\
+ \mathbf x_i&=\mathbf c_b+R(q_b)\mathbf X_i.
+ \label{eq:supp_rigid_position}
+\end{align}
+The orientation $q_b^n$ is fixed throughout the time step.
+Let $\hat{\mathbf c}_b=\mathbf c_b^n+\Delta t\,\mathbf v_b^n$
+and $\hat R_b$ be the fixed translational and rotational inertial
+predictors, respectively. The predicted vertex position is
+$\hat{\mathbf x}_i=\hat{\mathbf c}_b+\hat R_b\mathbf X_i$.
+Writing $D_b=R(q_b)-\hat R_b$ and
+$\mathbf d_b=\mathbf c_b-\hat{\mathbf c}_b$, we obtain
+\begin{align*}
+ \Phi_b^{\mathrm{in}}
+ &=\frac12\sum_{i\in b}m_i\norm{\mathbf x_i-\hat{\mathbf x}_i}^2\\
+ &=\frac12\sum_{i\in b}m_i\norm{\mathbf d_b+D_b\mathbf X_i}^2\\
+ &=\frac{m_b}{2}\norm{\mathbf d_b}^2
+ +\mathbf d_b^TD_b\sum_{i\in b}m_i\mathbf X_i  +\frac12\sum_{i\in b}m_i\mathbf X_i^TD_b^TD_b\mathbf X_i.
+\end{align*}
+The cross term vanishes because the material offsets are measured
+from the center of mass. Using the cyclic property of the trace,
+the remaining rotational term is $\tfrac12\operatorname{tr}(D_bS_bD_b^T)$,
+where $S_b=\sum_{i\in b}m_i\mathbf X_i\mathbf X_i^T$. Thus,
+\begin{equation}
+ \Phi_b^{\mathrm{in}}=\frac{m_b}{2}\norm{\mathbf c_b-\hat{\mathbf c}_b}^2
+ +\frac12\operatorname{tr}(D_bS_bD_b^T).
+ \label{eq:supp_rigid_inertia}
+\end{equation}
+Since $S_b$ depends only on the reference geometry and masses, it
+can be precomputed. The rigid body incremental potential is
+$\Phi_{\mathrm{rigid}}=\sum_b\Phi_b^{\mathrm{in}}+
+(\Delta t)^2 PE_{\mathrm{rigid}}(\mathbf x)$.
+For a coupled system, the deformable inertial terms are added to
+this expression and the potential energy is evaluated over all
+admissible interactions, with each contact term counted once.
+
+\subsection{Rotational Inertial Predictor}
+
+For a quaternion $q=(q_s,\mathbf q_v)$, where $q_s$
+and $\mathbf q_v$ denote its scalar and vector parts,
+respectively, we define $R_h(q)\in\mathbb{R}^{3\times3}$
+through the quaternion sandwich product
+\begin{equation}
+ R_h(q)\mathbf X
+ =\operatorname{vec}\big(q(0,\mathbf X)q^*\big),
+\end{equation}
+where $q^*$ denotes the quaternion conjugate and
+$\operatorname{vec}$ extracts the vector part of a
+quaternion. Expanding the quaternion product yields
+\begin{equation}
+ R_h(q)=(q_s^2-\norm{\mathbf q_v}^2)I_3
+ +2\mathbf q_v\mathbf q_v^T
+ +2q_s[\mathbf q_v]_\times,
+ \label{eq:supp_rotation_numerator}
+\end{equation}
+where $[\mathbf q_v]_\times$ denotes the cross-product
+matrix satisfying $[\mathbf q_v]_\times\mathbf X
+=\mathbf q_v\times\mathbf X$.
+
+Recall that our orientation update is
+$q_b(\boldsymbol\omega_b)=E(\boldsymbol\omega_b)q_b^n$.
+To construct the rotational inertial predictor, we use
+the lagged quaternion rate
+\begin{equation}
+ q_b^{\mathrm{back}}=E(-\boldsymbol\omega_b^n)q_b^n,
+ \qquad
+ w_b^n=\frac12(0,\boldsymbol\omega_b^n)
+ q_b^{\mathrm{back}}.
+\end{equation}
+Differentiating $R(q)=R_h(q)/(q^Tq)$ at the unit
+quaternion $q_b^n$ in the direction $w_b^n$ gives
+\begin{equation}
+ \dot R_b^n
+ =
+ \sum_{\alpha=0}^3 w_{b\alpha}^n G_\alpha(q_b^n)
+ -2((q_b^n)^Tw_b^n)R(q_b^n),
+ \label{eq:supp_rotation_predictor_derivative}
+\end{equation}
+where $G_\alpha=\partial R_h/\partial q_\alpha$
+is given below. The rotational inertial predictor is
+\begin{equation}
+ \hat R_b=R(q_b^n)+\Delta t\,\dot R_b^n.
+ \label{eq:supp_rotation_predictor}
+\end{equation}
+Note that $w_b^n$ is a lagged quaternion rate and
+is not necessarily tangent to the unit quaternion
+sphere at $q_b^n$. The second term in
+Eq.~\eqref{eq:supp_rotation_predictor_derivative}
+accounts for the normalization of the rotation map.
+The predicted matrix $\hat R_b$ need not be orthogonal
+and remains fixed throughout the nonlinear solve.
+
+
+\subsection{Gradient and Hessian Calculations}
+
+We derive the rigid body derivatives by first
+differentiating the quaternion parameterization and
+rotation map, and then applying the chain rule to
+the inertial and potential energies. For brevity,
+we omit the rigid body index $b$ where unambiguous.
+
+\paragraph{Quaternion derivatives.}
+Let $a=\Delta t/2$, $r=\norm{\boldsymbol\omega}$,
+and write the incremental quaternion as
+\begin{equation}
+ E(\boldsymbol\omega)
+ =
+ \begin{pmatrix}
+     \cos(ar)\\
+     h(r)\boldsymbol\omega
+ \end{pmatrix},
+ \qquad h(r)=\frac{\sin(ar)}{r}.
+\end{equation}
+For $r>0$, define
+\begin{align}
+ A(r)&=\frac{ar\cos(ar)-\sin(ar)}{r^3},\\
+ B(r)&=-\frac{a^2\sin(ar)}{r^3}
+       -3\frac{ar\cos(ar)-\sin(ar)}{r^5}.
+\end{align}
+The Jacobian of $E$ is
+\begin{equation}
+ \frac{\partial E}{\partial\boldsymbol\omega}
+ =
+ \begin{pmatrix}
+     -ah\boldsymbol\omega^T\\
+     hI_3+A\boldsymbol\omega\boldsymbol\omega^T
+ \end{pmatrix}.
+\end{equation}
+The Hessian of its scalar component is
+\begin{equation}
+ \nabla_{\boldsymbol\omega}^2 E_0
+ =
+ -ahI_3-aA\boldsymbol\omega\boldsymbol\omega^T,
+\end{equation}
+and those of its vector components, $j=1,2,3$, are
+\begin{equation}
+\begin{split}
+ \nabla_{\boldsymbol\omega}^2 E_j
+ ={}&A\big(
+     \omega_j I_3
+     +\mathbf e_j\boldsymbol\omega^T
+     +\boldsymbol\omega\mathbf e_j^T
+     \big) +B\omega_j\boldsymbol\omega\boldsymbol\omega^T,
+\end{split}
+\end{equation}
+where $\mathbf e_j$ denotes the $j$th Cartesian basis
+vector. The apparent singularities at $r=0$ are
+removable, with
+\begin{equation}
+ h(0)=a,\qquad
+ A(0)=-\frac{a^3}{3},\qquad
+ B(0)=\frac{a^5}{15}.
+\end{equation}
+We use Taylor expansions near the origin for
+numerically stable evaluation.
+
+Since right multiplication by the fixed quaternion
+$q^n$ is linear, the derivatives of the updated
+quaternion $q=E(\boldsymbol\omega)q^n$ follow
+directly from those of $E$. We denote its Jacobian
+and component Hessians by
+\begin{equation}
+ Q=\frac{\partial q}{\partial\boldsymbol\omega},
+ \qquad
+ Q_\alpha^{(2)}
+ =\frac{\partial^2 q_\alpha}
+        {\partial\boldsymbol\omega^2}.
+\end{equation}
+
+\paragraph{Rotation matrix derivatives.}
+For energy differentiation, we use the quadratic
+extension $R_h$ in
+Eq.~\eqref{eq:supp_rotation_numerator}, which agrees
+with $R$ along the unit quaternion trajectory.
+Let
+\begin{equation}
+ G_\alpha=\frac{\partial R_h}{\partial q_\alpha},
+ \qquad
+ T_{\alpha\beta}
+ =\frac{\partial^2 R_h}
+        {\partial q_\alpha\partial q_\beta}.
+\end{equation}
+Since $R_h$ is a homogeneous quadratic function of
+$q$, its second derivatives are constant:
+\begin{align}
+ T_{00}&=2I_3,\\
+ T_{0j}=T_{j0}&=2[\mathbf e_j]_\times,\\
+ T_{jk}&=2(\mathbf e_j\mathbf e_k^T
+          +\mathbf e_k\mathbf e_j^T-\delta_{jk}I_3).
+\end{align}
+The rotation matrix and its first derivatives can
+therefore be expressed as
+\begin{equation}
+ R_h(q)=\frac12\sum_{\alpha,\beta=0}^3
+ q_\alpha q_\beta T_{\alpha\beta},
+ \qquad
+ G_\alpha=\sum_{\beta=0}^3 q_\beta T_{\alpha\beta}.
+\end{equation}
+
+\paragraph{Inertial derivatives.}
+Differentiating the translational inertial term in
+Eq.~\eqref{eq:supp_rigid_inertia} gives
+\begin{equation}
+ \mathbf g_c^{\mathrm{in}}
+ =m_b(\mathbf c_b-\hat{\mathbf c}_b),
+ \qquad
+ H_{cc}^{\mathrm{in}}=m_bI_3.
+\end{equation}
+For the rotational inertial term
+$\frac12\operatorname{tr}(D_bS_bD_b^T)$, where
+$D_b=R_h(q)-\hat R_b$, the quaternion derivatives are
+\begin{align}
+ (g_q)_\alpha
+ &=\operatorname{tr}(D_b^TG_\alpha S_b),\\
+ (H_{qq})_{\alpha\beta}
+ &=\operatorname{tr}(G_\alpha^TG_\beta S_b)
+ +\operatorname{tr}(D_b^TT_{\alpha\beta}S_b).
+\end{align}
+Applying the first- and second-order chain rules
+to $q(\boldsymbol\omega)$ gives
+\begin{align}
+ \mathbf g_\omega^{\mathrm{in}}
+ &=Q^T\mathbf g_q,\\
+ H_{\omega\omega}^{\mathrm{in}}
+ &=Q^TH_{qq}Q
+ +\sum_{\alpha=0}^3(g_q)_\alpha Q_\alpha^{(2)}.
+\end{align}
+Since $S_b$ and $\hat R_b$ are precomputed, these
+inertial derivatives can be evaluated independently
+of the number of vertices in the rigid body.
+
+\paragraph{Vertex position derivatives.}
+For a rigid body vertex
+$\mathbf x_i=\mathbf c_b+R_h(q)\mathbf X_i$,
+define its angular-velocity Jacobian and coordinate
+Hessians by
+\begin{equation}
+ J_i=\frac{\partial\mathbf x_i}{\partial\boldsymbol\omega},
+ \qquad
+ K_{ik}=\frac{\partial^2x_{ik}}
+              {\partial\boldsymbol\omega^2}.
+\end{equation}
+The chain rule gives
+\begin{align}
+ J_i&=
+ \begin{bmatrix}
+ G_0\mathbf X_i&\cdots&G_3\mathbf X_i
+ \end{bmatrix}Q,\\
+ K_{ik}&=Q^TM_{ik}Q
+ +\sum_{\alpha=0}^3
+ (G_\alpha\mathbf X_i)_k Q_\alpha^{(2)},
+\end{align}
+where
+$(M_{ik})_{\alpha\beta}=(T_{\alpha\beta}\mathbf X_i)_k$.
+
+\paragraph{Potential energy derivatives.}
+Let $U(\mathbf x)$ denote a scalar world-space
+potential, and let $A_b$ be the set of its participating
+vertices belonging to rigid body $b$.
+We denote the vertex-space derivatives by
+\begin{equation}
+ \mathbf g_i=\frac{\partial U}{\partial\mathbf x_i},
+ \qquad
+ H_{ij}=\frac{\partial^2 U}
+ {\partial\mathbf x_i\partial\mathbf x_j}.
+\end{equation}
+The translational derivatives are
+\begin{equation}
+ \mathbf g_c^U=\sum_{i\in A_b}\mathbf g_i,
+ \qquad
+ H_{cc}^U=\sum_{i,j\in A_b}H_{ij},
+\end{equation}
+since the vertex positions depend affinely on the
+center of mass. Similarly, the rotational derivatives
+are
+\begin{align}
+ \mathbf g_\omega^U
+ &=\sum_{i\in A_b}J_i^T\mathbf g_i,\\
+ H_{\omega\omega}^U
+ &=\sum_{i,j\in A_b}J_i^TH_{ij}J_j
+ +\sum_{i\in A_b}\sum_{k=1}^3g_{ik}K_{ik}.
+ \label{eq:supp_rigid_pullback}
+\end{align}
+For friction, we use the positive-semidefinite Hessian
+approximation
+\begin{equation}
+ H_{\omega\omega}^{\mathrm{fric}}
+ =
+ \sum_{i,j\in A_b}
+ J_i^TH_{ij}^{\mathrm{fric}}J_j,
+\end{equation}
+omitting the second-order kinematic curvature term.
+Unlike a deformable vertex update, multiple vertices
+of a collision pair may belong to the same
+block. Consequently, the off-diagonal vertex Hessian
+blocks must be included in the rigid body derivatives.
+The second term of the rotational Hessian accounts
+for the curvature of the rigid kinematic map.
+
+Combining the inertial and potential energy derivatives,
+we obtain
+\begin{align}
+ \mathbf g_c
+ &=\mathbf g_c^{\mathrm{in}}
+   +(\Delta t)^2\mathbf g_c^{PE},\\
+ H_{cc}
+ &=H_{cc}^{\mathrm{in}}
+   +(\Delta t)^2H_{cc}^{PE},\\
+ \mathbf g_\omega
+ &=\mathbf g_\omega^{\mathrm{in}}
+   +(\Delta t)^2\mathbf g_\omega^{PE},\\
+ H_{\omega\omega}
+ &=H_{\omega\omega}^{\mathrm{in}}
+   +(\Delta t)^2H_{\omega\omega}^{PE}.
+\end{align}
+These give the two local Newton systems described
+in the main document. The rotational derivatives are
+evaluated after applying the translational correction.
+The same formulas apply to rigid--deformable
+interactions, with the deformable vertices held fixed
+during the rigid body correction.
+
+\subsection{Rigid Body Trust Regions}
+\label{sec:supp_rigid_trust_regions}
+
+\subsubsection{Adaptive Trust Region Radii}
+
+Let $\bar{\mathbf c}_b$ and $\bar q_b$ denote the center of mass and
+orientation at the current rebuild. We define the admissible poses by
+\begin{align}
+ \mathbf c_b&\in\bar{\mathbf c}_b+[-r_b,r_b]^3,
+ \label{eq:supp_com_box}\\
+ 2\arccos(|\bar q_b^Tq_b|)&\leq\vartheta_b.
+ \label{eq:supp_angular_region}
+\end{align}
+Analogous to the deformable case, we choose the radii using the
+previous displacement history and the inertial motion:
+\begin{align}
+ r_b&=\operatorname{clamp}\bigl(\eta\max(d_b^{\mathrm{prev}},
+       \Delta t\norm{\mathbf v_b^n}),r_{\min},r_{\max}\bigr),\\
+ \vartheta_b&=\operatorname{clamp}\bigl(\eta\max(\Delta\vartheta_b^{\mathrm{prev}},
+       \Delta t\norm{\boldsymbol\omega_b^n}),
+       \vartheta_{\min},\vartheta_{\max}\bigr).
+\end{align}
+Here $d_b^{\mathrm{prev}}$ and
+$\Delta\vartheta_b^{\mathrm{prev}}$ denote the
+translational and angular displacements of rigid
+body $b$ during the previous time step, respectively,
+and $\eta=1.2$ is a temporal padding factor.
+The angular displacement is measured as
+$\Delta t\norm{\boldsymbol\omega_b^{\mathrm{end}}}$
+at the end of the previous time step.
+These adaptive radii affect the number of registered
+pairs and the permissible corrections, but do not
+affect the collision-free guarantee.
+
+\subsubsection{Spherical-Cap Bounding Boxes}
+
+For a vertex $i$ with $\rho_i=\norm{\mathbf X_i}>0$, let
+$\mathbf u_i=R(\bar q_b)\mathbf X_i/\rho_i$. For $0\leq\vartheta_b\leq\pi$,
+define the unit spherical cap
+\begin{equation}
+ \mathcal U_i=\{\mathbf u\in\mathbb R^3:\norm{\mathbf u}=1,
+                 \ \mathbf u_i^T\mathbf u\geq\cos\vartheta_b\}.
+\end{equation}
+The spherical cap of radius $\rho_i$ is then $\mathcal S_i=\rho_i\mathcal U_i$.
+For coordinate $k$, let $a=u_{ik}$, $C=\cos\vartheta_b$ and
+$S=\sin\vartheta_b$. The coordinate extrema of $\mathcal U_i$ are
+\begin{align}
+ U_k&=\begin{cases}1,&a\geq C,\\
+ aC+\sqrt{1-a^2}S,&a<C,\end{cases}\\
+ L_k&=\begin{cases}-1,&-a\geq C,\\
+ aC-\sqrt{1-a^2}S,&-a<C.\end{cases}
+ \label{eq:supp_cap_extrema}
+\end{align}
+We use these bounds to construct the vertex blue box
+\begin{equation}
+ B_i=\prod_{k=1}^3[\bar c_{bk}+\rho_iL_k-r_b,\,
+                         \bar c_{bk}+\rho_iU_k+r_b].
+ \label{eq:supp_rigid_blue_box}
+\end{equation}
+If $\rho_i=0$, the vertex coincides with the center of mass and
+$B_i$ is simply the center-of-mass box. For $\vartheta_b\geq\pi$,
+all orientations are admissible and we set $L_k=-1$, $U_k=1$.
+
+\begin{lemma}[Conservative rigid body blue boxes]
+\label{lem:rigid_blue_box}
+For every pose satisfying Eqs.~\eqref{eq:supp_com_box} and
+\eqref{eq:supp_angular_region}, the world-space position of each
+rigid body vertex belongs to its blue box in
+Eq.~\eqref{eq:supp_rigid_blue_box}.
+\end{lemma}
+
+\noindent\emph{Lean:} \texttt{\small rigid\_\allowbreak{}blue\_\allowbreak{}box\_\allowbreak{}conservative} (P20; cap bounds P22); see Appendix~\ref{sec:lean}.
+
+
+\subsubsection{Angular Trust Region Step Size Limitation}
+
+For a translational correction, the proposed center of mass is
+clamped component-wise to its trust-region box. The line segment
+from the current center of mass to the clamped point remains in
+that box by convexity. A subsequent CCD truncation of the segment
+therefore also preserves this constraint.
+
+For the rotational correction, let $q$ and $q^*$ be the current and
+proposed unit quaternions. We retain their signs and form the relative
+quaternion $q^*q^{-1}=(w,\mathbf v)$. If $\norm{\mathbf v}>0$, define
+\begin{equation}
+ \mathbf a=\frac{\mathbf v}{\norm{\mathbf v}},\qquad
+ \Theta=2\operatorname{atan2}(\norm{\mathbf v},w).
+\end{equation}
+The proposed rotation follows the arc
+\begin{equation}
+ q(s)=q\cos(s\Theta/2)+(0,\mathbf a)q\sin(s\Theta/2),
+ \quad s\in[0,1].
+ \label{eq:supp_quaternion_arc}
+\end{equation}
+Thus $q(0)=q$ and $q(1)=q^*$. We do not replace $q^*$ by $-q^*$ to
+select a shorter arc. Identical quaternions require no rotation;
+antipodal quaternions encode an ambiguous full turn whose axis cannot
+be recovered from the endpoints alone. Such an ambiguous arc is
+excluded from this construction and must not be accepted as an
+unchecked rotation.
+
+Assume the current orientation is admissible. For $\vartheta_b<\pi$,
+we may choose the sign of the anchor $\bar q_b$ so that
+$A=\bar q_b^Tq\geq0$ without changing the trust region. Set
+\begin{equation}
+ B=\bar q_b^T((0,\mathbf a)q),\qquad
+ c_0=\cos(\vartheta_b/2)>0.
+\end{equation}
+Substituting Eq.~\eqref{eq:supp_quaternion_arc} into
+Eq.~\eqref{eq:supp_angular_region}, the connected admissible portion
+of the arc containing its start is described by
+\begin{equation}
+ A\cos u+B\sin u\geq c_0,\qquad u=s\Theta/2.
+ \label{eq:supp_arc_constraint}
+\end{equation}
+Write $M=\sqrt{A^2+B^2}$ and $\phi=\operatorname{atan2}(B,A)$.
+Since $A\geq c_0>0$, we have $M\geq c_0$ and
+$-\pi/2<\phi<\pi/2$. Equation~\eqref{eq:supp_arc_constraint}
+is equivalent to $\cos(u-\phi)\geq c_0/M$. The connected interval
+containing $u=0$ is therefore
+\begin{equation}
+ \left[\phi-\arccos(c_0/M),\ \phi+\arccos(c_0/M)\right].
+\end{equation}
+The first forward exit occurs at the upper endpoint
+$u_{\mathrm{exit}}=\phi+\arccos(c_0/M)$. Accordingly, for $\Theta>0$
+we restrict the proposed arc to the fraction
+\begin{equation}
+ s_{\mathrm{TR}}=\min\left(1,\frac{2u_{\mathrm{exit}}}{\Theta}\right).
+ \label{eq:supp_arc_clip}
+\end{equation}
+For $\vartheta_b\geq\pi$, the angular trust region is unrestricted
+and no angular clipping is needed.
+
+\begin{lemma}[Containment of the accepted rotational trajectory]
+\label{lem:rigid_arc_containment}
+Assume the initial pose satisfies Eqs.~\eqref{eq:supp_com_box}
+and~\eqref{eq:supp_angular_region}. For a well-defined proposed
+arc, every orientation $q(s)$ with $0\leq s\leq s_{\mathrm{TR}}$
+satisfies the angular trust-region constraint. With the center of
+mass held fixed inside its box, all corresponding vertex positions
+remain in their blue boxes, including after further CCD truncation.
+\end{lemma}
+
+\noindent\emph{Lean:} \texttt{\small rigid\_\allowbreak{}arc\_\allowbreak{}containment} (P21; first-exit bound P25); see Appendix~\ref{sec:lean}.
+
+
+Note that this is a first-exit calculation: testing only the trial
+orientation would not exclude an arc that leaves and subsequently
+reenters the trust region. If CCD accepts a fraction $s_{\mathrm{ccd}}$
+of the trust-region-limited arc, the accepted orientation is
+$q^+=q(s_{\mathrm{TR}}s_{\mathrm{ccd}})$. To recover the angular
+velocity, let $(w^+,\mathbf v^+)=q^+(q_b^n)^{-1}$. For a nonzero
+vector part we use the same full-arc branch,
+\begin{equation}
+ \boldsymbol\omega_b^+=
+ \frac{2\operatorname{atan2}(\norm{\mathbf v^+},w^+)}{\Delta t}
+ \frac{\mathbf v^+}{\norm{\mathbf v^+}}.
+\end{equation}
+The identity has the zero-angular-velocity limit; an exact full
+turn is ambiguous and excluded. Consequently the accepted correction
+scales the relative rotation angle, not the angular-velocity increment
+or the world-space vertex displacements.
+
+\subsection{Rigid Body Continuous Collision Detection}
+\label{sec:supp_rigid_ccd}
+
+\paragraph{Translational CCD}
+A rigid translational correction gives all vertices of the body the
+same displacement. For vertex--triangle queries, a translating
+triangle against a fixed vertex is equivalent to a fixed triangle
+against the inversely translating vertex. For edge--edge queries,
+the two edge directions are constant and their relative offset is
+affine in the motion parameter, so the signed-volume coplanarity
+condition is affine as well. Thus the linear CCD tests in
+Section~\ref{sec:linear_ccd} apply, with the same finite-primitive
+intersection checks and conservative handling of degenerate cases.
+
+\paragraph{Rotational CCD}
+\textcolor{red}{This is from Codex, but need a careful check}\par
+Let $\mathbf a$ be the unit rotation axis and $0\le\Theta<2\pi$ the
+proposed relative angle of the well-defined quaternion arc.
+For an initial offset $\mathbf r=\mathbf x(0)-\mathbf c$,
+write $\mathbf r_\parallel=(\mathbf a^T\mathbf r)\mathbf a$ and
+$\mathbf r_\perp=\mathbf r-\mathbf r_\parallel$. The actual path is
+\begin{equation}
+ \mathbf x(s)=\mathbf c+\mathbf r_\parallel
+ +\cos(s\Theta)\mathbf r_\perp
+ +\sin(s\Theta)(\mathbf a\times\mathbf r_\perp),\quad s\in[0,1].
+ \label{eq:supp_rotational_path}
+\end{equation}
+For a stationary triangle with plane normal $\mathbf n$ and vertex
+$\mathbf v_0$, its plane equation becomes
+\begin{equation}
+ A\cos(s\Theta)+B\sin(s\Theta)+C=0,
+ \label{eq:supp_rotation_roots}
+\end{equation}
+where $A=\mathbf n^T\mathbf r_\perp$,
+$B=\mathbf n^T(\mathbf a\times\mathbf r_\perp)$, and
+$C=\mathbf n^T(\mathbf c+\mathbf r_\parallel-\mathbf v_0)$.
+For $\Theta>0$, $M=\sqrt{A^2+B^2}>0$, and $|C|\le M$, all candidates are
+$s=(\phi\pm\arccos(-C/M)+2\pi k)/\Theta$, where
+$\phi=\operatorname{atan2}(B,A)$ and $k\in\mathbb Z$.
+We keep candidates in $[0,1]$ whose barycentric coordinates lie in
+the triangle. A rotating triangle against a fixed vertex uses inverse
+relative rotation. The case $M=0$ distinguishes constant separation
+from persistent coplanarity; $\Theta=0$ gives a stationary path.
+
+For edge--edge queries, write the moving and stationary edges relative
+to $\mathbf c$ as $\mathbf p+t\mathbf d$ and $\mathbf q+u\mathbf e$.
+Their axial heights are $h_0+t(h_1-h_0)$ and $h_2+u e_n$.
+If $h_1\ne h_0$, equal heights determine
+$t(u)=(h_2+u e_n-h_0)/(h_1-h_0)$. Set
+$\mathbf p'=\mathbf p_\perp+(h_2-h_0)\mathbf d_\perp/(h_1-h_0)$ and
+$\mathbf v=e_n\mathbf d_\perp/(h_1-h_0)$. Their perpendicular components
+then have the form $\mathbf p'+u\mathbf v$ and
+$\mathbf q_\perp+u\mathbf e_\perp$, so equal radii give the quadratic
+\begin{equation}
+ \|\mathbf q_\perp+u\mathbf e_\perp\|^2
+ -\|\mathbf p'+u\mathbf v\|^2=0.
+ \label{eq:supp_rotation_radial}
+\end{equation}
+For each root with $t,u\in[0,1]$, the oriented angle between these
+radial vectors gives a candidate $s$; we retain angles in the proposed
+arc and take the earliest contact. Flat and persistently coplanar
+cases require planar or continuous-family tests.
+
+The Lean reference isolator additionally certifies the actual
+finite-primitive distance $d(s)$ without a nondegeneracy assumption.
+If every material offset has norm at most $R$, it proves the
+Lipschitz bound $|d(s)-d(t)|\le4R|\Theta|\,|s-t|$.
+An interval $[a,b]$ is certified clear when its midpoint distance
+exceeds $4R|\Theta|(b-a)/2$; otherwise it is subdivided.
+Unresolved leaves are retained, and the accepted step stops before
+their earliest left endpoint. This supplies an exact-real conservative
+reference certificate, including for tangent and degenerate contacts.
+
+\noindent\emph{Lean:} P27 and P28; see Table~\ref{tab:lean_map}.
+
+\section{Conservative Contact Culling}
+\label{sec:culling_proof}
+
+The conservative pair registration in
+Lemma~\ref{lem:registration_complete} may include many pairs
+that do not require barrier evaluations or CCD queries. We use
+three levels of culling: convex hull culling over the entire
+trust region, barrier and friction filtering at the current configuration,
+and swept-AABB culling for a proposed correction.
+Figure~\ref{fig:contact_culling_layers} illustrates the three
+criteria using point--segment pairs in two dimensions. The
+following arguments apply to vertex--triangle and edge--edge
+pairs in three dimensions, including rigid and deformable bodies.
+
+% Requires \usepackage{tikz}. The drawing is a 2D analogue of VT contact.
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+    bluebox/.style={draw=blue!70!black,thin},
+    redbox/.style={draw=red!75!black,dashed,thin},
+    hull/.style={draw=orange!80!black,fill=orange!12,thick},
+    geom/.style={black,thick},
+    support/.style={gray,densely dashed,thin},
+    dot/.style={circle,fill=black,inner sep=1.5pt}]
+% (a) Segment endpoints (.6,2.25), (3.3,.45); half-width .22.
+% Point (2.65,2.25); closest-point direction parallel to (2,3).
+\begin{scope}
+  \path[use as bounding box] (-.20,-.87) rectangle (4.55,3.55);
+  \draw[redbox] (.38,.23) rectangle (3.52,2.47);
+  \draw[green!50!black,densely dashed,thin] (.03,-.12) rectangle (3.87,2.82);
+  \path[hull] (.38,2.03)--(3.08,.23)--(3.52,.23)--(3.52,.67)--(.82,2.47)--(.38,2.47)--cycle;
+  \draw[bluebox] (.38,2.03) rectangle (.82,2.47);
+  \draw[bluebox] (3.08,.23) rectangle (3.52,.67);
+  \draw[bluebox,fill=blue!6] (2.43,2.03) rectangle (2.87,2.47);
+  \draw[geom] (.6,2.25)--(3.3,.45);
+  \node[dot,label=left:$a$] at (.6,2.25) {};
+  \node[dot,label=below:$b$] at (3.3,.45) {};
+  \node[dot,label=above:$p$] at (2.65,2.25) {};
+  % Supporting lines 2x+3y=9.05 and 2x+3y=10.95 (actual 9.05,10.95).
+  \draw[support] (.82,2.47)--(3.82,.47);
+  \draw[support] (1.68,2.53)--(4.18,.8633);
+  % Closest point on current segment: (2.01923,1.30385).
+  \draw[->,black,thin] (2.01923,1.30385)--(2.65,2.25) node[pos=.56,right=2pt] {$\mathbf n$};
+  \fill (2.01923,1.30385) circle (1.2pt);
+  % gap between supporting lines at normal displacement (0.2923,0.4385)
+  \draw[<->,thick] (3.10,.95)--(3.3923,1.3885) node[midway,right=1pt] {$g/\|\mathbf n\|$};
+  \node[orange!80!black] at (1.42,.65) {$\mathcal H_s$};
+  \node[red!75!black,anchor=east] at (3.50,2.62) {$R_s$};
+  \node[green!50!black,anchor=west] at (.03,2.95) {$G_s$};
+  \node[anchor=north] at (2.10,-.32) {\textbf{(a)} Convex hull culling};
+\end{scope}
+\begin{scope}[xshift=5.05cm]
+  \path[use as bounding box] (-.20,-.87) rectangle (4.55,3.55);
+  % Current point and segment, with a pair still registered by larger boxes.
+  \draw[redbox] (.30,.15) rectangle (3.70,2.65);
+  \draw[bluebox] (2.35,1.75) rectangle (3.85,3.15);
+  \draw[black!55,thin] (.80,.45) rectangle (2.70,1.30);
+  \draw[geom] (.80,1.30)--(2.70,.45);
+  \node[dot] at (.80,1.30) {};
+  \node[dot] at (2.70,.45) {};
+  \node[dot,label=above:$p$] at (3.10,2.45) {};
+  \draw[<->,thick] (2.70,1.30)--(3.10,2.45) node[midway,right=2pt] {$d_A$};
+  \node[black!65] at (1.66,-.02) {$A_s$};
+  \node at (1.05,3.10) {$d_A>\hat d$};
+  \node[anchor=north] at (2.10,-.32) {\textbf{(b)} Barrier and Friction filtering};
+\end{scope}
+\begin{scope}[xshift=10.1cm]
+  \path[use as bounding box] (-.20,-.87) rectangle (4.55,3.55);
+  \draw[redbox] (.30,.15) rectangle (3.70,2.65);
+  \draw[bluebox] (2.35,1.75) rectangle (3.85,3.15);
+  \draw[black!55,thin] (.80,.45) rectangle (2.70,1.30);
+  \draw[geom] (.80,1.30)--(2.70,.45);
+  \node[dot] at (.80,1.30) {};
+  \node[dot] at (2.70,.45) {};
+  \draw[blue!70!black,fill=blue!8] (2.65,1.90) rectangle (3.10,2.45);
+  \draw[->,thick] (3.10,2.45)--(2.65,1.90);
+  \node[dot,label=above:$p$] at (3.10,2.45) {};
+  \fill[white] (2.65,1.90) circle (1.7pt);
+  \draw (2.65,1.90) circle (1.7pt);
+  \node[blue!70!black,anchor=west] at (3.17,2.13) {$S_p$};
+  \node[black!65] at (1.66,-.02) {$S_s$};
+  \node at (1.38,3.10) {$S_p\cap S_s=\emptyset$};
+  \node[anchor=north] at (2.10,-.32) {\textbf{(c)} CCD culling};
+\end{scope}
+\end{tikzpicture}
+\caption{Three levels of contact culling, illustrated using independent 2D point--segment examples (the analogue of vertex--triangle contact in 3D). (a) Although the point's blue box overlaps the segment's green box, the projection gap between the reachable convex hulls certifies separation until the next rebuild. (b) The distance $d_A$ between the current primitive AABBs exceeds the barrier activation distance; only the current barrier evaluation is skipped. (c) The swept AABBs of the proposed correction are disjoint, so CCD is unnecessary for that correction.}
+\Description{Three planar diagrams distinguishing whole-region
+convex-hull separation, current-configuration distance filtering,
+and swept-box separation for a proposed correction.}
+\label{fig:contact_culling_layers}
+\end{figure*}
+
+
+\subsection{Convex Hull Culling}
+
+For a primitive $p$, let
 \[
-    \tau_p \in (0,1].
+    \mathcal H_p=\operatorname{conv}
+    \left(\bigcup_{i\in p}B_i\right)
 \]
-We collect these confirmed impact times in
+be the convex hull of its constituent blue boxes. For a vertex,
+$\mathcal H_p$ is simply its blue box. For an edge or triangle,
+$\mathcal H_p$ is generally tighter than its red AABB $R_p$.
+For a primitive pair $(p,q)$, define
 \[
-    \mathcal{T}_i
-    =
-    \left\{
-        \tau_p\in(0,1]
-        \;:\;
-        p\in\mathcal{R}_i
-        \text{ and } \tau_p \text{ is a confirmed time of impact}
-    \right\}.
+    d^*_{pq}=\operatorname{dist}(\mathcal H_p,\mathcal H_q).
 \]
-If $\mathcal{T}_i$ is nonempty, we define
+Unlike the actual primitive distance, $d^*_{pq}$ is constant
+until the next trust-region rebuild. We need not construct
+these convex hulls or compute their distance exactly: a lower
+bound exceeding $\hat d$ is sufficient to cull the pair.
+
+Let $\mathbf a^{(0)}$ and $\mathbf b^{(0)}$ be the closest
+points on primitives $p$ and $q$ at the time of rebuilding.
+We use $\mathbf n=\mathbf a^{(0)}-\mathbf b^{(0)}$ as a
+candidate separation direction. For $\mathbf n\neq\mathbf 0$,
+define the projection extrema
 \[
-    t_{\min}=\min_{\tau\in\mathcal{T}_i}\tau .
+    L_p=\min_{i\in p}\min_{\mathbf z\in B_i}\mathbf n^T\mathbf z,
+    \qquad
+    U_p=\max_{i\in p}\max_{\mathbf z\in B_i}\mathbf n^T\mathbf z,
 \]
-The accepted update is then scaled by
+and similarly for $q$. The signed projection gap is
+$g(\mathbf n)=\max(L_p-U_q,L_q-U_p)$.
+The pair is culled if $g(\mathbf n)>\|\mathbf n\|\hat d$;
+otherwise it is retained. A zero direction does not provide a
+certificate and the pair is retained. We remove certified pairs
+from the incident contact lists until the next rebuild.
+
+\begin{theorem}[Completeness under convex hull culling]
+\label{thm:pruning_complete}
+For every box-valid configuration $\mathbf x$ and every
+admissible primitive pair $(p,q)$, the following bound holds
+for any fixed nonzero direction $\mathbf n$:
 \[
-    \omega_{\mathrm{safe}}
-    =
-    \begin{cases}
-    1, & \mathcal{T}_i=\emptyset,\\
-    \gamma\,t_{\min}, & \mathcal{T}_i\neq\emptyset,
-    \end{cases}
+    d_{(p,q)}(\mathbf x)\geq d^*_{pq}
+    \geq\frac{g(\mathbf n)}{\|\mathbf n\|}.
 \]
-where $\gamma\in(0,1)$ is a safety factor. Since
-$\gamma t_{\min}<t_{\min}$, the accepted displacement stops strictly
-before the earliest confirmed impact among all registered pairs
-involving vertex $i$.
+Consequently, if $\widetilde{\mathcal R}$ is obtained by
+removing only pairs satisfying
+$g(\mathbf n)>\|\mathbf n\|\hat d$ from $\mathcal R$, then
+\[
+    d_r(\mathbf x)\leq\hat d
+    \quad\Longrightarrow\quad r\in\widetilde{\mathcal R}
+\]
+for every admissible pair $r$ and every box-valid configuration.
+\end{theorem}
+
+\noindent\emph{Lean:} \texttt{\small convex\_\allowbreak{}hull\_\allowbreak{}culling} (P09); see Appendix~\ref{sec:lean}.
+
+
+\paragraph{Reuse until rebuilding.}
+The whole-region certificate remains valid while the blue boxes and
+projection direction stay fixed; see \texttt{convex\_\allowbreak{}hull\_\allowbreak{}culling}
+(P09). Closest points need not be recomputed until the next rebuild.
+
+\subsection{Barrier and Friction Filtering}
+
+Pairs retained after convex hull culling may have zero barrier
+contribution at the current configuration. Let $A_p(\mathbf x)$
+be the AABB of primitive $p$ at its current positions (a single
+point for a vertex). We first use the distance between the
+current AABBs as a lower bound on the primitive distance. We
+additionally use the point--plane distance for a vertex--triangle
+pair or the supporting-line separation for an edge--edge pair
+when the corresponding normal is nonzero. These tests are
+configuration-specific and do not remove pairs from the incident
+contact lists.
+
+\begin{lemma}[Conservative barrier and friction filtering]
+\label{lem:barrier_filtering}
+For a vertex--triangle pair $(i,t)$, let $\mathbf n_t$
+be a nonzero normal to the triangle and $\mathbf x_a$
+one of its vertices. The primitive distance satisfies
+\begin{equation}
+ d_{(i,t)}(\mathbf x)
+ \geq
+ \frac{|\mathbf n_t^T(\mathbf x_i-\mathbf x_a)|}
+ {\|\mathbf n_t\|}.
+\end{equation}
+Similarly, for an edge--edge pair $(e,f)$ with
+nonparallel edge directions $\mathbf u$ and $\mathbf v$
+and respective endpoints $\mathbf x_a$ and $\mathbf x_b$,
+\begin{equation}
+ d_{(e,f)}(\mathbf x)
+ \geq
+ \frac{|(\mathbf u\times\mathbf v)^T
+ (\mathbf x_b-\mathbf x_a)|}
+ {\|\mathbf u\times\mathbf v\|}.
+\end{equation}
+If either corresponding lower bound exceeds $\hat d$,
+the barrier contribution and a friction contribution using the
+current barrier-derived normal force vanish, with zero first two
+derivatives. For frozen friction data, skipping additionally requires
+that the stored normal force is zero.
+\end{lemma}
+
+\noindent\emph{Lean:} \texttt{\small conservative\_\allowbreak{}barrier\_\allowbreak{}friction\_\allowbreak{}filtering} (P10); see Appendix~\ref{sec:lean}.
+
+
+The same condition applies to current-AABB distance filtering.
+Pairs are kept in the retained set: inactivity at one configuration
+does not establish separation along a proposed correction. A frozen
+nonzero friction term must be assembled even when the current barrier
+is filtered out. Likewise, whole-region culling removes a frozen
+friction contribution only if its stored load is zero.
+
+\subsection{CCD Culling}
+
+For a proposed correction, let $S_i$ be an AABB enclosing
+the entire vertex trajectory $\mathbf x_i(\alpha)$,
+$\alpha\in[0,1]$. For linear trajectories, the two endpoints
+suffice to construct $S_i$, whereas for rigid rotations,
+we use the spherical-cap bounds associated with the
+proposed rotation arc. For a stationary vertex, $S_i$
+reduces to its current position. The swept AABB of
+primitive $p$ is then given by
+\[
+    S_p=\operatorname{AABB}\left(\bigcup_{i\in p}S_i\right).
+\]
+Disjoint swept boxes imply separation at every parameter.
+We may therefore skip the pair's CCD query when
+$S_p\cap S_q=\emptyset$~\cite{ericson2004collision}.
+
+\paragraph{Reuse of separation certificates.}
+For a single-moving-vertex correction $\Delta\mathbf x_i$,
+a point on the moving primitive with fixed barycentric weights
+moves by at most $\alpha\|\Delta\mathbf x_i\|$ at parameter
+$\alpha$. By the triangle inequality and minimization over
+primitive points,
+\[
+    d_{(p,q)}(\mathbf x(\alpha))\geq
+    d_{(p,q)}(\mathbf x(0))-\alpha\|\Delta\mathbf x_i\|.
+\]
+Thus, a certified lower bound $D$ from the current configuration
+can also exclude collision along this correction if
+$D>\|\Delta\mathbf x_i\|$ (or
+$D>\|\Delta\mathbf x_i\|+\epsilon$ for positive clearance).
+This is another way to avoid CCD for sufficiently small
+corrections; only valid separation certificates may be reused.
+
 
 \section{Collision-Free Guarantee}
 \label{sec:collision_free_guarantee}
 
-We show that the proposed CCD trust-region Gauss--Seidel solver
-preserves collision freedom independently of the particular
-trust-region box sizes and pair-set rebuild frequency, provided that
-all accepted vertex trajectories remain within the current
-trust-region boxes and that the registered pair set is conservative
-for those boxes. We give the definitions and statements here together
-with proof sketches; complete proofs are machine-checked in Lean and
-described in Appendix~\ref{sec:lean}. Let $\mathcal P_{VT}$ denote
-the set of non-adjacent vertex--triangle pairs and let
-$\mathcal P_{EE}$ denote the set of non-adjacent edge--edge pairs.
-For a configuration $\mathbf x$, let
-$d_p(\mathbf x)$ be the unsigned distance of pair
-$p \in \mathcal P_{VT}\cup\mathcal P_{EE}$.  We say that
-$\mathbf x$ is collision-free if
+We state the results and their assumptions; complete proofs are checked
+in Lean (Appendix~\ref{sec:lean}).
+Let $\mathcal P=\mathcal P_{VT}\cup\mathcal P_{EE}$ be the finite set
+of admissible non-adjacent vertex--triangle and edge--edge pairs.
+Pairs internal to a rigid body are excluded. Volumetric objects use
+their boundary collision meshes, so the result does not test element
+inversion. For $p=(p_1,p_2)$, define
 \[
-    d_p(\mathbf x) > 0
-    \qquad
-    \forall p \in \mathcal P_{VT}\cup\mathcal P_{EE}.
+ d_p(\mathbf x)=\min_{\substack{\mathbf a\in p_1(\mathbf x)\\
+                               \mathbf b\in p_2(\mathbf x)}}
+                         \|\mathbf a-\mathbf b\|.
 \]
+Finite primitives are compact convex hulls of their vertices, so the
+minimum is attained. A configuration is collision-free when
+$d_p(\mathbf x)>0$ for every $p\in\mathcal P$. Each pair distance
+depends only on that pair's incident vertices.
 
-For each vertex $i$, let $B_i$ be its trust-region box.  For an edge
-$e=(i,j)$ and a triangle $t=(i,j,k)$, define reachable boxes
+\subsection{Conservative pair registration}
+Fix blue boxes $B_i$ until the next rebuild and write
+$\mathcal Q_B=\{\mathbf x:\mathbf x_i\in B_i\ \forall i\}$.
+For a primitive $p_j$, let $R_{p_j}$ enclose the convex hull of its
+vertex boxes, using $R_{p_j}=B_i$ for a vertex. For $\hat d>0$,
+the registered set is
 \[
-    R_e \supseteq \operatorname{conv}(B_i\cup B_j),
-    \qquad
-    R_t \supseteq \operatorname{conv}(B_i\cup B_j\cup B_k).
+ \mathcal R=\{(p_1,p_2)\in\mathcal P:
+ R_{p_1}\cap(R_{p_2}\oplus[-\hat d,\hat d]^3)\ne\emptyset\}.
 \]
-Thus, for any box-valid configuration satisfying
-$\mathbf x_i\in B_i$ for all vertices $i$, every point on edge $e$
-lies in $R_e$ and every point on triangle $t$ lies in $R_t$.
-
-Let $\hat d>0$ be the barrier activation distance.  We define the
-registered pair sets by
-\[
-    \mathcal R_{VT}
-    =
-    \{(i,t)\in \mathcal P_{VT}
-      \;:\;
-      B_i \cap (R_t \oplus \hat d) \neq \emptyset
-    \},
-\]
-and
-\[
-    \mathcal R_{EE}
-    =
-    \{(e,f)\in \mathcal P_{EE}
-      \;:\;
-      R_e \cap (R_f \oplus \hat d) \neq \emptyset
-    \},
-\]
-where $R\oplus \hat d$ denotes the Minkowski sum of an AABB $R$ with
-the axis-aligned cube $[-\hat d,\hat d]^3$, equivalently expanding
-each coordinate interval of $R$ by $\hat d$.  Let
-\[
-    \mathcal R = \mathcal R_{VT}\cup \mathcal R_{EE}.
-\]
+These are the blue--green VT and red--green EE overlap tests.
 
 \begin{lemma}[Completeness of pair registration]
 \label{lem:registration_complete}
-For any box-valid configuration $\mathbf x$, if a non-adjacent
-vertex--triangle or edge--edge pair satisfies
-$d_p(\mathbf x)\le \hat d$, then $p\in\mathcal R$.
+For every $\mathbf x\in\mathcal Q_B$ and $p\in\mathcal P$,
+$d_p(\mathbf x)\leq\hat d$ implies $p\in\mathcal R$.
 In particular, every colliding pair is registered.
 \end{lemma}
 
-\noindent\emph{Proof sketch.}
-The distance $d_p(\mathbf x)\le\hat d$ is realized by two points, one
-on each primitive. By box validity these points lie in the
-corresponding boxes ($B_i$ and $R_t$, or $R_e$ and $R_f$), and a
-Euclidean distance of at most $\hat d$ implies each coordinate differs
-by at most $\hat d$, so the first box meets the second expanded by
-$\hat d$. Lean: \texttt{registration\_complete}, stated once for
-arbitrary compact primitives and reachable sets and therefore covering
-both the vertex--triangle and edge--edge cases.\hfill$\square$
+\noindent\emph{Lean:} \texttt{\small registration\_\allowbreak{}complete} (P06); see Appendix~\ref{sec:lean}.
+
+
+Let $\widetilde{\mathcal R}$ be the retained set after whole-region
+culling. Appendix~\ref{sec:culling_proof} shows that culling preserves
+the uniform completeness condition
+\begin{equation}
+ \mathbf x\in\mathcal Q_B,\quad d_p(\mathbf x)\leq\hat d
+ \quad\Longrightarrow\quad p\in\widetilde{\mathcal R}.
+ \label{eq:uniform_completeness}
+\end{equation}
+Thus every unretained pair has distance greater than $\hat d$
+throughout the boxes. Current-configuration barrier filtering does
+not remove pairs from this retained set.
+
+\subsection{Safety of parallel updates}
+A block is one deformable vertex or all vertices of one rigid body.
+Let $\beta(i)$ be the block of vertex $i$ and $\mathcal B(p)$ the
+distinct blocks of pair $p$. The conflict coloring ensures
+\begin{equation}
+ |\mathcal B(p)\cap C|\leq1
+ \qquad(p\in\widetilde{\mathcal R})
+ \label{eq:one_block_per_pair}
+\end{equation}
+for every color $C$. Let $\mathbf X_C(\alpha)$ be the simultaneous
+accepted update of the blocks in $C$, starting at $\mathbf x$, with
+all other blocks fixed. Let $\mathbf X_b(\alpha)$ be the same path
+with only block $b$ moving and all other blocks held at $\mathbf x$.
+For a deformable block, its path is the accepted vertex segment.
+For a rigid block, concatenate its translation and its subsequent
+rotation about the updated center of mass.
 
 \begin{lemma}[Safety of one color update]
 \label{lem:color_update_safe}
-Assume the current configuration $\mathbf x$ is collision-free and
-box-valid.  Let $C$ be one color group of the conflict graph.  Suppose
-each vertex $i\in C$ is updated along the path
-\[
-    \mathbf x_i(\alpha)
-    =
-    \mathbf x_i + \alpha s_i \delta_i,
-    \qquad
-    \alpha\in[0,1],
-\]
-while all vertices not in $C$ remain fixed.  Assume that:
-
-\begin{enumerate}
-    \item the step size $s_i$ keeps $\mathbf x_i(\alpha)$ inside
-    $B_i$ for all $\alpha\in[0,1]$;
-    \item for every registered pair in which $i$ is one of the primitive vertices, the linear CCD test reports no collision along
-    $\alpha\in[0,1]$;
-    \item the coloring ensures that no registered pair contains two
-    vertices from the same color group.
+Suppose $\mathbf x$ is collision-free and box-valid, and the retained
+set satisfies Eq.~\eqref{eq:uniform_completeness}. Assume that:
+\begin{enumerate}[leftmargin=*,label=(\arabic*)]
+\item $\mathbf X_C(\alpha)$ remains box-valid for every
+$\alpha\in[0,1]$;
+\item for every updated block $b$ and retained pair $p$ incident to
+$b$, conservative CCD or certified separation gives
+$d_p(\mathbf X_b(\alpha))>0$ for every $\alpha\in[0,1]$;
+\item the coloring satisfies Eq.~\eqref{eq:one_block_per_pair}.
 \end{enumerate}
-
-Then the configuration remains collision-free throughout the color
-update.
+Then $\mathbf X_C(\alpha)$ is collision-free throughout the update.
 \end{lemma}
 
-\noindent\emph{Proof sketch.}
-Suppose some pair $p$ collides during the update. The path is
-box-valid by assumption~1, so $p$ is registered by
-Lemma~\ref{lem:registration_complete}. If no vertex of $p$ lies in
-$C$, the pair did not move and was collision-free at the start; by
-assumption~3, $p$ cannot contain two vertices of $C$; and if exactly
-one vertex of $p$ lies in $C$, the motion of $p$ is a
-single-moving-vertex CCD query, which assumption~2 rules out. Lean:
-\texttt{color\_update\_safe}. Its hypotheses are bundled in the
-structure \texttt{ColorUpdateConditions}, whose fields
-\texttt{box\_valid}, \texttt{ccd} and \texttt{coloring} are
-assumptions~1--3 and whose field \texttt{complete} is the conclusion of
-Lemma~\ref{lem:registration_complete}. The formalization updates
-\emph{blocks} of vertices rather than single vertices; the cloth solver
-is the special case in which every block is one vertex.\hfill$\square$
+\noindent\emph{Lean:} \texttt{\small color\_\allowbreak{}update\_\allowbreak{}safe} (P07); see Appendix~\ref{sec:lean}.
+
+
+In Lean, \texttt{ColorUpdateConditions} stores the hypotheses.
+Field \texttt{box\_\allowbreak{}valid} is assumption~1; \texttt{ccd} is assumption~2;
+and \texttt{coloring} is assumption~3.
+Field \texttt{complete} is Eq.~\eqref{eq:uniform_completeness}, and
+\texttt{fixed} holds the other blocks still. CCD certifies an isolated
+block path; the lemma derives safety of the simultaneous path.
 
 \begin{theorem}[Collision-free invariant]
 \label{thm:collision_free_invariant}
-Assume that the configuration at the beginning of the Gauss--Seidel
-solve is collision-free. Assume that pair registration is conservative,
-the conflict graph is colored so that no registered pair contains two
-vertices from the same color group, and every vertex update is clamped
-both to remain inside its trust-region box and by CCD over
-all registered pairs in which the moving vertex is one of the primitive
-vertices. Then every intermediate configuration produced during the
-solve is collision-free. In particular, the final configuration
-$\mathbf x^{n+1}$ is collision-free.
+Start from a collision-free configuration. At each rebuild, construct
+boxes containing the current vertices and a retained set satisfying
+Eq.~\eqref{eq:uniform_completeness}. Require the three hypotheses of
+Lemma~\ref{lem:color_update_safe} for every accepted color update,
+including the actual translational and rotational paths of rigid
+blocks. Then every iterate and every intermediate configuration along
+the accepted paths is collision-free. In particular, the final
+configuration $\mathbf x^{n+1}$ is collision-free.
 \end{theorem}
 
-\begin{sloppypar}
-\noindent\emph{Proof sketch.}
-Flatten the ordered color updates of all sweeps into a single sequence
-and induct on it, applying Lemma~\ref{lem:color_update_safe} at each
-step. Rebuilding boxes, registering pairs, and recoloring change no
-vertex positions, so they preserve collision freedom. Lean:
-\texttt{collision\_free\_invariant}, which allows the boxes, pair sets,
-colors, and step sizes to differ between updates.\hfill$\square$
-\end{sloppypar}
+\noindent\emph{Lean:} \texttt{\small collision\_\allowbreak{}free\_\allowbreak{}invariant} (P08); see Appendix~\ref{sec:lean}.
+
+
+The result is independent of box sizes and rebuild frequency once
+these hypotheses hold. Whole-path containment follows from convexity
+for deformable segments (P16) and from the rigid blue-box and first-exit
+results for rotations (P20--P22 and P25). The guarantee concerns the
+concatenated paths checked by CCD, not an unchecked interpolation
+between time-step endpoints. It is not a convergence or floating-point
+correctness theorem.
 
 \section{Machine-Checked Proofs}
 \label{sec:lean}
 
-\begin{table}[!htb]
+\begin{table*}[!htbp]
   \caption{Results in the paper and the Lean declarations that check
   them. Each file in the supplement begins with an informal statement
-  of the checked property and its assumptions.}
+  of the checked property and its assumptions. Declaration names are
+  in namespace \texttt{ProofCheck}; the prefix-filter audit is in
+  \texttt{ProofCheck.PropertyAudit}.}
   \label{tab:lean_map}
   \small
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.42\columnwidth}>{\raggedright\arraybackslash}p{0.52\columnwidth}@{}}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.43\textwidth}>{\raggedright\arraybackslash}p{0.53\textwidth}@{}}
     \toprule
     Result & Lean declaration (file) \\
     \midrule
     VT coplanarity is linear in $t$ (App.~\ref{sec:linear_ccd})
-      & \texttt{vertex\_triangle\_linear} (P01) \\
+      & \texttt{vertex\_\allowbreak{}triangle\_\allowbreak{}linear} (P01) \\
     EE coplanarity is linear in $t$ (App.~\ref{sec:linear_ccd})
-      & \texttt{edge\_edge\_linear} (P02) \\
+      & \texttt{edge\_\allowbreak{}edge\_\allowbreak{}linear} (P02) \\
     Root cases of the linear equation (App.~\ref{sec:linear_ccd})
-      & \texttt{linear\_coplanarity\_roots} (P03) \\
+      & \texttt{linear\_\allowbreak{}coplanarity\_\allowbreak{}roots} (P03) \\
     EE intersection parameters (App.~\ref{sec:linear_ccd})
-      & \texttt{edge\_parameters} (P04) \\
+      & \texttt{edge\_\allowbreak{}parameters} (P04) \\
     Step filtering with safety factor $\gamma$
-      & \texttt{step\_filtering} (P05) \\
+      & \texttt{step\_\allowbreak{}filtering} (P05) \\
     Lemma~\ref{lem:registration_complete}
-      & \texttt{registration\_complete} (P06) \\
+      & \texttt{registration\_\allowbreak{}complete} (P06) \\
     Lemma~\ref{lem:color_update_safe}
-      & \texttt{color\_update\_safe} (P07) \\
+      & \texttt{color\_\allowbreak{}update\_\allowbreak{}safe} (P07) \\
     Theorem~\ref{thm:collision_free_invariant}
-      & \texttt{collision\_free\_invariant} (P08) \\
+      & \texttt{collision\_\allowbreak{}free\_\allowbreak{}invariant} (P08) \\
+    \midrule
+    Unretained pair is separated throughout the boxes
+      & \texttt{unretained\_\allowbreak{}pair\_\allowbreak{}separated} (Solver) \\
+    Pair agrees with its checked single-block path
+      & \texttt{color\_\allowbreak{}update\_\allowbreak{}pair\_\allowbreak{}locality} (Solver) \\
+    Conservative prefix bounds imply an accepted safe path
+      & \texttt{conservative\_\allowbreak{}prefix\_\allowbreak{}filter\_\allowbreak{}is\_\allowbreak{}safe} (PropertyAudit) \\
+    Theorem~\ref{thm:pruning_complete}
+      & \texttt{convex\_\allowbreak{}hull\_\allowbreak{}culling} (P09) \\
+    Lemma~\ref{lem:barrier_filtering}
+      & \texttt{conservative\_\allowbreak{}barrier\_\allowbreak{}friction\_\allowbreak{}filtering} (P10) \\
+    Lemma~\ref{lem:rigid_blue_box}
+      & \texttt{rigid\_\allowbreak{}blue\_\allowbreak{}box\_\allowbreak{}conservative} (P20) \\
+    Lemma~\ref{lem:rigid_arc_containment}
+      & \texttt{rigid\_\allowbreak{}arc\_\allowbreak{}containment} (P21) \\
+    Rotational scalar candidate roots
+      & \texttt{rotational\_\allowbreak{}candidate\_\allowbreak{}roots} (P27) \\
+    Conservative rotational root isolation
+      & \texttt{rotational\_\allowbreak{}root\_\allowbreak{}isolation} (P28) \\
+    Quaternion rotation and predictor derivatives
+      & \texttt{rigid\_\allowbreak{}rotation\_\allowbreak{}differentials} (P29) \\
+    Rigid inertial gradients, Hessians, and trace form
+      & \texttt{rigid\_\allowbreak{}inertial\_\allowbreak{}derivatives} (P30) \\
+    Rigid potential gradient and full Hessian
+      & \texttt{rigid\_\allowbreak{}energy\_\allowbreak{}derivatives} (P31) \\
     \bottomrule
   \end{tabular}
-\end{table}
+\end{table*}
 
-The results of Appendix~\ref{sec:collision_free_guarantee} and the
-algebraic identities underlying the linear CCD of
-Appendix~\ref{sec:linear_ccd} are formalized in Lean~4 (v4.36.0) with
-Mathlib (v4.36.0) and provided as supplemental material.
-Table~\ref{tab:lean_map} maps each result to its Lean declaration. Every
-declaration is checked to contain no \texttt{sorry} and to depend only
-on Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice},
-\texttt{Quot.sound}). The proofs can be reproduced with
-\texttt{lake exe cache get}, \texttt{lake build}, and the included
-\texttt{check\_proofs.py} script.
+The collision-free invariant, supporting geometry, linear and
+rotational root results, and rigid energy derivative identities
+are formalized in Lean~4 (v4.36.0) with
+Mathlib (v4.36.0) and provided as supplemental material
+\cite{demoura2021lean4,mathlib2020}. Table~\ref{tab:lean_map} maps
+each principal result to its Lean declaration. Each numbered file
+begins with an informal statement of the checked property, its
+assumptions, and its correspondence to the mathematical argument.
+
+The included \texttt{check\_\allowbreak{}proofs.py} script checks each numbered
+declaration and its listed supporting results in a fresh Lean invocation,
+audits their transitive axioms,
+and checks that the statements agree with the property manifest.
+All source files are scanned for \texttt{sorry}, \texttt{admit},
+additional axioms, and \texttt{native\_\allowbreak{}decide}. The only permitted
+axioms are Lean's standard \texttt{propext},
+\texttt{Classical.choice}, and \texttt{Quot.sound}. The checks are
+reproducible from the supplied Lean project using
+\texttt{lake exe cache get}, \texttt{lake build}, and
+\texttt{python3 check\_\allowbreak{}proofs.py}.
+
+\paragraph{Proof correspondence.}
+Each stated result names its checked Lean declaration. The full proof
+terms and informal file headers are supplied with the Lean project.
+The helper declarations \texttt{color\_\allowbreak{}update\_\allowbreak{}pair\_\allowbreak{}locality} and
+\texttt{unretained\_\allowbreak{}pair\_\allowbreak{}separated} expose the geometry facts used by
+P07; P08 handles the sequence of certified updates. The property audit
+also connects conservative prefix bounds to safety of the accepted
+step. Table~\ref{tab:lean_map} gives the result-to-declaration mapping.
 
 \paragraph{Scope.}
 The formalization concerns the mathematical model in exact real
-arithmetic, not the C++ implementation, and does not model
-floating-point error. Conservative CCD, trajectory containment within
+arithmetic. Conservative CCD, trajectory containment within
 the trust-region boxes, complete pair registration, and a valid coloring
 appear as explicit hypotheses; the theorems show that these conditions
-imply collision freedom. Correspondingly, step filtering
-(\texttt{step\_filtering}) is checked relative to the supplied confirmed
-impact times, and the edge--edge parameter formulas
-(\texttt{edge\_parameters}) concern the supporting lines; the
+imply collision freedom. Correspondingly, \texttt{step\_\allowbreak{}filtering}
+is checked relative to supplied positive impact times or bounds.
+The general prefix theorem accepts supplied interval certificates;
+P28 constructs such a certificate for the actual rotational
+finite-primitive distance through conservative subdivision.
+\texttt{edge\_\allowbreak{}parameters} concerns the supporting lines; the
 additional range checks on the segment parameters are part of the
-algorithm.
+algorithm. P20--P22 and P25 check the rigid trust-region enclosures.
+P27 checks the complete scalar root classifications, and P28 checks
+conservative rotational root isolation, including unresolved and
+degenerate cases. P29--P31 check the normalized predictor, rotation
+differentials, inertial derivatives and trace identity, and the full
+rigid energy pullback through the actual exponential orientation map.
+The potential pullback requires a $C^2$ vertex-space potential at the
+current configuration.
+P10's friction statement uses the current
+barrier-derived normal force; it does not discard a nonzero frozen load.
 
+
+
+Additional numbered checks establish separation-certificate reuse
+(P12), barycentric containment (P13), supporting-distance bounds
+(P14), swept-container clearance (P15), linear-path containment (P16),
+the four one-moving-vertex kinematic cases (P17), the general cubic
+expansion (P18), primitive-distance continuity (P19), spherical-cap
+bounds (P22), current-force friction filtering (P23), rigid translational
+coplanarity (P24), first-exit arc clipping (P25), and existence of a
+first collision on a finite continuous pair-distance path (P26).
+\texttt{PropertyAudit.lean} also checks the geometric interpretation
+of the coordinate formulas and counterexamples showing the need for
+coloring, whole-arc containment, and retaining nonzero frozen loads.
 
 \end{document}

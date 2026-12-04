@@ -669,10 +669,6 @@ OMP_PROC_BIND=spread OMP_PLACES=cores OPENBLAS_NUM_THREADS=1 \
   --outdir gear_system_one_pin_k50_ccw --format geo
 ```
 
-Example 22 writes colored wheel frames as `frame_NNNN.geo` and assembled frames
-with shafts and base as `mounted_geo/frame_NNNN.geo` inside the output directory.
-The stationary fixture is also available as `shaft_and_base.geo`.
-
 ### DAT scene commands
 
 These commands run the native CPU DAT solver with `--use_dat`. The budgets
