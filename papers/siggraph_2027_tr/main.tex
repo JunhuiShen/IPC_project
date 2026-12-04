@@ -144,9 +144,12 @@ the same color. Moves of one color can therefore be applied in
 parallel, and every CCD query involves a single one-parameter motion.
 The cubic equation of standard CCD then reduces to a linear equation
 for vertex displacements and rigid translations, and to closed-form
-low-degree equations for rigid rotations. Rigid bodies thus remain
-exactly rigid, without the affine relaxation or interval-arithmetic
-trajectory bounds used by previous methods. Because our boxes are sized
+low-degree equations for rigid rotations. Previous methods either move
+rigid bodies along combined rotation--translation trajectories, whose
+collision times require interval-arithmetic bounds or sampling, or
+relax them to affine bodies. By translating and then rotating each
+body about a fixed axis, we find every collision time in closed form
+while keeping rigid bodies exactly rigid. Because our boxes are sized
 by the expected motion rather than by the distance to nearby geometry,
 they permit large steps in dense contact. We prove the collision-free
 guarantee, machine-check the proofs in Lean, and demonstrate the method
@@ -293,6 +296,46 @@ conservative for the barrier activation distance over the entire region
 the vertices can reach (Lemma~\ref{lem:registration_complete}), and our
 coloring includes every registered pair, so the barrier forces and the
 coloring remain consistent throughout the solve.}
+
+\added{\paragraph{Rigid bodies.}
+Ferguson et al. \shortcite{ferguson2021ipc} extended IPC to rigid
+bodies, whose vertices follow curved trajectories when rotation and
+translation are interpolated simultaneously. CCD between primitives on
+such trajectories has no closed form, and they perform it with
+conservative interval-arithmetic subdivision, which is costly. Lan et
+al. \shortcite{lan2022abd} avoid curved trajectories with Affine Body
+Dynamics (ABD), which relaxes each rigid body to an affine body with
+twelve degrees of freedom and penalizes deviation from rigidity with a
+stiff energy. Vertex trajectories are then linear and standard CCD
+applies, at the cost of exact rigidity and an additional stiff term in
+the optimization. DAT \cite{chen2026dat} reduces rigid-body collision
+handling to testing whether a vertex crosses a fixed plane, but it
+retains the simultaneous rotation--translation trajectory. The signed
+distance to a plane is then a sum of linear and trigonometric terms in
+time, so the crossing time is found by sampling and bisection, and
+interval arithmetic is needed to certify that no crossing occurs
+between samples. In the public implementation of DAT, this certification
+is an optional, experimental stage that is disabled by default.
+
+In our method, the solver prescribes only the target pose of each rigid
+body; the path to it is ours to choose, provided it is collision-free.
+We therefore apply a rigid update as two one-parameter moves: a
+translation, followed by a rotation about a fixed axis through the
+center of mass. During a translation, every vertex of the body moves by
+the same vector and the edge vectors of its primitives are constant, so
+the CCD equation is linear, exactly as for a single moving cloth
+vertex. During a rotation about a fixed axis, every vertex moves on a
+circle. A vertex--triangle contact then reduces to the intersection of
+a circle with a plane, $a\cos\theta+b\sin\theta+c=0$, and an
+edge--edge contact reduces to the intersection of a line with the
+hyperboloid swept by the rotating edge, a quadratic equation.
+% TODO: verify the degenerate edge--edge cases (rotating edge meeting
+% or parallel to the axis: cone / cylinder / plane).
+Every collision time is therefore the root of a low-degree equation
+solved in closed form, without sampling, subdivision, or interval
+bounds, and bodies remain exactly rigid. Our coloring guarantees that
+only one such move affects any registered pair at a time, so these
+single-motion queries suffice.}
 
 \section{Overview}
 \label{sec:gs_ipc}
