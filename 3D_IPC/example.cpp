@@ -3251,9 +3251,56 @@ void build_hyperboloid_gears_example(
     ref_mesh.build_deformable_nodes();
 }
 
+namespace {
+
+std::map<std::string, Vec3> load_gear_system_display(
+    const std::filesystem::path& directory, GearSystemDisplay& display) {
+    const auto valid_color = [](const Vec3& color) {
+        return color.allFinite() && color.minCoeff() >= 0.0 && color.maxCoeff() <= 1.0;
+    };
+
+    const auto wheel_path = directory / "wheel_colors.txt";
+    std::ifstream wheel_file(wheel_path);
+    std::map<std::string, Vec3> wheel_colors;
+    std::string mesh;
+    Vec3 color;
+    while (wheel_file >> mesh) {
+        if (!(wheel_file >> color.x() >> color.y() >> color.z()) || !valid_color(color)
+            || !wheel_colors.emplace(mesh, color).second)
+            throw std::runtime_error("Invalid gear color in " + wheel_path.string());
+    }
+    if (!wheel_file.eof() || wheel_colors.size() != 28)
+        throw std::runtime_error("Expected 28 gear colors in " + wheel_path.string());
+
+    load_obj_mesh((directory / "shaft_and_base.obj").string(),
+                  display.mount_positions, display.mount_triangles);
+    const std::size_t mount_size = display.mount_positions.size();
+    if (mount_size == 0 || display.mount_triangles.empty()
+        || std::any_of(display.mount_triangles.begin(), display.mount_triangles.end(), [&](int index) {
+            return index < 0 || static_cast<std::size_t>(index) >= mount_size;
+        }))
+        throw std::runtime_error("Invalid gear system display mesh in " + directory.string());
+
+    const auto mount_path = directory / "mount_colors.txt";
+    std::ifstream mount_file(mount_path);
+    std::size_t count;
+    while (mount_file >> count) {
+        if (!(mount_file >> color.x() >> color.y() >> color.z()) || !valid_color(color)
+            || count == 0 || count > mount_size - display.mount_colors.size())
+            throw std::runtime_error("Invalid mount color range in " + mount_path.string());
+        display.mount_colors.insert(display.mount_colors.end(), count, color);
+    }
+    if (!mount_file.eof() || display.mount_colors.size() != mount_size)
+        throw std::runtime_error("Mount colors must cover every vertex in " + mount_path.string());
+
+    return wheel_colors;
+}
+
+} // namespace
+
 void build_gear_system_example(
     const IPCArgs3D& args, RefMesh& ref_mesh, DeformedState& state,
-    std::vector<Vec2>& X, std::vector<Pin>& pins, SimParams& params) {
+    std::vector<Vec2>& X, std::vector<Pin>& pins, SimParams& params, GearSystemDisplay* display) {
     if (args.gear_system_drive_pins < 1)
         throw std::invalid_argument("Example 22 requires at least one drive pin on G01");
     if (!std::isfinite(args.gear_system_drive_speed) ||
@@ -3263,6 +3310,12 @@ void build_gear_system_example(
 
     const auto directory = paper_scene_asset_directory(
         args.datadir, "gear_system", {"simulation/shafts.txt", "simulation/full_gears.txt"});
+    std::map<std::string, Vec3> wheel_colors;
+    if (display) {
+        *display = {};
+        if (std::filesystem::is_directory(directory / "display"))
+            wheel_colors = load_gear_system_display(directory / "display", *display);
+    }
     struct FullGear {
         std::string mesh;
         Vec3 origin;
@@ -3313,6 +3366,13 @@ void build_gear_system_example(
             load_obj_mesh((directory / gear.mesh).string(), local_vertices, local_faces);
             if (local_vertices.empty() || local_faces.empty())
                 throw std::runtime_error("Example 22 has an empty gear mesh in " + gear.mesh);
+            if (!wheel_colors.empty()) {
+                const auto color = wheel_colors.find(gear.mesh);
+                if (color == wheel_colors.end())
+                    throw std::runtime_error("Missing display color for " + gear.mesh);
+                display->wheel_colors.insert(
+                    display->wheel_colors.end(), local_vertices.size(), color->second);
+            }
             const int offset = static_cast<int>(state.deformed_positions.size() + vertices.size());
             for (const int node : local_faces) {
                 if (node < 0 || static_cast<std::size_t>(node) >= local_vertices.size())

@@ -9,7 +9,9 @@ enum class ExportFormat { OBJ, GEO, PLY, USD };
 namespace solver_detail { struct ClothGridSchedule; }
 
 void export_obj(const std::string& filename, const std::vector<Vec3>& x, const std::vector<int>& tris);
-void export_geo(const std::string& filename, const std::vector<Vec3>& x, const std::vector<int>& tris, const std::vector<std::vector<int>>* color_groups = nullptr);
+void export_geo(const std::string& filename, const std::vector<Vec3>& x, const std::vector<int>& tris,
+                const std::vector<std::vector<int>>* color_groups = nullptr,
+                const std::vector<Vec3>* point_colors = nullptr);
 void export_ply(const std::string& filename, const std::vector<Vec3>& x, const std::vector<int>& tris);
 void export_usd(const std::string& filename, const std::vector<Vec3>& x, const std::vector<int>& tris);
 
@@ -24,7 +26,10 @@ void export_cloth_grid_boxes_geo(const std::string& filename, const solver_detai
 // One point per cloth vertex, with color_id/cell_id/batch_id and Cd attributes.
 void export_cloth_grid_vertices_geo(const std::string& filename, const std::vector<Vec3>& x, const solver_detail::ClothGridSchedule& grid);
 
-void export_frame(const std::string& outdir, int frame, const std::vector<Vec3>& x, const std::vector<int>& tris, ExportFormat fmt, const std::vector<std::vector<int>>* color_groups = nullptr);
+void export_frame(const std::string& outdir, int frame, const std::vector<Vec3>& x,
+                  const std::vector<int>& tris, ExportFormat fmt,
+                  const std::vector<std::vector<int>>* color_groups = nullptr,
+                  const std::vector<Vec3>* point_colors = nullptr);
 
 // Writes a flat list of AABBs as a wireframe OBJ.
 void export_aabb_list(const std::string& filename, const std::vector<AABB>& boxes);

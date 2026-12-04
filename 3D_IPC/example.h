@@ -295,7 +295,14 @@ void build_hyperboloid_gears_example(
     std::vector<Pin>& pins, SimParams& params);
 
 // Example 22: 28 gears on 19 fixed shafts. Coaxial groups turn together and G01 carries the drive pin.
+struct GearSystemDisplay {
+    std::vector<Vec3> wheel_colors;
+    std::vector<Vec3> mount_positions;
+    std::vector<int> mount_triangles;
+    std::vector<Vec3> mount_colors;
+};
+
 void build_gear_system_example(
     const IPCArgs3D& args, RefMesh& ref_mesh,
     DeformedState& state, std::vector<Vec2>& X,
-    std::vector<Pin>& pins, SimParams& params);
+    std::vector<Pin>& pins, SimParams& params, GearSystemDisplay* display = nullptr);

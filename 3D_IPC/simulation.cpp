@@ -8,6 +8,7 @@
 #include "ipc_args.h"
 #include "broad_phase.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -32,6 +33,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     const int num_frames = args.num_frames;
+    const ExportFormat fmt = args.to_export_format();
 
     RefMesh ref_mesh;
     DeformedState state;
@@ -44,6 +46,7 @@ int main(int argc, char** argv) {
 
     std::vector<Vec3> static_x;
     std::vector<int>  static_tris;
+    GearSystemDisplay gear_display;
 
     if      (args.example == 1) build_twisting_cloth_example(args, ref_mesh, state, X, pins, twist_spec);
     else if (args.example == 2) build_two_cylinder_twist_example(args, ref_mesh, state, X, pins, params, static_x, static_tris, cyl_twist_spec);
@@ -65,7 +68,15 @@ int main(int argc, char** argv) {
     else if (args.example == 19) build_anchor_example(args, ref_mesh, state, X, pins, params);
     else if (args.example == 20) build_arch_example(args, ref_mesh, state, X, pins, params, static_x, static_tris);
     else if (args.example == 21) build_hyperboloid_gears_example(args, ref_mesh, state, X, pins, params);
-    else if (args.example == 22) build_gear_system_example(args, ref_mesh, state, X, pins, params);
+    else if (args.example == 22) {
+        try {
+            build_gear_system_example(args, ref_mesh, state, X, pins, params,
+                                      fmt == ExportFormat::GEO ? &gear_display : nullptr);
+        } catch (const std::exception& error) {
+            std::cerr << "Error: " << error.what() << "\n";
+            return 1;
+        }
+    }
     else {
         std::cerr << "Unknown --example " << args.example << ". Valid values: 1 through 22.\n";
         return 1;
@@ -243,8 +254,33 @@ int main(int argc, char** argv) {
         std::cout << "Rigid bodies: " << num_rigid_bodies << "\n";
 
     const std::string& outdir = args.outdir;
-    const ExportFormat fmt = args.to_export_format();
     const int restart_frame = args.restart_frame;
+    const bool export_mounted_gears = !gear_display.wheel_colors.empty();
+    const std::string mounted_outdir = (fs::path(outdir) / "mounted_geo").string();
+    std::vector<Vec3> mounted_positions;
+    std::vector<int> mounted_triangles;
+    std::vector<Vec3> mounted_colors;
+    if (export_mounted_gears) {
+        mounted_positions = state.deformed_positions;
+        mounted_positions.insert(mounted_positions.end(), gear_display.mount_positions.begin(),
+                                 gear_display.mount_positions.end());
+        mounted_triangles = ref_mesh.tris;
+        for (const int index : gear_display.mount_triangles)
+            mounted_triangles.push_back(num_vertices + index);
+        mounted_colors = gear_display.wheel_colors;
+        mounted_colors.insert(mounted_colors.end(), gear_display.mount_colors.begin(),
+                              gear_display.mount_colors.end());
+    }
+
+    const auto write_frame = [&](int frame, const std::vector<Vec3>& positions) {
+        export_frame(outdir, frame, positions, ref_mesh.tris, fmt, nullptr,
+                     export_mounted_gears ? &gear_display.wheel_colors : nullptr);
+        if (export_mounted_gears) {
+            std::copy(positions.begin(), positions.end(), mounted_positions.begin());
+            export_frame(mounted_outdir, frame, mounted_positions, mounted_triangles,
+                         ExportFormat::GEO, nullptr, &mounted_colors);
+        }
+    };
 
     const char* collider_ext = (fmt == ExportFormat::GEO) ? ".geo"
                              : (fmt == ExportFormat::PLY) ? ".ply"
@@ -283,16 +319,6 @@ int main(int argc, char** argv) {
     if (restart_frame < 0) {
         if (fs::exists(outdir)) fs::remove_all(outdir);
         fs::create_directories(outdir);
-        auto checkpoint = start_checkpoint(0, true);
-        export_frame(outdir, 0, state.deformed_positions, ref_mesh.tris, fmt);
-        if (!static_x.empty()) {
-            if (collider_is_dynamic) {
-                write_collider_mesh(frame_collider_path(0));
-            } else {
-                write_collider_mesh(outdir + "/static_colliders" + collider_ext);
-            }
-        }
-        checkpoint.get();
     } else {
         if (!fs::exists(outdir)) {
             std::cerr << "Error: restart requested but output directory does not exist: " << outdir << "\n";
@@ -312,6 +338,28 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (export_mounted_gears) {
+        fs::create_directories(mounted_outdir);
+        const std::string mount_path = outdir + "/shaft_and_base.geo";
+        if (restart_frame < 0 || !fs::exists(mount_path)) {
+            export_geo(mount_path, gear_display.mount_positions, gear_display.mount_triangles,
+                       nullptr, &gear_display.mount_colors);
+        }
+    }
+
+    if (restart_frame < 0) {
+        auto checkpoint = start_checkpoint(0, true);
+        write_frame(0, state.deformed_positions);
+        if (!static_x.empty()) {
+            if (collider_is_dynamic) {
+                write_collider_mesh(frame_collider_path(0));
+            } else {
+                write_collider_mesh(outdir + "/static_colliders" + collider_ext);
+            }
+        }
+        checkpoint.get();
+    }
+
     using Clock = std::chrono::steady_clock;
     auto sim_start = Clock::now();
     double total_solver_ms = 0.0;
@@ -325,7 +373,7 @@ int main(int argc, char** argv) {
         SubstepCallback substep_cb = nullptr;
         if (params.write_substeps) {
             substep_cb = [&](int global_sub, const std::vector<Vec3>& pos) {
-                export_frame(outdir, global_sub + 1, pos, ref_mesh.tris, fmt, nullptr);
+                write_frame(global_sub + 1, pos);
             };
         }
 
@@ -417,7 +465,7 @@ int main(int argc, char** argv) {
         auto checkpoint = start_checkpoint(frame_index,
             !params.write_substeps || (collider_is_dynamic && !static_x.empty()));
         if (!params.write_substeps)
-            export_frame(outdir, frame_index, state.deformed_positions, ref_mesh.tris, fmt, nullptr);
+            write_frame(frame_index, state.deformed_positions);
 
         if (collider_is_dynamic && !static_x.empty()) {
             // SDF was already advanced per substep by pin_updater; the visual

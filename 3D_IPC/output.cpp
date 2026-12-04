@@ -202,7 +202,11 @@ namespace {
         });
     }
 
-    void export_geo(const std::string& filename, const std::vector<Vec3>& x, const std::vector<int>& tris, const std::vector<std::vector<int>>* color_groups) {
+    void export_geo(const std::string& filename, const std::vector<Vec3>& x, const std::vector<int>& tris,
+                    const std::vector<std::vector<int>>* color_groups,
+                    const std::vector<Vec3>* point_colors) {
+        if (point_colors && point_colors->size() != x.size())
+            throw std::invalid_argument("GEO point colors must match the number of vertices");
         std::ofstream out(filename);
         if (!out) {
             std::cerr << "Error: cannot write " << filename << "\n";
@@ -270,7 +274,17 @@ namespace {
         out << "                        \"size\", 3,\n";
         out << "                        \"storage\", \"fpreal32\",\n";
         out << "                        \"tuples\", [";
-        write_repeated_value(out, npoints, "[0.5,0.5,0.5]", ",");
+        if (point_colors) {
+            write_formatted_ranges(out, npoints, [&](std::ostream& text, int begin, int end) {
+                for (int i = begin; i < end; ++i) {
+                    if (i > 0) text << ',';
+                    const Vec3& color = (*point_colors)[i];
+                    text << '[' << color.x() << ',' << color.y() << ',' << color.z() << ']';
+                }
+            });
+        } else {
+            write_repeated_value(out, npoints, "[0.5,0.5,0.5]", ",");
+        }
         out << "]\n";
         out << "                    ]\n";
         out << "                ]\n";
@@ -465,14 +479,17 @@ namespace {
         return static_cast<int>(boxes.size());
     }
 
-    void export_frame(const std::string& outdir, int frame, const std::vector<Vec3>& x, const std::vector<int>& tris, ExportFormat fmt, const std::vector<std::vector<int>>* color_groups) {
+    void export_frame(const std::string& outdir, int frame, const std::vector<Vec3>& x,
+                      const std::vector<int>& tris, ExportFormat fmt,
+                      const std::vector<std::vector<int>>* color_groups,
+                      const std::vector<Vec3>* point_colors) {
         std::ostringstream ss;
         const char* ext = (fmt == ExportFormat::GEO) ? ".geo"
                         : (fmt == ExportFormat::PLY) ? ".ply"
                         : (fmt == ExportFormat::USD) ? ".usda" : ".obj";
         ss << outdir << "/frame_" << std::setw(4) << std::setfill('0') << frame << ext;
         if (fmt == ExportFormat::GEO) 
-            export_geo(ss.str(), x, tris, color_groups);
+            export_geo(ss.str(), x, tris, color_groups, point_colors);
         else if (fmt == ExportFormat::PLY)
             export_ply(ss.str(), x, tris);
         else if (fmt == ExportFormat::USD)

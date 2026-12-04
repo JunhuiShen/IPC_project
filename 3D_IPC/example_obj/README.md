@@ -25,6 +25,11 @@ from the published views in
 [Lan et al., *Affine Body Dynamics*, Fig. 1](https://dannykaufman.io/projects/ABD/ABD.pdf).
 We thank the authors for making their work available.
 
+For Example 22's GEO export, `gear_system/display/shaft_and_base.obj` holds the
+stationary mounting fixture in simulation coordinates and metres.
+`wheel_colors.txt` gives RGB values by gear OBJ path, and `mount_colors.txt`
+gives RGB values for consecutive ranges of fixture vertices.
+
 The meshes in `bunny_coarse/` and `armadillo_coarse/` are derived from the
 Stanford Bunny and Stanford Armadillo models. We thank the Stanford University
 Computer Graphics Laboratory for making these models available through the
