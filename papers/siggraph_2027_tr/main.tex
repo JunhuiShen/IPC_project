@@ -118,7 +118,7 @@
 \email{jmteran@ucdavis.edu}
 
 \begin{abstract}
-We present a trust region technique for simulating cloth with barrier potentials.
+\removed{We present a trust region technique for simulating cloth with barrier potentials.
 Our method guarantees that each iteration of a nonlinear Gauss--Seidel solver maintains a collision-free state.
 While previous techniques have achieved this by limiting step sizes based on geometric proximity heuristics, we show that continuous collision detection can be used instead to greatly increase step sizes and, in turn, dramatically decrease computation time.
 We define our trust regions as axis-aligned bounding boxes that surround each vertex. By constraining each Gauss--Seidel vertex correction to remain in the respective box, we establish a worst-case collection of vertex--triangle and edge--edge interaction pairs that can occur over the time step.
@@ -126,7 +126,31 @@ These interactions occur through barrier potentials and continuous collision det
 Using this interaction information (together with elastic mesh connectivity) we color vertices that can be safely updated in parallel.
 Notably, when vertices in a given color are being simultaneously updated (on different threads), our coloring guarantees that the continuous collision detection check involves only one moving vertex (since the remaining three vertices in the edge--edge or vertex--triangle pair are of different colors).
 This reduces the notoriously rounding-sensitive cubic solve for potential collision to a simple linear solve.
-We demonstrate the efficacy of our method in representative cloth simulation scenarios.
+We demonstrate the efficacy of our method in representative cloth simulation scenarios.}
+
+\added{We present a continuous collision detection (CCD) trust-region
+method that keeps simulations of cloth and rigid bodies with barrier
+potentials collision-free throughout every solver iteration. Given any
+proposed update of the degrees of freedom, whether from a nonlinear
+Gauss--Seidel sweep, a global Newton step, or another solver, we split
+it into one-parameter moves: the displacement of a single vertex, or
+the translation or rotation about a fixed axis of a single rigid body.
+Each move is confined to an axis-aligned trust-region box, which bounds
+the region its vertices can reach. From these boxes we register a
+conservative set of vertex--triangle and edge--edge pairs that contains
+every pair that can come within the barrier activation distance, and we
+color the moves so that no registered pair is affected by two moves of
+the same color. Moves of one color can therefore be applied in
+parallel, and every CCD query involves a single one-parameter motion.
+The cubic equation of standard CCD then reduces to a linear equation
+for vertex displacements and rigid translations, and to closed-form
+low-degree equations for rigid rotations. Rigid bodies thus remain
+exactly rigid, without the affine relaxation or interval-arithmetic
+trajectory bounds used by previous methods. Because our boxes are sized
+by the expected motion rather than by the distance to nearby geometry,
+they permit large steps in dense contact. We prove the collision-free
+guarantee, machine-check the proofs in Lean, and demonstrate the method
+on cloth and rigid-body scenarios.}
 \end{abstract}
 
 % Generate CCS concepts at https://dl.acm.org/ccs
