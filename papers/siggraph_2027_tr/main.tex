@@ -1441,6 +1441,20 @@ All solvers share the same energy gradient and Hessian
 evaluation routines and are executed on the same
 hardware with the same number of CPU threads.
 
+\paragraph{Accuracy of one-moving-vertex CCD.}
+We adapted the vertex--triangle and edge--edge queries from the
+benchmark of Wang et al.~\shortcite{wang2021tightinclusion}.
+For each query, we moved each vertex in turn along its supplied
+trajectory, held the other three fixed, and skipped choices with zero
+displacement. We recomputed the reference label for each resulting
+query using exact predicates. A collision occurs if the primitives
+touch at any time in $[0,1]$, including either endpoint.
+We tested our CPU linear CCD with the solver's bisection fallback
+disabled and Tight Inclusion v1.0.6 with zero minimum separation
+and solver tolerance $10^{-6}$. Both detected every reference
+collision. Our detector reported 646 false positives and Tight
+Inclusion reported 2,956 (Table~\ref{tab:ccd_accuracy}).
+
 \begin{figure}[!htbp]
     \centering
     \includegraphics[width=\linewidth]{examples/ex1_still_all_plaid_frames.png}
@@ -1849,6 +1863,31 @@ Layered objects
 & \shortstack{$64\times32$\\$20\times10$}
 & 11.868 & $17.30\times$ \\
 
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]
+\centering
+\caption{Collision detection with one moving vertex. Exact hits count
+queries with contact and exact misses count queries without contact.
+A false positive (FP) reports contact on an exact miss. A false
+negative (FN) misses an exact hit.}
+\label{tab:ccd_accuracy}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Reference counts}
+& \multicolumn{2}{c}{Our linear CCD}
+& \multicolumn{2}{c}{Tight Inclusion} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+Moving feature & Queries & Exact hits & Exact misses & FP & FN & FP & FN \\
+\midrule
+Vertex opposite a fixed triangle & 16,629,673 & 44,046 & 16,585,627 & 178 & 0 & 605 & 0 \\
+Triangle corner opposite a fixed vertex & 47,203,841 & 16,029 & 47,187,812 & 28 & 0 & 378 & 0 \\
+Edge endpoint opposite a fixed edge & 154,487,600 & 157,634 & 154,329,966 & 440 & 0 & 1,973 & 0 \\
+\midrule
+Total & 218,321,114 & 217,709 & 218,103,405 & 646 & 0 & 2,956 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table*}
