@@ -21,8 +21,10 @@
 \usepackage{algorithmic}
 \usepackage{enumitem}
 \usepackage{array}
+\usepackage{placeins}
 \usepackage{tikz}
 \usetikzlibrary{calc,fit,backgrounds,arrows.meta}
+\newcommand{\PaperTableFont}{\fontsize{6.5}{7.5}\selectfont}
 
 \citestyle{acmauthoryear}
 
@@ -763,14 +765,105 @@ parallel solver (Lemma~\ref{lem:color_update_safe} and
 Theorem~\ref{thm:collision_free_invariant}).} Algorithm~\ref{alg:gs_ipc} summarizes the complete parallel Gauss--Seidel time step
 procedure.
 
+\paragraph{Level-based CCD initial guess.}\label{par:level_based_ccd_guess}
+Before the first Gauss--Seidel iteration, we can move each vertex
+toward a fixed target
+$\mathbf{t}_i=\mathbf{x}_i^n+\alpha(\hat{\mathbf{x}}_i-\mathbf{x}_i^n)$,
+where $\alpha$ is the fraction of the inertial displacement used by the
+predictor. We register candidates using swept boxes enclosing the
+segments from $\mathbf{x}_i^n$ to $\mathbf{t}_i$ and apply convex hull
+culling. The predictor colors the graph formed by connecting every
+pair of vertices in each retained contact candidate. The subsequent
+Gauss--Seidel solve uses a separate coloring based on its registered
+contacts and elastic stencils.
+
+We first perform a trial sweep in color order, clipping each move
+toward $\mathbf{t}_i$ using CCD. We record the distance each vertex
+travels in the trial (Figure~\ref{fig:level_based_ccd_guess}(a)). We assign
+level zero to the vertices with the largest trial displacement in each
+connected component. A multi-source breadth-first search assigns every
+other vertex its graph distance to the nearest seed
+(Figure~\ref{fig:level_based_ccd_guess}(b)).
+
+We discard the trial positions and restart from $\mathbf{x}^n$.
+The predictor then processes levels in increasing order and visits the
+original colors in order within each level
+(Figure~\ref{fig:level_based_ccd_guess}(c)). Vertices of the same
+level and color advance in parallel, with CCD evaluated against the
+latest configuration. Every move stays on its original start-to-target
+segment, so the same swept boxes and candidates apply throughout.
+The accepted configuration initializes Algorithm~\ref{alg:gs_ipc}.
+
+\begin{figure*}[t]
+  \centering
+  \begin{tikzpicture}[
+    x=0.82cm,y=0.87cm,
+    panel/.style={font=\small\bfseries,anchor=south},
+    vertex/.style={circle,draw=black!65,inner sep=0pt,minimum size=12pt,font=\scriptsize},
+    label text/.style={font=\footnotesize},
+    flow/.style={-{Stealth[length=2mm]},line width=0.65pt,draw=black!75},
+    link/.style={draw=black!50,line width=0.65pt},
+    group/.style={draw=black!60,rounded corners=2pt,minimum width=0.97cm,minimum height=0.50cm,font=\footnotesize}
+  ]
+    \begin{scope}
+      \node[panel] at (2,2.54) {(a) Trial sweep};
+      \draw[link] (0,0) -- (4,0);
+      \foreach \x/\v/\shade/\h in {
+        0/1/blue!23/0.68,1/2/orange!35/1.02,
+        2/3/blue!23/1.78,3/4/orange!35/0.93,4/5/blue!23/0.57} {
+        \draw[flow] (\x,0.28) -- (\x,\h);
+        \draw[black!40,densely dashed] (\x,\h) -- (\x,2.09);
+        \fill[black!55] (\x,2.09) circle[radius=0.8pt];
+        \node[vertex,fill=\shade] at (\x,0) {\v};
+      }
+      \node[label text] at (2,-0.57) {$\{1,3,5\}\ \rightarrow\ \{2,4\}$};
+    \end{scope}
+    \begin{scope}[xshift=4.62cm]
+      \node[panel] at (2,2.54) {(b) Level assignment};
+      \draw[link] (0,0.98) -- (4,0.98);
+      \foreach \x/\v/\shade/\level in {
+        0/1/blue!23/2,1/2/orange!35/1,
+        2/3/blue!23/0,3/4/orange!35/1,4/5/blue!23/2} {
+        \node[vertex,fill=\shade] at (\x,0.98) {\v};
+        \node[label text] at (\x,0.24) {$\level$};
+      }
+      \draw[blue!65!black,line width=0.65pt] (2,0.98) circle[radius=8.3pt];
+      \node[label text] at (2,1.85) {Seed};
+      \node[label text] at (2,-0.57) {Level};
+    \end{scope}
+    \begin{scope}[xshift=9.24cm]
+      \node[panel] at (2.05,2.54) {(c) Ordered predictor sweep};
+      \node[label text] at (2.05,1.85) {Restart at $\mathbf{x}^n$};
+      \node[group,fill=blue!23] (guessL0) at (0.0,0.98) {$\{3\}$};
+      \node[group,fill=orange!35] (guessL1) at (2.05,0.98) {$\{2,4\}$};
+      \node[group,fill=blue!23] (guessL2) at (4.10,0.98) {$\{1,5\}$};
+      \draw[flow] (guessL0.east) -- (guessL1.west);
+      \draw[flow] (guessL1.east) -- (guessL2.west);
+      \node[label text] at (0.0,0.24) {Level 0};
+      \node[label text] at (2.05,0.24) {Level 1};
+      \node[label text] at (4.10,0.24) {Level 2};
+    \end{scope}
+  \end{tikzpicture}
+  \Description{Three panels show a five-vertex contact graph. The trial
+  sweep gives vertex 3 the largest accepted displacement. Its neighbors
+  receive level one and the two outer vertices receive level two. The
+  ordered sweep starts at the original positions and processes vertex 3,
+  vertices 2 and 4, then vertices 1 and 5.}
+  \caption{Level-based CCD initialization on a schematic contact graph.
+  (a) Solid arrows show the trial displacements and dashed segments
+  extend to the fixed targets. (b) Graph distances from vertex 3 give
+  the levels. (c) The colors are retained when the vertices are reordered
+  by level. Vertices grouped in braces update in parallel.}
+  \label{fig:level_based_ccd_guess}
+\end{figure*}
 
 \begin{algorithm}[!ht]
 \caption{Parallel Deformable CCD Trust Region Gauss--Seidel}
 \label{alg:gs_ipc}
 \begin{algorithmic}[1]
 
-\STATE Initialize $\mathbf x^{n+1}\leftarrow\mathbf x^n$,
-  or use a \hyperref[par:level_based_ccd_guess]{collision-filtered predictor}
+\STATE Initialize $\mathbf{x}^{n+1}$ to $\mathbf{x}^n$ or to the result
+  of the \hyperref[par:level_based_ccd_guess]{level-based CCD initial guess}
 \STATE Save positions:
   $\mathbf{x}_i^{\mathrm{start}} \leftarrow \mathbf{x}^{n+1}_i$
 
@@ -813,6 +906,7 @@ procedure.
 
 
 
+\FloatBarrier
 \section{Rigid Body Solver}
 \label{sec:rigid_solver}
 
@@ -1129,8 +1223,9 @@ parallel rigid body Gauss--Seidel solve.
 \caption{Parallel Rigid Body CCD Trust Region Gauss--Seidel}
 \label{alg:rigid_gs}
 \begin{algorithmic}[1]
-\STATE Construct inertial predictors; initialize at the previous
-  collision-free configuration or a \hyperref[par:level_based_ccd_guess]{collision-filtered predictor}
+\STATE Construct inertial predictors and initialize from the previous
+  collision-free configuration or the
+  \hyperref[par:level_based_ccd_guess]{level-based CCD initial guess}
 \FOR{$\ell=1,\dots,N_{\max}$}
   \IF{$\operatorname{mod}
       (\ell-1,R)=0$}
@@ -1276,28 +1371,13 @@ same elastic stencil or registered collision pair.
 Therefore, deformable vertices and rigid bodies
 belonging to the same color can be updated in parallel.
 
-\paragraph{Level-based CCD initial guess.}\label{par:level_based_ccd_guess}
-To initialize a substep, we can move blocks toward their predicted
-targets before the first Gauss--Seidel iteration. The predictor colors
-a separate graph in which each retained vertex--triangle or edge--edge
-candidate connects every pair of participating blocks. Mesh neighbors
-can therefore share a color unless they occur in a common candidate.
-Elastic stencils enter the coloring for the subsequent Gauss--Seidel solve.
-We first perform a trial sweep in color order, clipping each proposed
-move with CCD. A deformable vertex is scored by the distance it moves.
-For a rigid body, we clip translation and then rotation about the
-accepted center, and take the largest straight-line displacement of
-any of its vertices over the combined trial motion. In each connected
-component with a requested move, all blocks tied for the largest score
-receive level zero.
-Each other block receives a level equal to its shortest graph distance
-to a level-zero block. We discard the trial configuration and restart
-from the beginning of the substep. Keeping the levels fixed, we sweep
-in increasing level order and process one color at a time within each
-level. Blocks in the same group can advance in parallel, with CCD
-checking the remaining motion against the latest positions. After the
-translation sweeps, we apply rotational CCD to rigid bodies in the same
-order about their accepted centers.
+\paragraph{Coupled initialization.}
+The \hyperref[par:level_based_ccd_guess]{level-based CCD initial guess}
+extends to the contact graph of blocks. For a rigid body, the trial score is
+the largest Euclidean displacement among its vertices after the trial
+translation and rotation. In the predictor, we process translations
+in level and color order, then apply rotational CCD in the same order
+about the accepted centers.
 
 \paragraph{Coupled Gauss--Seidel updates.}
 For each block, we perform either the
@@ -1322,8 +1402,9 @@ Gauss--Seidel solve.
 \caption{Unified CCD Trust Region Gauss--Seidel}
 \label{alg:unified_gs}
 \begin{algorithmic}[1]
-\STATE Construct inertial predictors; initialize at the previous
-  collision-free configuration or a \hyperref[par:level_based_ccd_guess]{collision-filtered predictor}
+\STATE Construct inertial predictors and initialize from the previous
+  collision-free configuration or the
+  \hyperref[par:level_based_ccd_guess]{level-based CCD initial guess}
 \FOR{$\ell=1,\dots,N_{\max}$}
   \IF{$\operatorname{mod}
       (\ell-1,R)=0$}
@@ -1362,23 +1443,9 @@ limitation, these properties preserve collision freedom
 throughout the coupled Gauss--Seidel solve.
 Appendix~\ref{sec:collision_free_guarantee} states the invariant and its Lean reference.
 
-\paragraph{AI-assisted formalization.}
-AI tools assisted with drafting and revising the Lean definitions,
-theorem statements, and proof scripts for the rotational CCD and rigid
-energy results, and with diagnosing proof-checking errors. The reported
-declarations were compiled with the pinned Lean and Mathlib versions
-and audited for proof holes and unapproved axioms using the supplied
-checking script. The authors reviewed their mathematical interpretation
-and correspondence to the manuscript.
-
 \section{Results}
 
-We evaluate our method with fourteen representative
-simulation scenarios involving thin elastic materials,
-volumetric elastic materials, and rigid bodies.
-These exhibit extreme self-collision, multilayer contact,
-interlocking rigid body contact, and coupled
-rigid--deformable interactions.
+We evaluate our CPU solvers on fourteen representative scenarios.
 All simulations produce movies consisting of 30 frames
 per second.
 We use substeps to indicate time steps taken between
@@ -1387,120 +1454,16 @@ $N_{\mathrm{sub}}$ is the number of substeps per frame.
 The number of Gauss--Seidel iterations per substep
 ($N_{\max}$), material parameters, and contact parameters
 vary across examples and are listed in Table~\ref{tab:params}.
-All experiments were performed on an AMD EPYC 9554P
-64-core processor (3.76\,GHz max boost) and 377\,GB RAM,
-running Ubuntu 22.04 with 64 threads.
-
-\paragraph{Deformable simulation.}
-We evaluate our deformable solver with six representative
-cloth simulation scenarios: twisting cloth, two-cylinder
-twist, cylinder wrap, cloth unrolling down a ramp,
-oscillating cloth layers, and fifty cloth sheets falling
-over a cylinder.
-These examples exhibit large deformations, extreme
-self-collision, cloth--obstacle contact, and contact
-between multiple cloth layers.
-
-\paragraph{Rigid body simulation.}
-We evaluate our rigid body solver with seven representative
-scenarios: bolt and nut, wrecking ball, bicycle chain,
-anchor and chain, stone arch, hyperboloid gears, and a
-compound gear train.
-These examples exhibit complex rotational motion,
-interlocking geometry, frictional contact, and
-interactions between large numbers of rigid bodies.
-
-\paragraph{Coupled rigid--deformable simulation.}
-We evaluate our unified solver with four layers of
-volumetric elastic Bunny and Spot models, rigid cubes,
-and rigid gears falling onto a pinned cloth sheet.
-This example demonstrates the coupling between thin
-elastic materials, volumetric elastic materials, and
-rigid bodies within a single Gauss--Seidel solver.
-
-\paragraph{Performance comparison.}
-The geometry, material, contact, and solver parameters
-for all examples are listed in Table~\ref{tab:params}.
-We compare our method with the isotropic and planar
-variants of DAT~\cite{chen2026dat} (Isotropic-DAT
-and Planar-DAT, respectively) on selected simulation
-scenarios.
-The number of substeps per frame and iterations per substep,
-average solver time per frame, and corresponding
-speedups are reported in Table~\ref{tab:perf}.
-
-We select the substep and iteration counts based on
-the expected physical behavior of each example.
-For examples with distinct physical regimes, such as
-free fall followed by contact or the impact of the
-wrecking ball with the wall, we use different
-substep and iteration counts across phases.
-In some cases, the selection involves quantitative
-considerations, such as the acceleration during free
-fall or the ability of the driven sprocket in the
-bicycle chain example to approach its target angular
-velocity.
-In other cases, we consider qualitative behavior,
-such as the spreading of falling cloth sheets or the
-formation of folds in the twisting cloth examples.
-
-For the baseline methods, we initially adopt the
-substep and iteration counts used in their respective
-papers.
-When these settings do not adequately reproduce the
-expected physical behavior, we explore alternative
-combinations of substeps and iterations.
-For example, in the layered objects example, we
-increase the computational budget during the initial
-free-fall phase to better reproduce the gravitational
-acceleration.
-For rigid body examples without corresponding
-experimental settings in the DAT paper, we empirically
-select the substep and iteration counts to achieve
-the desired physical behavior while minimizing runtime.
-We adapt the publicly available DAT implementation
-to our CPU simulation framework.
-All solvers share the same energy gradient and Hessian
-evaluation routines and are executed on the same
-hardware with the same number of CPU threads.
-
-\paragraph{Accuracy of linear CCD.}
-We adapted the vertex--triangle and edge--edge queries from the
-benchmark of Wang et al.~\shortcite{wang2021tightinclusion}.
-For each query, we moved each vertex in turn along its supplied
-trajectory, held the other three fixed, and skipped choices with zero
-displacement. We recomputed the reference label for each resulting
-query using exact predicates. A collision occurs if the primitives
-touch at any time in $[0,1]$, including either endpoint.
-We tested our CPU linear CCD and Tight Inclusion v1.0.6 with zero minimum separation
-and solver tolerance $10^{-6}$. Both detected every reference
-collision. Our detector reported 646 false positives and Tight
-Inclusion reported 2,956 (Table~\ref{tab:ccd_accuracy}).
-
-\begin{figure}[!htbp]
-    \centering
-    \includegraphics[width=\linewidth]{examples/ex1_still_all_plaid_frames.png}
-    \Description{Rendered frames of a plaid cloth sheet developing
-helical folds under counter-rotating clamps.}
-    \caption{A square cloth sheet is clamped along two opposite edges, which are spun in opposite directions about the shared midline at $0.25$\,turns/s ($0.5$\,turns/s relative), reaching $4$ full turns over the reference run. As the twist tightens, the sheet develops deep helical folds that bring distant regions of the surface into close proximity, producing tight self-contact and buckling.}
-    \label{fig:twist}
-\end{figure}
-
-\begin{figure}[!htbp]
-    \centering
-    \includegraphics[width=\linewidth]{examples/ex3_still_all_w_frames.png}
-    \Description{A cloth strip wraps tightly around a rotating cylinder
-and unwinds when the rotation reverses.}
-    \caption{Cylinder wrap. A rectangular cloth strip is draped under a horizontal cylinder with both top edges fixed on either side. The cylinder rotates about the vertical axis at $0.3$\,turns/s, twisting the cloth between the fixed clamps (left to center). After reaching $4$ full turns, the rotation reverses and the cloth unwinds back to rest (center to right).}
-    \label{fig:cylwrap}
-\end{figure}
+We run the simulations and solver comparisons with 64 threads on a
+machine with an AMD EPYC 9554P 64-core processor (3.76\,GHz max boost),
+377\,GB of RAM, and Ubuntu 22.04.
 
 \begin{table*}[!htbp]
 \centering
-\fontsize{6.5}{7.5}\selectfont
 \setlength{\tabcolsep}{2pt}
 \renewcommand{\arraystretch}{1.15}
 \newcommand{\parampair}[2]{\shortstack[r]{#1\\#2}}
+\PaperTableFont
 \caption{Geometry, material, contact, and solver parameters
 for all simulation examples.
 $N_V$, $N_T$, $N_{\mathrm{tet}}$, and $N_R$ denote
@@ -1520,7 +1483,6 @@ Dashes indicate inapplicable parameters.
 All dimensional parameters are expressed in SI units.}
 \label{tab:params}
 
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{l*{14}{r}}
 \toprule
 Scene
@@ -1773,15 +1735,41 @@ Layered objects
 & \parampair{$25\times23$}{$10\times25$} \\
 
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table*}
+
+\paragraph{Simulation scenarios.}
+The six deformable scenes are twisting cloth, two-cylinder twist, cylinder
+wrap, cloth unrolling down a ramp, oscillating cloth layers, and fifty
+cloth sheets falling over a cylinder. They exhibit large deformations,
+extreme self-collision, and contact with obstacles and between layers.
+The seven rigid body scenes are bolt and nut, wrecking ball, bicycle
+chain, anchor and chain, stone arch, hyperboloid gears, and a compound
+gear train. They exhibit complex rotation, interlocking geometry,
+frictional contact, and interactions among many rigid bodies. In the
+coupled scene, four layers of volumetric elastic Bunny and Spot models,
+rigid cubes, and rigid gears fall onto a pinned cloth sheet. The unified
+Gauss--Seidel solver couples the thin elastic sheet, volumetric elastic
+models, and rigid bodies in a single solve.
+
+\paragraph{Performance comparison.}
+The geometry, material, contact, and solver parameters
+for all examples are listed in Table~\ref{tab:params}.
+We compare our method with CPU implementations of the isotropic and planar
+variants of DAT~\cite{chen2026dat} (Isotropic-DAT
+and Planar-DAT, respectively) on selected simulation
+scenarios. We adapt the publicly available DAT implementation to our
+simulator so that the compared solvers use the same routines for energy
+gradients and Hessians.
+The number of substeps per frame and iterations per substep,
+average solver time per frame, and corresponding
+speedups are reported in Table~\ref{tab:perf}.
 
 \begin{table*}[!htbp]
 \centering
-\fontsize{6.5}{7.5}\selectfont
 \setlength{\tabcolsep}{2pt}
 \renewcommand{\arraystretch}{1.15}
+\PaperTableFont
 \caption{Performance comparison across our simulation examples.
 $N_{\mathrm{sub}}$ and $N_{\max}$ denote
 the number of substeps per frame and iterations per substep,
@@ -1889,34 +1877,218 @@ Layered objects
 \end{tabular}
 \end{table*}
 
-\begin{table*}[!htbp]
+We select the substep and iteration counts based on
+the expected physical behavior of each example.
+For examples with distinct physical regimes, such as
+free fall followed by contact or the impact of the
+wrecking ball with the wall, we use different
+substep and iteration counts across phases.
+In some cases, the selection involves quantitative
+considerations, such as the acceleration during free
+fall or the ability of the driven sprocket in the
+bicycle chain example to approach its target angular
+velocity.
+In other cases, we consider qualitative behavior,
+such as the spreading of falling cloth sheets or the
+formation of folds in the twisting cloth examples.
+
+For the baseline methods, we initially adopt the
+substep and iteration counts used in their respective
+papers.
+When these settings do not adequately reproduce the
+expected physical behavior, we explore alternative
+combinations of substeps and iterations.
+For example, in the layered objects example, we
+increase the computational budget during the initial
+free-fall phase to better reproduce the gravitational
+acceleration.
+For rigid body examples without corresponding
+experimental settings in the DAT paper, we empirically
+select the substep and iteration counts to achieve
+the desired physical behavior while minimizing runtime.
+
+\paragraph{Convergence.}
+We sample representative frames of cloth self-contact and anchor winding.
+Solvers share the starting configuration and time step of each substep.
+Using fresh contact candidates, a common evaluator computes the
+mass-normalized cloth norm
+$r_{\mathrm{cloth}}=\max_i\norm{\nabla_{\mathbf{x}_i}\Phi/m_i}_\infty$
+and the native rigid norms
+$r_c=\max_b\norm{\nabla_{\mathbf c_b}\Phi}_\infty$ and
+$r_\omega=\max_b\norm{\nabla_{\boldsymbol\omega_b}\Phi}_\infty$.
+At matched budgets, our final median norms are smaller than DAT's
+by factors of $5.1$--$17.3$ for cloth ($3\times3$) and $57$ and $114$
+for rigid translation and angular velocity ($20\times20$), respectively
+(Table~\ref{tab:study_gradients}).
+
+\begin{table*}[t]
+  \centering
+  \PaperTableFont
+  \caption{Median initial and final gradient norms over the cloth frame's
+  substeps and the first substep of each representative anchor frame.}
+  \label{tab:study_gradients}
+  \begin{tabular}{@{}llclrr@{}}
+  \toprule
+  Scene & Solver & $N_{\mathrm{sub}}\times N_{\max}$
+    & Gradient & Initial & Final\\
+  \midrule
+Twisting cloth & Our method & $3\times3$ & Cloth & $7.65\times 10^{5}$ & $4.23\times 10^{-1}$ \\
+ & Isotropic-DAT & $3\times3$ & Cloth & $7.65\times 10^{5}$ & $7.34\times 10^{0}$ \\
+ & Planar-DAT & $3\times3$ & Cloth & $7.65\times 10^{5}$ & $2.17\times 10^{0}$ \\
+\midrule
+Anchor and chain & Our method & $20\times20$ & Translation & $1.36\times 10^{1}$ & $2.78\times 10^{-1}$ \\
+ &  &  & Rotation & $6.64\times 10^{-2}$ & $3.48\times 10^{-4}$ \\
+ & Planar-DAT & $20\times20$ & Translation & $1.36\times 10^{1}$ & $1.59\times 10^{1}$ \\
+ &  &  & Rotation & $6.64\times 10^{-2}$ & $3.97\times 10^{-2}$ \\
+  \bottomrule
+  \end{tabular}
+\end{table*}
+
+\paragraph{Runtime breakdown.}
+Table~\ref{tab:study_phases} gives our solver's phase runtimes for the
+cloth frame and one of the later anchor frames.
+
+\begin{table*}[t]
+  \centering
+  \PaperTableFont
+  \caption{Mean solver wall time per substep (s) by phase. For each
+  regime, we select the median-time repetition from three runs.}
+  \label{tab:study_phases}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}lrrrrrrr@{}}
+  \toprule
+Scene and regime
+  & \shortstack[r]{Initial\\guess}
+  & \shortstack[r]{Broad\\phase}
+  & \shortstack[r]{Pair\\registration}
+  & \shortstack[r]{Graph and\\coloring}
+  & \shortstack[r]{Solver\\sweeps}
+  & \shortstack[r]{Workspace\\and state}
+  & Total\\
+\midrule
+Twisting cloth & 0.011 & 0.005 & 0.028 & 0.005 & 0.024 & 0.002 & 0.075 \\
+Anchor and chain & 0.001 & 0.004 & 0.005 & 0.002 & 0.019 & $4.37\times 10^{-4}$ & 0.032 \\
+
+  \bottomrule
+  \end{tabular}
+  \par\smallskip
+  \begin{minipage}{0.94\linewidth}
+  \PaperTableFont\raggedright
+  \emph{Initial guess} forms the inertial targets and computes the starting
+  iterate, including the \hyperref[par:level_based_ccd_guess]{level-based CCD pass}
+  when enabled.
+  \emph{Broad phase} constructs motion boxes and BVHs and performs convex
+  hull culling.
+  \emph{Pair registration} queries the BVHs and records vertex--triangle
+  and edge--edge candidates.
+  \emph{Graph and coloring} constructs and colors the conflict graph to
+  schedule independent updates.
+  \emph{Solver sweeps} assemble local derivatives and apply
+  Gauss--Seidel updates, including per-iteration barrier and CCD filtering.
+  \emph{Workspace and state} covers remaining workspace preparation and
+  updates to positions and velocities.
+  \emph{Total} is the wall time of the complete solver substep.
+  \end{minipage}
+\end{table*}
+
+\paragraph{Parameter sensitivity.}
+The cloth norm responds most strongly to the box limit, and the anchor
+norms to the rebuild interval and padding (Table~\ref{tab:study_sensitivity}).
+
+\begin{table*}[t]
+  \centering
+  \PaperTableFont
+  \caption{Parameter sensitivity for the twisting cloth and the anchor
+  and chain. We vary one parameter at a time from the reference
+  $(r_{\max}, R, \eta)$ values of $(0.01\,\mathrm{m},3,1.2)$ for cloth
+  and $(0.1\,\mathrm{m},10,1.2)$ for the anchor. The shorter and longer
+  intervals $R$ are $(1,5)$ and $(6,20)$, respectively. We take the median
+  time of three repetitions per substep and report gradient norms after
+  8 cloth sweeps or 20 rigid sweeps. Each anchor variant follows two
+  common reference substeps. Anchor entries are medians over the
+  sampled frames.}
+  \label{tab:study_sensitivity}
+  \begin{tabular}{@{}lrrrrr@{}}
+  \toprule
+  & \multicolumn{2}{c}{Twisting cloth}
+  & \multicolumn{3}{c}{Anchor and chain}\\
+  \cmidrule(lr){2-3}\cmidrule(lr){4-6}
+  Parameter setting & Time (s) & $r_{\mathrm{cloth}}$ & Time (s) & $r_c$ & $r_\omega$\\
+  \midrule
+Reference & 0.265 & $3.82\times 10^{-1}$ & 0.022 & $4.26\times 10^{-1}$ & $2.34\times 10^{-4}$ \\
+$r_{\max}/2$ & 0.160 & $1.09\times 10^{-1}$ & 0.022 & $4.26\times 10^{-1}$ & $2.34\times 10^{-4}$ \\
+$2r_{\max}$ & 0.522 & $8.95\times 10^{-1}$ & 0.021 & $4.26\times 10^{-1}$ & $2.34\times 10^{-4}$ \\
+Shorter interval & 0.346 & $1.11\times 10^{-1}$ & 0.029 & $5.11\times 10^{-1}$ & $2.48\times 10^{-4}$ \\
+Longer interval & 0.248 & $1.78\times 10^{-1}$ & 0.018 & $4.22\times 10^{-1}$ & $4.54\times 10^{-4}$ \\
+$\eta=1.0$ & 0.265 & $3.82\times 10^{-1}$ & 0.022 & $2.78\times 10^{-1}$ & $2.00\times 10^{-4}$ \\
+$\eta=1.5$ & 0.266 & $3.82\times 10^{-1}$ & 0.021 & $3.86\times 10^{-1}$ & $2.19\times 10^{-4}$ \\
+
+  \bottomrule
+  \end{tabular}
+\end{table*}
+
+\paragraph{Accuracy of linear CCD}
+We adapted the vertex--triangle and edge--edge queries from the
+benchmark of Wang et al.~\shortcite{wang2021tightinclusion}.
+For each query, we moved each vertex in turn along its supplied
+trajectory, held the other three fixed, and skipped choices with zero
+displacement. We recomputed the reference label for each resulting
+query using exact predicates. A collision occurs if the primitives
+touch at any time in $[0,1]$, including either endpoint.
+We tested our linear CCD and Tight Inclusion v1.0.6 with zero minimum
+separation and used Tight Inclusion's default benchmark tolerance of
+$10^{-6}$.
+Both detected every reference
+collision. Our detector reported 646 false positives and Tight
+Inclusion reported 2,956 (Table~\ref{tab:ccd_accuracy}).
+
+\begin{table}[!t]
 \centering
-\caption{Collision detection with one moving vertex. Exact hits count
-queries with contact and exact misses count queries without contact.
-A false positive (FP) reports contact on an exact miss. A false
-negative (FN) misses an exact hit.}
+\PaperTableFont
+\caption{Collision detection with one moving vertex. Reference hits and
+misses use exact predicates. FP and FN denote false positives and false
+negatives.}
 \label{tab:ccd_accuracy}
-\small
+\setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
 & \multicolumn{3}{c}{Reference counts}
-& \multicolumn{2}{c}{Our linear CCD}
-& \multicolumn{2}{c}{Tight Inclusion} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
-Moving feature & Queries & Exact hits & Exact misses & FP & FN & FP & FN \\
+& \multicolumn{2}{c}{\shortstack{Our linear\\CCD}}
+& \multicolumn{2}{c}{\shortstack{Tight\\Inclusion}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Moving vertex & Queries & Hits & Misses & FP & FN & FP & FN \\
 \midrule
-Vertex opposite a fixed triangle & 16,629,673 & 44,046 & 16,585,627 & 178 & 0 & 605 & 0 \\
-Triangle corner opposite a fixed vertex & 47,203,841 & 16,029 & 47,187,812 & 28 & 0 & 378 & 0 \\
-Edge endpoint opposite a fixed edge & 154,487,600 & 157,634 & 154,329,966 & 440 & 0 & 1,973 & 0 \\
+Point & 16,629,673 & 44,046 & 16,585,627 & 178 & 0 & 605 & 0 \\
+Triangle vertex & 47,203,841 & 16,029 & 47,187,812 & 28 & 0 & 378 & 0 \\
+Edge endpoint & 154,487,600 & 157,634 & 154,329,966 & 440 & 0 & 1,973 & 0 \\
 \midrule
 Total & 218,321,114 & 217,709 & 218,103,405 & 646 & 0 & 2,956 & 0 \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\linewidth]{examples/ex1_still_all_plaid_frames.png}
+    \Description{Rendered frames of a plaid cloth sheet developing
+helical folds under counter-rotating clamps.}
+    \caption{A square cloth sheet is clamped along two opposite edges, which are spun in opposite directions about the shared midline at $0.25$\,turns/s ($0.5$\,turns/s relative), reaching $4$ full turns over the reference run. As the twist tightens, the sheet develops deep helical folds that bring distant regions of the surface into close proximity, producing tight self-contact and buckling.}
+    \label{fig:twist}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\linewidth]{examples/ex3_still_all_w_frames.png}
+    \Description{A cloth strip wraps tightly around a rotating cylinder
+and unwinds when the rotation reverses.}
+    \caption{Cylinder wrap. A rectangular cloth strip is draped under a horizontal cylinder with both top edges fixed on either side. The cylinder rotates about the vertical axis at $0.3$\,turns/s, twisting the cloth between the fixed clamps (left to center). After reaching $4$ full turns, the rotation reverses and the cloth unwinds back to rest (center to right).}
+    \label{fig:cylwrap}
+\end{figure}
 
 
+\FloatBarrier
 \section{Discussion and Limitations}
-\textcolor{red}{need full reivison}\par
+\textcolor{red}{need full reivison; mention GPU in future work}\par
 We presented a trust region technique for cloth simulation that uses
 continuous collision detection with axis-aligned bounding boxes to
 guarantee collision-free states throughout the nonlinear Gauss--Seidel
@@ -1927,8 +2099,9 @@ This reduces the standard rounding-sensitive cubic solve to a simple
 linear one, yielding speedups of $10$--$25\times$ over the OGC baseline.
 A limitation of our method is that the blue box sizes are determined
 by a heuristic based on the previous time step's displacement and the
-user-controlled rebuild frequency. We did not investigate many
-variations of this heuristic.
+user-controlled rebuild frequency. Table~\ref{tab:study_sensitivity}
+measures the runtime and gradient sensitivity on sampled cloth
+and chain substeps.
 
 Furthermore, our solver suffers from the well-known drawbacks of
 Gauss--Seidel, e.g. slow convergence on the low-frequency components of
@@ -1945,8 +2118,14 @@ formulations, experimental results, and references were reviewed and
 verified by the authors, who take full responsibility for the content
 of this work.
 
-AI assistance with the Lean formalization is described in
-Section~\ref{sec:unified_solver}.
+\paragraph{AI-assisted formalization.}
+AI tools assisted with drafting and revising the Lean definitions,
+theorem statements, and proof scripts for the rotational CCD and rigid
+energy results, and with diagnosing proof-checking errors. The reported
+declarations were compiled with the pinned Lean and Mathlib versions
+and audited for proof holes and unapproved axioms using the supplied
+checking script (Appendix~\ref{sec:lean}). The authors reviewed their
+mathematical interpretation and correspondence to the manuscript.
 
 \begin{acks}
 % General acknowledgements are omitted during anonymous review.
@@ -2946,23 +3125,17 @@ $\mathbf q_\perp+u\mathbf e_\perp$, so equal radii give the quadratic
  -\|\mathbf p'+u\mathbf v\|^2=0.
  \label{eq:supp_rotation_radial}
 \end{equation}
-For each root with $t,u\in[0,1]$, the oriented angle between these
-radial vectors gives a candidate $s$; we retain angles in the proposed
-arc and take the earliest contact. Flat and persistently coplanar
-cases require planar or continuous-family tests.
+When the radial polynomial is nonzero, we solve for its roots in
+closed form. For each root with $t,u\in[0,1]$, the oriented angle
+between the radial vectors gives a candidate $s$. An edge at
+constant axial height sweeps a planar region and admits planar
+tests. If the radial polynomial vanishes identically, we check the
+endpoints and angular extrema of the continuous family of matches,
+including events at zero angle or zero radius. We take the earliest
+valid candidate within the proposed arc.
 
-For a fixed pair $r$, let $d(s)=d_r(\mathbf x(s))$ denote its distance
-along the full configuration path. The Lean reference isolator
-additionally certifies $d(s)$ without a nondegeneracy assumption.
-If every material offset has norm at most $\rho_{\max}$, it proves the
-Lipschitz bound $|d(s)-d(t)|\le4\rho_{\max}|\Theta|\,|s-t|$.
-An interval $[a,b]$ is certified clear when its midpoint distance
-exceeds $4\rho_{\max}|\Theta|(b-a)/2$; otherwise it is subdivided.
-Unresolved leaves are retained, and the accepted step stops before
-their earliest left endpoint. This supplies an exact-real conservative
-reference certificate, including for tangent and degenerate contacts.
-
-\noindent\emph{Lean:} P27 and P28; see Table~\ref{tab:lean_map}.
+P27 checks the scalar candidate equations in Lean
+(Table~\ref{tab:lean_map}).
 
 \section{Conservative Contact Culling}
 \label{sec:culling_proof}
@@ -3350,13 +3523,13 @@ correctness theorem.
 \label{sec:lean}
 
 \begin{table*}[!htbp]
+  \PaperTableFont
   \caption{Results in the paper and the Lean declarations that check
   them. Each file in the supplement begins with an informal statement
   of the checked property and its assumptions. Declaration names are
   in namespace \texttt{ProofCheck}; the prefix-filter audit is in
   \texttt{ProofCheck.PropertyAudit}.}
   \label{tab:lean_map}
-  \small
   \setlength{\tabcolsep}{5pt}
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.43\textwidth}>{\raggedright\arraybackslash}p{0.53\textwidth}@{}}
     \toprule
