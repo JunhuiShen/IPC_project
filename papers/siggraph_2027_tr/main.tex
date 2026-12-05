@@ -770,7 +770,7 @@ procedure.
 \begin{algorithmic}[1]
 
 \STATE Initialize $\mathbf x^{n+1}\leftarrow\mathbf x^n$,
-  or use a collision-filtered predictor
+  or use a \hyperref[par:level_based_ccd_guess]{collision-filtered predictor}
 \STATE Save positions:
   $\mathbf{x}_i^{\mathrm{start}} \leftarrow \mathbf{x}^{n+1}_i$
 
@@ -1130,7 +1130,7 @@ parallel rigid body Gauss--Seidel solve.
 \label{alg:rigid_gs}
 \begin{algorithmic}[1]
 \STATE Construct inertial predictors; initialize at the previous
-  collision-free configuration or a collision-filtered predictor
+  collision-free configuration or a \hyperref[par:level_based_ccd_guess]{collision-filtered predictor}
 \FOR{$\ell=1,\dots,N_{\max}$}
   \IF{$\operatorname{mod}
       (\ell-1,R)=0$}
@@ -1276,6 +1276,29 @@ same elastic stencil or registered collision pair.
 Therefore, deformable vertices and rigid bodies
 belonging to the same color can be updated in parallel.
 
+\paragraph{Level-based CCD initial guess.}\label{par:level_based_ccd_guess}
+To initialize a substep, we can move blocks toward their predicted
+targets before the first Gauss--Seidel iteration. The predictor colors
+a separate graph in which each retained vertex--triangle or edge--edge
+candidate connects every pair of participating blocks. Mesh neighbors
+can therefore share a color unless they occur in a common candidate.
+Elastic stencils enter the coloring for the subsequent Gauss--Seidel solve.
+We first perform a trial sweep in color order, clipping each proposed
+move with CCD. A deformable vertex is scored by the distance it moves.
+For a rigid body, we clip translation and then rotation about the
+accepted center, and take the largest straight-line displacement of
+any of its vertices over the combined trial motion. In each connected
+component with a requested move, all blocks tied for the largest score
+receive level zero.
+Each other block receives a level equal to its shortest graph distance
+to a level-zero block. We discard the trial configuration and restart
+from the beginning of the substep. Keeping the levels fixed, we sweep
+in increasing level order and process one color at a time within each
+level. Blocks in the same group can advance in parallel, with CCD
+checking the remaining motion against the latest positions. After the
+translation sweeps, we apply rotational CCD to rigid bodies in the same
+order about their accepted centers.
+
 \paragraph{Coupled Gauss--Seidel updates.}
 For each block, we perform either the
 deformable vertex correction described in
@@ -1300,7 +1323,7 @@ Gauss--Seidel solve.
 \label{alg:unified_gs}
 \begin{algorithmic}[1]
 \STATE Construct inertial predictors; initialize at the previous
-  collision-free configuration or a collision-filtered predictor
+  collision-free configuration or a \hyperref[par:level_based_ccd_guess]{collision-filtered predictor}
 \FOR{$\ell=1,\dots,N_{\max}$}
   \IF{$\operatorname{mod}
       (\ell-1,R)=0$}
@@ -1441,7 +1464,7 @@ All solvers share the same energy gradient and Hessian
 evaluation routines and are executed on the same
 hardware with the same number of CPU threads.
 
-\paragraph{Accuracy of one-moving-vertex CCD.}
+\paragraph{Accuracy of linear CCD.}
 We adapted the vertex--triangle and edge--edge queries from the
 benchmark of Wang et al.~\shortcite{wang2021tightinclusion}.
 For each query, we moved each vertex in turn along its supplied
@@ -1449,8 +1472,7 @@ trajectory, held the other three fixed, and skipped choices with zero
 displacement. We recomputed the reference label for each resulting
 query using exact predicates. A collision occurs if the primitives
 touch at any time in $[0,1]$, including either endpoint.
-We tested our CPU linear CCD with the solver's bisection fallback
-disabled and Tight Inclusion v1.0.6 with zero minimum separation
+We tested our CPU linear CCD and Tight Inclusion v1.0.6 with zero minimum separation
 and solver tolerance $10^{-6}$. Both detected every reference
 collision. Our detector reported 646 false positives and Tight
 Inclusion reported 2,956 (Table~\ref{tab:ccd_accuracy}).
