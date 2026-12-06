@@ -36,7 +36,7 @@
 % ------------------------------------------------
 \usepackage[normalem]{ulem}
 \newif\iftrackchanges
-\trackchangesfalse
+\trackchangestrue
 % \sout cannot strike through \cite, \shortcite or \ref directly, so
 % \removed boxes them first.
 \newcommand{\protectforsout}{%
@@ -151,7 +151,7 @@ rigid body. Each move is confined to an axis-aligned trust-region box,
 from which we register a conservative superset of the vertex--triangle
 and edge--edge pairs that may come within a threshold distance. We color
 the moves so that no registered pair is shared by two moves of the same
-color, allowing each color to be applied efficiently in parallel. 
+color, allowing each color to be updated efficiently in parallel. 
 In deformable and rigid-body simulations with barrier potentials, our
 method permits large steps in dense contact and achieves substantial
 computational savings over the state-of-the-art. Furthermore, we demonstrate that 
