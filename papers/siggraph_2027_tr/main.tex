@@ -134,42 +134,29 @@
 \email{jmteran@ucdavis.edu}
 
 \begin{abstract}
-\removed{We present a trust region technique for simulating cloth with barrier potentials.
-Our method guarantees that each iteration of a nonlinear Gauss--Seidel solver maintains a collision-free state.
-While previous techniques have achieved this by limiting step sizes based on geometric proximity heuristics, we show that continuous collision detection can be used instead to greatly increase step sizes and, in turn, dramatically decrease computation time.
-We define our trust regions as axis-aligned bounding boxes that surround each vertex. By constraining each Gauss--Seidel vertex correction to remain in the respective box, we establish a worst-case collection of vertex--triangle and edge--edge interaction pairs that can occur over the time step.
-These interactions occur through barrier potentials and continuous collision detection step size limitation.
-Using this interaction information (together with elastic mesh connectivity) we color vertices that can be safely updated in parallel.
-Notably, when vertices in a given color are being simultaneously updated (on different threads), our coloring guarantees that the continuous collision detection check involves only one moving vertex (since the remaining three vertices in the edge--edge or vertex--triangle pair are of different colors).
-This reduces the notoriously rounding-sensitive cubic solve for potential collision to a simple linear solve.
-We demonstrate the efficacy of our method in representative cloth simulation scenarios.}
-
-\added{We present a continuous collision detection (CCD) trust-region
-method that keeps simulations of cloth and rigid bodies with barrier
-potentials collision-free throughout every solver iteration. Given any
-proposed update of the degrees of freedom, whether from a nonlinear
-Gauss--Seidel sweep, a global Newton step, or another solver, we split
-it into one-parameter moves: the displacement of a single vertex, or
-the translation or rotation about a fixed axis of a single rigid body.
-Each move is confined to an axis-aligned trust-region box, which bounds
-the region its vertices can reach. From these boxes we register a
-conservative set of vertex--triangle and edge--edge pairs that contains
-every pair that can come within the barrier activation distance, and we
-color the moves so that no registered pair is affected by two moves of
-the same color. Moves of one color can therefore be applied in
-parallel, and every CCD query involves a single one-parameter motion.
-The cubic equation of standard CCD then reduces to a linear equation
-for vertex displacements and rigid translations, and to closed-form
-low-degree equations for rigid rotations. Previous methods either move
-rigid bodies along combined rotation--translation trajectories, whose
-collision times require interval-arithmetic bounds or sampling, or
-relax them to affine bodies. By translating and then rotating each
-body about a fixed axis, we find every collision time in closed form
-while keeping rigid bodies exactly rigid. Because our boxes are sized
-by the expected motion rather than by the distance to nearby geometry,
-they permit large steps in dense contact. We prove the collision-free
-guarantee, machine-check the proofs in Lean, and demonstrate the method
-on cloth and rigid-body scenarios.}
+We present a continuous collision detection (CCD) trust-region
+method that keeps simulations of deformable and rigid bodies
+collision-free. Standard CCD for deformable bodies requires solving a 
+cubic polynomial that is costly and sensitive to rounding error. 
+Rigid bodies produce curved trajectories with no closed-form
+collision times, so prior methods resort to interval arithmetic or relax
+rigid bodies to affine ones. Our method requires only
+linear solves for deformable CCD and closed-form quadratic solves for rigid CCD.
+In particular, we perform exact CCD on rigid bodies without interval
+arithmetic and without relaxing them to affine bodies.
+To achieve this, we split any proposed update, whether from a Gauss--Seidel sweep, 
+a Newton step, or another solver, into one-parameter moves: the displacement of a
+single vertex, or the translation or fixed-axis rotation of a single
+rigid body. Each move is confined to an axis-aligned trust-region box,
+from which we register a conservative superset of the vertex--triangle
+and edge--edge pairs that may come within a threshold distance. We color
+the moves so that no registered pair is shared by two moves of the same
+color, allowing each color to be applied efficiently in parallel. 
+In deformable and rigid-body simulations with barrier potentials, our
+method permits large steps in dense contact and achieves substantial
+computational savings over the state-of-the-art. Furthermore, we demonstrate that 
+the simplicity of our CCD solves improves robustness to rounding error on a
+large-scale CCD benchmark.
 \end{abstract}
 
 % Generate CCS concepts at https://dl.acm.org/ccs
@@ -216,13 +203,13 @@ on cloth and rigid-body scenarios.}
 
 \removed{We design a trust region technique that utilizes CCD to allow for larger step sizes and a fully Gauss--Seidel (rather than partially Jacobi) vertex coloring. Like Chen et al. \shortcite{chen2025ogc}, we use a barrier potential and Gauss--Seidel iteration to avoid the global step size limitation in Li et al. \shortcite{li2020ipc}. However, by using CCD we remove the overly-conservative per-vertex step size restrictions of Chen et al. and Wu et al. \shortcite{chen2025ogc,wu2020repulsion}. To achieve this, we restrict vertices to move inside axis-aligned bounding boxes (AABBs) which are updated a user--controlled number of times during the iterative update. By restricting vertex motion in this way, edges and triangles move in predictable boxes created by their vertices. We can then determine worst-case vertex--triangle and edge--edge interactions so that every vertex knows a superset of collision pairs that its motion may affect over the update (see Figure~\ref{fig:boxes}). This gives us enough interaction information to create a vertex coloring that does not need to be redone until the vertex AABBs are allowed to change (see Figure~\ref{fig:coloring}). The added benefit of this coloring is that vertices in the same color do not interact through CCD, barrier potentials or elastic forces. This means that vertex--triangle and edge--edge CCD checks associated with a vertex update are done with only one moving vertex (see Figure~\ref{fig:linear_ccd}). This reduces the rounding-sensitive cubic solve for collision times to a simple linear solve, dramatically reducing run-time, code complexity and rounding sensitivity. We demonstrate that our CCD trust region technique guarantees a collision--free state and dramatically improves run-time while allowing for larger step sizes in collision intensive scenarios.}
 
-\added{Contact is ubiquitous in physics-based animation, and in many
+\added{Contact and collision are ubiquitous in physics-based animation, and in many
 applications even slight interpenetration causes unusable artifacts.
-Guaranteeing that a simulation stays collision-free requires either
+Guaranteeing that a simulation stays collision-free typically requires 
 continuous collision detection (CCD), which checks every
 vertex--triangle and edge--edge pair along the motion of a step
-\cite{bridson2002cloth}, or conservative bounds on how far each
-primitive may move. With linear vertex trajectories, CCD reduces to
+\cite{bridson2002cloth}. Recently, approaches that use conservative bounds on how far each
+primitive may move have been used to prevent collision \cite{chen2025ogc,chen2026dat}. With linear vertex trajectories, CCD reduces to
 finding the roots of a cubic polynomial per pair, which is costly and
 requires care to handle round-off \cite{brochu:2012:ccd,Wang:2022:FastRootParity}.
 Rigid bodies are harder still: when rotation and translation are
