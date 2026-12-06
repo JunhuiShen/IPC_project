@@ -1,0 +1,13 @@
+suite,motion,moving,queries,reference_hits,reference_misses,paired_queries,paired_hits,paired_misses,our_fp,our_fn,paired_our_fp,paired_our_fn,rigid_ipc_fp,rigid_ipc_fn,timeouts,timed_out_hits,timed_out_misses
+clearance,rotation,edge,10000,0,10000,10000,0,10000,0,0,0,0,538,0,0,0,0
+clearance,rotation,triangle,4992,0,4992,4992,0,4992,0,0,0,0,230,0,0,0,0
+clearance,rotation,vertex,5008,0,5008,5008,0,5008,0,0,0,0,275,0,0,0,0
+clearance,translation,edge,10000,0,10000,10000,0,10000,0,0,0,0,1508,0,0,0,0
+clearance,translation,triangle,4992,0,4992,4992,0,4992,0,0,0,0,750,0,0,0,0
+clearance,translation,vertex,5008,0,5008,5008,0,5008,0,0,0,0,776,0,0,0,0
+witness,rotation,edge,50000,25872,24128,49999,25871,24128,6049,0,6049,0,24098,0,1,1,0
+witness,rotation,triangle,24912,13805,11107,24885,13786,11099,2835,0,2834,0,11035,0,27,19,8
+witness,rotation,vertex,25088,13832,11256,25062,13813,11249,2836,0,2834,0,11189,0,26,19,7
+witness,translation,edge,50000,25003,24997,50000,25003,24997,4628,0,4628,0,24995,0,0,0,0
+witness,translation,triangle,24912,12456,12456,24912,12456,12456,1781,0,1781,0,12450,0,0,0,0
+witness,translation,vertex,25088,12544,12544,25086,12543,12543,1782,0,1782,0,12539,0,2,1,1

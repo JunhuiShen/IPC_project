@@ -1,0 +1,7 @@
+motion,moving,queries,reference_hits,reference_misses,paired_queries,paired_hits,paired_misses,our_fp,our_fn,paired_our_fp,paired_our_fn,rigid_ipc_fp,rigid_ipc_fn,timeouts,timed_out_hits,timed_out_misses
+rotation,edge,60000,25872,34128,59999,25871,34128,6049,0,6049,0,24636,0,1,1,0
+rotation,triangle,29904,13805,16099,29877,13786,16091,2835,0,2834,0,11265,0,27,19,8
+rotation,vertex,30096,13832,16264,30070,13813,16257,2836,0,2834,0,11464,0,26,19,7
+translation,edge,60000,25003,34997,60000,25003,34997,4628,0,4628,0,26503,0,0,0,0
+translation,triangle,29904,12456,17448,29904,12456,17448,1781,0,1781,0,13200,0,0,0,0
+translation,vertex,30096,12544,17552,30094,12543,17551,1782,0,1782,0,13315,0,2,1,1

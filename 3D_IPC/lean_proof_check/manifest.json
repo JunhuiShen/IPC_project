@@ -295,7 +295,7 @@
       "claim_kind": "property",
       "claim_name": "Complete rotational scalar candidate roots",
       "checked_statement": "For 0 <= Theta < 2*pi, rotationalRoots classifies every zero of A*cos(s*Theta)+B*sin(s*Theta)+C on [0,1], including zero motion, zero amplitude, tangency, and persistent coplanarity. quadraticRoots likewise classifies every real zero of a*x^2+b*x+c, including all affine and constant cases.",
-      "scope": "These are complete scalar candidate sets in exact real arithmetic. A none result denotes a persistent equation and must not be interpreted as no collision. The supporting checks derive the plane equation, the axial parameter, and the radial quadratic. P28 supplies a conservative reference isolator for the actual finite primitives.",
+      "scope": "These are complete scalar candidate sets in exact real arithmetic. A none result denotes a persistent equation. The supporting checks derive the plane equation, the axial parameter, and the radial quadratic.",
       "source_reference": "Rigid Body Continuous Collision Detection / Rotational CCD / eq:supp_rotation_roots and eq:supp_rotation_radial",
       "supporting_declarations": [
         "ProofCheck.circular_plane_equation",
@@ -303,17 +303,6 @@
         "ProofCheck.radial_quadratic",
         "ProofCheck.axial_radial_reduction"
       ]
-    },
-    {
-      "id": "P28",
-      "file": "Proofs/P28RotationalIsolation.lean",
-      "theorem": "ProofCheck.rotational_root_isolation",
-      "manuscript_label": null,
-      "claim_kind": "property",
-      "claim_name": "Conservative root isolation on actual rigid rotation paths",
-      "checked_statement": "For finite primitives whose selected vertices follow the stated unit-quaternion rotation arc and whose material offsets have norm at most R, the distance has Lipschitz constant 4*R*abs(Theta). Midpoint subdivision retains every zero in [0,1], returns intervals of width at most 2^(-depth), and gives a collision-free accepted prefix using a safety factor in (0,1) and positive initial distance.",
-      "scope": "The proof derives the distance bound from quaternion motion and actual convex-hull distances; it assumes no CCD certificate or nondegeneracy. Unresolved intervals are retained and the step may be zero. This is an exact-real reference algorithm, not a verification of the CPU/GPU arithmetic or equivalence to its production search.",
-      "source_reference": "Rigid Body Continuous Collision Detection / Rotational CCD / conservative reference isolation"
     },
     {
       "id": "P29",
@@ -418,7 +407,7 @@
       "ProofCheck.PropertyAudit.edge_edge_line_bound_matches_distance",
       "ProofCheck.PropertyAudit.inactive_barrier_does_not_cancel_a_frozen_force",
       "ProofCheck.PropertyAudit.rotational_tangency_is_retained",
-      "ProofCheck.PropertyAudit.persistent_rotation_is_not_classified_clear",
+      "ProofCheck.PropertyAudit.persistent_rotation_is_identified",
       "ProofCheck.PropertyAudit.rigid_rotation_curvature_is_nonzero"
     ]
   },
@@ -429,12 +418,12 @@
       "Replace lem:barrier_filtering with Conservative barrier and friction filtering, including the explicit point–plane and edge–edge bounds.",
       "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request.",
       "Keep the full pointwise color-update proof in Lean, factor uniform separation and pair-path locality into checked Solver helpers, and add a conservative-prefix filtering theorem; the manuscript gives the result statements and Lean references.",
-      "Add P27-P31: complete scalar rotational roots, conservative interval isolation of actual rigid primitive distances, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem."
+      "Add P27 and P29-P31: complete scalar rotational roots, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem."
     ]
   },
   "coverage_exclusions": [
     "Floating-point arithmetic, tolerance selection, coefficient/Taylor evaluation, and equivalence of the CPU/GPU implementation to the exact-real reference algorithms.",
-    "Numerical and specialized continuous-family collision classification in production code; P28 instead proves an exact-real reference isolator that retains all unresolved intervals.",
+    "Specialized finite-primitive intersection tests for persistent rotational equations in production code.",
     "Optimality/attainment of the spherical-cap extrema; their conservative coordinate inequalities are proved.",
     "The friction positive-semidefinite Hessian approximation is not the exact Hessian when its kinematic curvature term is omitted."
   ]

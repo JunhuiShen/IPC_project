@@ -1,0 +1,22 @@
+{
+  "totals": {
+    "queries": 200000,
+    "reference_hits": 103512,
+    "reference_misses": 96488,
+    "paired_queries": 199006,
+    "paired_hits": 102893,
+    "paired_misses": 96113,
+    "our_fp": 19911,
+    "our_fn": 0,
+    "paired_our_fp": 19810,
+    "paired_our_fn": 0,
+    "rigid_ipc_fp": 95947,
+    "rigid_ipc_fn": 0,
+    "rigid_ipc_timeouts": 994,
+    "timed_out_hits": 619,
+    "timed_out_misses": 375
+  },
+  "shards": 100,
+  "failed": [],
+  "cpu_budget_us": 100000
+}

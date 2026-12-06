@@ -1,0 +1,4 @@
+moving,queries,reference_hits,reference_misses,our_fp,our_fn,rigid_ipc_fp,rigid_ipc_fn
+vertex,1155,216,939,0,0,60,0
+triangle,2064,68,1996,0,0,247,0
+edge,18320,892,17428,0,0,998,0

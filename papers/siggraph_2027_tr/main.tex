@@ -1182,8 +1182,7 @@ arc. Vertex--triangle queries reduce to a sinusoidal plane equation;
 edge--edge queries match axial heights and radial distances, yielding
 a quadratic in a segment parameter. We retain candidates within the
 proposed angular interval and the finite primitives, then take the
-earliest contact. Coplanar cases use lower-dimensional tests; an
-unresolved query requires a conservative bound.
+earliest contact. Coplanar cases use lower-dimensional intersection tests.
 Appendix~\ref{sec:supp_rigid_ccd} gives the essential equations.
 
 \paragraph{CCD step size limitation.}
@@ -1216,16 +1215,12 @@ participate in the same registered collision pair.
 Consequently, both the translational and rotational
 corrections of rigid bodies in the same color can be
 performed independently and in parallel.
-Algorithm~\ref{alg:rigid_gs} summarizes the complete
-parallel rigid body Gauss--Seidel solve.
 
 \begin{algorithm}[!ht]
 \caption{Parallel Rigid Body CCD Trust Region Gauss--Seidel}
 \label{alg:rigid_gs}
 \begin{algorithmic}[1]
-\STATE Construct inertial predictors and initialize from the previous
-  collision-free configuration or the
-  \hyperref[par:level_based_ccd_guess]{level-based CCD initial guess}
+\STATE Start from the accepted rigid poses
 \FOR{$\ell=1,\dots,N_{\max}$}
   \IF{$\operatorname{mod}
       (\ell-1,R)=0$}
@@ -1371,13 +1366,14 @@ same elastic stencil or registered collision pair.
 Therefore, deformable vertices and rigid bodies
 belonging to the same color can be updated in parallel.
 
-\paragraph{Coupled initialization.}
-The \hyperref[par:level_based_ccd_guess]{level-based CCD initial guess}
-extends to the contact graph of blocks. For a rigid body, the trial score is
-the largest Euclidean displacement among its vertices after the trial
-translation and rotation. In the predictor, we process translations
-in level and color order, then apply rotational CCD in the same order
-about the accepted centers.
+\paragraph{Coupled initialization.}\label{par:coupled_initialization}
+We initialize vertex positions and rigid poses from the accepted state.
+The optional CCD predictor assigns levels on a shared contact graph
+using the trial displacements of
+\hyperref[par:level_based_ccd_guess]{deformable vertices}
+and rigid bodies.
+The level-ordered translation sweeps advance both types of blocks
+before rotational CCD moves the bodies about their accepted centers.
 
 \paragraph{Coupled Gauss--Seidel updates.}
 For each block, we perform either the
@@ -1402,9 +1398,8 @@ Gauss--Seidel solve.
 \caption{Unified CCD Trust Region Gauss--Seidel}
 \label{alg:unified_gs}
 \begin{algorithmic}[1]
-\STATE Construct inertial predictors and initialize from the previous
-  collision-free configuration or the
-  \hyperref[par:level_based_ccd_guess]{level-based CCD initial guess}
+\STATE Initialize vertex positions and rigid poses
+  (\hyperref[par:coupled_initialization]{coupled initialization})
 \FOR{$\ell=1,\dots,N_{\max}$}
   \IF{$\operatorname{mod}
       (\ell-1,R)=0$}
@@ -2042,27 +2037,42 @@ Both detected every reference
 collision. Our detector reported 646 false positives and Tight
 Inclusion reported 2,956 (Table~\ref{tab:ccd_accuracy}).
 
+\paragraph{Accuracy of rotational CCD}
+We compare our fixed-axis rotational CCD with Rigid
+IPC~\cite{ferguson2021ipc} on identical motions of one rigid primitive.
+We generate contact witnesses, nearby perturbations, and controls with
+positive separation using fixed random seeds and compute exact reference
+labels before replay. We use Rigid IPC v1.0.0 at zero minimum separation
+and its default time-of-impact tolerance of $10^{-4}$.
+The rotation rows of Table~\ref{tab:ccd_accuracy} report paired outcomes,
+excluding 54 queries that reached Rigid IPC's time limit.
+
 \begin{table}[!t]
 \centering
 \PaperTableFont
-\caption{Collision detection with one moving vertex. Reference hits and
-misses use exact predicates. FP and FN denote false positives and false
-negatives.}
+\caption{Collision detection with one moving vertex or one rotating
+primitive. Reference hits and misses use exact predicates. FP and FN
+denote false positives and false negatives. The baseline is Tight
+Inclusion for linear CCD and Rigid IPC for rotational CCD.}
 \label{tab:ccd_accuracy}
 \setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
 & \multicolumn{3}{c}{Reference counts}
-& \multicolumn{2}{c}{\shortstack{Our linear\\CCD}}
-& \multicolumn{2}{c}{\shortstack{Tight\\Inclusion}} \\
+& \multicolumn{2}{c}{Our CCD}
+& \multicolumn{2}{c}{Baseline} \\
 \cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
-Moving vertex & Queries & Hits & Misses & FP & FN & FP & FN \\
+Moving feature & Queries & Hits & Misses & FP & FN & FP & FN \\
 \midrule
+\multicolumn{8}{@{}l@{}}{\textit{Linear trajectories with one moving vertex}} \\
 Point & 16,629,673 & 44,046 & 16,585,627 & 178 & 0 & 605 & 0 \\
 Triangle vertex & 47,203,841 & 16,029 & 47,187,812 & 28 & 0 & 378 & 0 \\
 Edge endpoint & 154,487,600 & 157,634 & 154,329,966 & 440 & 0 & 1,973 & 0 \\
-\midrule
-Total & 218,321,114 & 217,709 & 218,103,405 & 646 & 0 & 2,956 & 0 \\
+\addlinespace[2pt]
+\multicolumn{8}{@{}l@{}}{\textit{Fixed-axis rotation of one primitive}} \\
+Vertex & 30,070 & 13,813 & 16,257 & 2,834 & 0 & 11,464 & 0 \\
+Triangle & 29,877 & 13,786 & 16,091 & 2,834 & 0 & 11,265 & 0 \\
+Edge & 59,999 & 25,871 & 34,128 & 6,049 & 0 & 24,636 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -3568,8 +3578,6 @@ correctness theorem.
       & \texttt{rigid\_\allowbreak{}arc\_\allowbreak{}containment} (P21) \\
     Rotational scalar candidate roots
       & \texttt{rotational\_\allowbreak{}candidate\_\allowbreak{}roots} (P27) \\
-    Conservative rotational root isolation
-      & \texttt{rotational\_\allowbreak{}root\_\allowbreak{}isolation} (P28) \\
     Quaternion rotation and predictor derivatives
       & \texttt{rigid\_\allowbreak{}rotation\_\allowbreak{}differentials} (P29) \\
     Rigid inertial gradients, Hessians, and trace form
@@ -3617,15 +3625,11 @@ the trust-region boxes, complete pair registration, and a valid coloring
 appear as explicit hypotheses; the theorems show that these conditions
 imply collision freedom. Correspondingly, \texttt{step\_\allowbreak{}filtering}
 is checked relative to supplied positive impact times or bounds.
-The general prefix theorem accepts supplied interval certificates;
-P28 constructs such a certificate for the actual rotational
-finite-primitive distance through conservative subdivision.
 \texttt{edge\_\allowbreak{}parameters} concerns the supporting lines; the
 additional range checks on the segment parameters are part of the
 algorithm. P20--P22 and P25 check the rigid trust-region enclosures.
-P27 checks the complete scalar root classifications, and P28 checks
-conservative rotational root isolation, including unresolved and
-degenerate cases. P29--P31 check the normalized predictor, rotation
+P27 checks the complete scalar root classifications.
+P29--P31 check the normalized predictor, rotation
 differentials, inertial derivatives and trace identity, and the full
 rigid energy pullback through the actual exponential orientation map.
 The potential pullback requires a $C^2$ vertex-space potential at the

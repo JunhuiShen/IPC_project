@@ -1,0 +1,40 @@
+{
+  "totals": {
+    "queries": 12318855,
+    "reference_hits": 23626,
+    "reference_misses": 12295229,
+    "our_fp": 0,
+    "our_fn": 0,
+    "rigid_ipc_fp": 176011,
+    "rigid_ipc_fn": 0
+  },
+  "by_motion": {
+    "triangle": {
+      "queries": 6258714,
+      "reference_hits": 7941,
+      "reference_misses": 6250773,
+      "our_fp": 0,
+      "our_fn": 0,
+      "rigid_ipc_fp": 74413,
+      "rigid_ipc_fn": 0
+    },
+    "vertex": {
+      "queries": 6060141,
+      "reference_hits": 15685,
+      "reference_misses": 6044456,
+      "our_fp": 0,
+      "our_fn": 0,
+      "rigid_ipc_fp": 101598,
+      "rigid_ipc_fn": 0
+    }
+  },
+  "source_queries": 12318885,
+  "excluded_by_time_limit": 30,
+  "input_sha256": "ef50709479ee88582a2f9f39a1459dc20a8cbe2fe542e179bc2ba4202695c6d9",
+  "rigid_ipc_revision": "d839af457236e7363b14c2e482a01d8160fa447e",
+  "per_query_cpu_limits_s": [
+    0.1,
+    2.0,
+    30.0
+  ]
+}

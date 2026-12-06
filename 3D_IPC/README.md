@@ -17,6 +17,7 @@ further processing; it does not open a viewer.
 - [Example scene commands](#example-scene-commands)
 - [DAT scene commands](#dat-scene-commands)
 - [Build and test](#build-and-test)
+  - [CCD testing data](#ccd-testing-data)
 - [Troubleshooting](#troubleshooting)
 - [Source guide](#source-guide)
 - [Acknowledgments](#acknowledgments)
@@ -775,6 +776,23 @@ OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=ACTIVE OMP_PROC_BIND=spread
 
 Set `-DIPC_BUILD_TOOLS=ON` to build `generate_golden`, which rewrites regression
 fixtures; it is not needed to run simulations.
+
+### CCD testing data
+
+The [CCD benchmarks](ccd_testing_data/README.md) document the test inputs,
+comparison results, and source credits. Each comparison reports reference
+hits and misses, false positives, and false negatives.
+
+- **Linear CCD** compares our detector with Tight Inclusion on queries
+  with one moving vertex, generated from public NYU archives.
+  [Handcrafted data](https://archive.nyu.edu/handle/2451/61519) ·
+  [Simulation data](https://archive.nyu.edu/handle/2451/61520) ·
+  [Query generation](ccd_testing_data/linear/README.md) ·
+  [Comparison results](ccd_testing_data/linear/published_comparison.csv)
+- **Rigid CCD** compares our detector with Rigid IPC on vertex–triangle
+  and edge–edge queries under translation and fixed-axis rotation.
+  [Inputs and replay instructions](ccd_testing_data/rigid_ccd_replay/README.md) ·
+  [Comparison results](ccd_testing_data/rigid_ccd_replay/rigid_motion_comparison.csv)
 
 ## Troubleshooting
 

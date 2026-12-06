@@ -11,7 +11,7 @@ Current amendments:
 - Replace lem:barrier_filtering with Conservative barrier and friction filtering, including the explicit point–plane and edge–edge bounds.
 - Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request.
 - Keep the full pointwise color-update proof in Lean, factor uniform separation and pair-path locality into checked Solver helpers, and add a conservative-prefix filtering theorem; the manuscript gives the result statements and Lean references.
-- Add P27-P31: complete scalar rotational roots, conservative interval isolation of actual rigid primitive distances, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem.
+- Add P27 and P29-P31: complete scalar rotational roots, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem.
 
 Each row used a separate, fresh Lean invocation after building its imports.
 
@@ -43,7 +43,6 @@ Each row used a separate, fresh Lean invocation after building its imports.
 | [P25ArcFirstExit.lean](../Proofs/P25ArcFirstExit.lean) | PASS | Classical.choice, Quot.sound, propext | [P25](P25.log) |
 | [P26FirstCollision.lean](../Proofs/P26FirstCollision.lean) | PASS | Classical.choice, Quot.sound, propext | [P26](P26.log) |
 | [P27RotationalCandidates.lean](../Proofs/P27RotationalCandidates.lean) | PASS | Classical.choice, Quot.sound, propext | [P27](P27.log) |
-| [P28RotationalIsolation.lean](../Proofs/P28RotationalIsolation.lean) | PASS | Classical.choice, Quot.sound, propext | [P28](P28.log) |
 | [P29RigidDifferentials.lean](../Proofs/P29RigidDifferentials.lean) | PASS | Classical.choice, Quot.sound, propext | [P29](P29.log) |
 | [P30RigidInertia.lean](../Proofs/P30RigidInertia.lean) | PASS | Classical.choice, Quot.sound, propext | [P30](P30.log) |
 | [P31RigidEnergy.lean](../Proofs/P31RigidEnergy.lean) | PASS | Classical.choice, Quot.sound, propext | [P31](P31.log) |
@@ -66,7 +65,7 @@ Status: **PASS**. [Lean audit module](../Proofs/PropertyAudit.lean); [log](prope
 - `ProofCheck.PropertyAudit.edge_edge_line_bound_matches_distance`
 - `ProofCheck.PropertyAudit.inactive_barrier_does_not_cancel_a_frozen_force`
 - `ProofCheck.PropertyAudit.rotational_tangency_is_retained`
-- `ProofCheck.PropertyAudit.persistent_rotation_is_not_classified_clear`
+- `ProofCheck.PropertyAudit.persistent_rotation_is_identified`
 - `ProofCheck.PropertyAudit.rigid_rotation_curvature_is_nonzero`
 
 The descriptions and assumptions were reviewed in [PROPERTY_AUDIT.md](../PROPERTY_AUDIT.md).

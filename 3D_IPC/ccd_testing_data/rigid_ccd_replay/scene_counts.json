@@ -1,0 +1,91 @@
+{
+  "target_per_scene": 100000,
+  "seed": "ccd-scene-sample-v1:",
+  "rotation_vt_start_populations": {
+    "bolt": 4946779,
+    "piston": 930302,
+    "wrecking-ball": 385169
+  },
+  "rotation_vt_sample_by_scene": {
+    "bolt": {
+      "queries": 100004,
+      "reference_hits": 13,
+      "reference_misses": 99991,
+      "paired_queries": 100004,
+      "paired_hits": 13,
+      "paired_misses": 99991,
+      "our_fp": 0,
+      "our_fn": 0,
+      "rigid_ipc_fp": 1468,
+      "rigid_ipc_fn": 0
+    },
+    "piston": {
+      "queries": 99987,
+      "reference_hits": 1266,
+      "reference_misses": 98721,
+      "paired_queries": 99987,
+      "paired_hits": 1266,
+      "paired_misses": 98721,
+      "our_fp": 0,
+      "our_fn": 0,
+      "rigid_ipc_fp": 1727,
+      "rigid_ipc_fn": 0
+    },
+    "wrecking-ball": {
+      "queries": 100256,
+      "reference_hits": 85,
+      "reference_misses": 100171,
+      "paired_queries": 100256,
+      "paired_hits": 85,
+      "paired_misses": 100171,
+      "our_fp": 0,
+      "our_fn": 0,
+      "rigid_ipc_fp": 203,
+      "rigid_ipc_fn": 0
+    }
+  },
+  "totals": {
+    "rotation-vt": {
+      "queries": 300247,
+      "reference_hits": 1364,
+      "reference_misses": 298883,
+      "paired_queries": 300247,
+      "paired_hits": 1364,
+      "paired_misses": 298883,
+      "rigid_ipc_fp": 3398
+    },
+    "translation-vt": {
+      "queries": 3219,
+      "reference_hits": 284,
+      "reference_misses": 2935,
+      "rigid_ipc_fp": 307,
+      "paired_queries": 3219,
+      "paired_hits": 284,
+      "paired_misses": 2935
+    },
+    "translation-ee": {
+      "queries": 18320,
+      "reference_hits": 892,
+      "reference_misses": 17428,
+      "our_fp": 0,
+      "our_fn": 0,
+      "rigid_ipc_fp": 998,
+      "rigid_ipc_fn": 0,
+      "paired_queries": 18320,
+      "paired_hits": 892,
+      "paired_misses": 17428
+    },
+    "rotation-ee": {
+      "queries": 487172,
+      "reference_hits": 0,
+      "reference_misses": 487172,
+      "our_fp": 0,
+      "our_fn": 0,
+      "rigid_ipc_fp": 4031,
+      "rigid_ipc_fn": 0,
+      "paired_queries": 487172,
+      "paired_hits": 0,
+      "paired_misses": 487172
+    }
+  }
+}

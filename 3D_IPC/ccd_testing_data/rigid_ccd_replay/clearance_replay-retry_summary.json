@@ -1,0 +1,21 @@
+{
+  "totals": {
+    "queries": 37,
+    "reference_hits": 0,
+    "reference_misses": 37,
+    "paired_queries": 37,
+    "paired_hits": 0,
+    "paired_misses": 37,
+    "our_fp": 0,
+    "our_fn": 0,
+    "paired_our_fp": 0,
+    "paired_our_fn": 0,
+    "rigid_ipc_fp": 37,
+    "rigid_ipc_fn": 0,
+    "rigid_ipc_timeouts": 0,
+    "timed_out_hits": 0,
+    "timed_out_misses": 0
+  },
+  "cpu_budget_us": 2000000,
+  "shards": 5
+}

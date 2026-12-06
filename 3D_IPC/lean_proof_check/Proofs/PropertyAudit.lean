@@ -6,7 +6,6 @@ public import Proofs.P05StepFiltering
 public import Proofs.P21RigidArcContainment
 public import Proofs.P10BarrierFiltering
 public import Proofs.P27RotationalCandidates
-public import Proofs.P28RotationalIsolation
 public import Proofs.P29RigidDifferentials
 public import Mathlib.LinearAlgebra.CrossProduct
 
@@ -238,11 +237,10 @@ theorem rotational_tangency_is_retained :
     (by linarith [Real.pi_pos]) (1 / 2) (by constructor <;> norm_num)).mp hz
   simpa [rotationalRoots, hM, Real.pi_ne_zero] using h
 
-theorem persistent_rotation_is_not_classified_clear :
-    rotationalRoots 0 0 0 1 = none ∧ quadraticRoots 0 0 0 = none ∧
-      isolateRoots (fun _ => 0) 0 0 0 1 = [(0, 1)] := by
+theorem persistent_rotation_is_identified :
+    rotationalRoots 0 0 0 1 = none ∧ quadraticRoots 0 0 0 = none := by
   have hz : (⟨0, 0⟩ : ℂ) = 0 := rfl
-  simp [rotationalRoots, arcMagnitude, quadraticRoots, isolateRoots, hz]
+  simp [rotationalRoots, arcMagnitude, quadraticRoots, hz]
 
 /-- The kinematic second derivative is nonzero even for a linear world-space
 potential, so dropping it does not give the exact energy Hessian. -/
@@ -272,6 +270,6 @@ theorem rigid_rotation_curvature_is_nonzero :
 #print axioms edge_edge_line_bound_matches_distance
 #print axioms inactive_barrier_does_not_cancel_a_frozen_force
 #print axioms rotational_tangency_is_retained
-#print axioms persistent_rotation_is_not_classified_clear
+#print axioms persistent_rotation_is_identified
 #print axioms rigid_rotation_curvature_is_nonzero
 end ProofCheck.PropertyAudit

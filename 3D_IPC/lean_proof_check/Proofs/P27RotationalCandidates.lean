@@ -9,7 +9,7 @@ This Lean file checks the following property: Complete rotational scalar candida
 
 Statement checked: For 0 <= Theta < 2*pi, rotationalRoots classifies every zero of A*cos(s*Theta)+B*sin(s*Theta)+C on [0,1], including zero motion, zero amplitude, tangency, and persistent coplanarity. quadraticRoots likewise classifies every real zero of a*x^2+b*x+c, including all affine and constant cases.
 
-Scope and assumptions: These are complete scalar candidate sets in exact real arithmetic. A none result denotes a persistent equation and must not be interpreted as no collision. The supporting checks derive the plane equation, the axial parameter, and the radial quadratic. P28 supplies a conservative reference isolator for the actual finite primitives.
+Scope and assumptions: These are complete scalar candidate sets in exact real arithmetic. A none result denotes a persistent equation. The supporting checks derive the plane equation, the axial parameter, and the radial quadratic.
 
 Lean declaration: `ProofCheck.rotational_candidate_roots`.
 

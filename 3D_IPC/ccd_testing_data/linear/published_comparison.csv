@@ -1,0 +1,5 @@
+moving_vertex,queries,reference_hits,reference_misses,our_fp,our_fn,tight_inclusion_fp,tight_inclusion_fn
+point,16629673,44046,16585627,178,0,605,0
+triangle_vertex,47203841,16029,47187812,28,0,378,0
+edge_endpoint,154487600,157634,154329966,440,0,1973,0
+total,218321114,217709,218103405,646,0,2956,0

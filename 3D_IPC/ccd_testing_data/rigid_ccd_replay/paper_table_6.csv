@@ -1,0 +1,7 @@
+motion,moving_feature,queries,reference_hits,reference_misses,our_fp,our_fn,baseline,baseline_fp,baseline_fn
+linear,point,16629673,44046,16585627,178,0,Tight Inclusion v1.0.6,605,0
+linear,triangle_vertex,47203841,16029,47187812,28,0,Tight Inclusion v1.0.6,378,0
+linear,edge_endpoint,154487600,157634,154329966,440,0,Tight Inclusion v1.0.6,1973,0
+rotation,vertex,30070,13813,16257,2834,0,Rigid IPC v1.0.0,11464,0
+rotation,triangle,29877,13786,16091,2834,0,Rigid IPC v1.0.0,11265,0
+rotation,edge,59999,25871,34128,6049,0,Rigid IPC v1.0.0,24636,0

@@ -1,0 +1,4 @@
+moving,queries,reference_hits,reference_misses,our_fp,our_fn,rigid_ipc_fp,rigid_ipc_fn
+total,12318855,23626,12295229,0,0,176011,0
+triangle,6258714,7941,6250773,0,0,74413,0
+vertex,6060141,15685,6044456,0,0,101598,0
