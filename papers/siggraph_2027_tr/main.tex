@@ -2042,26 +2042,36 @@ primitive. Reference hits and misses use exact predicates. FP and FN
 denote false positives and false negatives. The baseline is Tight
 Inclusion for linear CCD and Rigid IPC for rotational CCD.}
 \label{tab:ccd_accuracy}
-\setlength{\tabcolsep}{2pt}
-\begin{tabular}{@{}lrrrrrrr@{}}
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
 \toprule
 & \multicolumn{3}{c}{Reference counts}
 & \multicolumn{2}{c}{Our CCD}
-& \multicolumn{2}{c}{Baseline} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
-Moving feature & Queries & Hits & Misses & FP & FN & FP & FN \\
+& \multicolumn{2}{c}{Baseline}
+& \multicolumn{2}{c}{Time (s)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+Moving feature & Queries & Hits & Misses & FP & FN & FP & FN & Ours & Baseline \\
 \midrule
-\multicolumn{8}{@{}l@{}}{\textit{Linear trajectories with one moving vertex}} \\
-Point & 16,629,673 & 44,046 & 16,585,627 & 178 & 0 & 605 & 0 \\
-Triangle vertex & 47,203,841 & 16,029 & 47,187,812 & 28 & 0 & 378 & 0 \\
-Edge endpoint & 154,487,600 & 157,634 & 154,329,966 & 440 & 0 & 1,973 & 0 \\
+\multicolumn{10}{@{}l@{}}{\textit{Linear trajectories with one moving vertex}} \\
+Point & 16,629,673 & 44,046 & 16,585,627 & 178 & 0 & 605 & 0 & 0.510 & 4.746 \\
+Triangle vertex & 47,203,841 & 16,029 & 47,187,812 & 28 & 0 & 378 & 0 & 0.595 & 7.616 \\
+Edge endpoint & 154,487,600 & 157,634 & 154,329,966 & 440 & 0 & 1,973 & 0 & 3.152 & 170.453 \\
+\emph{Linear total} & 218,321,114 & 217,709 & 218,103,405 & 646 & 0 & 2,956 & 0 & 4.258 & 182.815 \\
 \addlinespace[2pt]
-\multicolumn{8}{@{}l@{}}{\textit{Fixed-axis rotation of one primitive}} \\
-Vertex & 30,070 & 13,813 & 16,257 & 2,834 & 0 & 11,464 & 0 \\
-Triangle & 29,877 & 13,786 & 16,091 & 2,834 & 0 & 11,265 & 0 \\
-Edge & 59,999 & 25,871 & 34,128 & 6,049 & 0 & 24,636 & 0 \\
+\multicolumn{10}{@{}l@{}}{\textit{Fixed-axis rotation of one primitive}} \\
+Vertex & 30,070 & 13,813 & 16,257 & 2,834 & 0 & 11,464 & 0 & 0.00841 & 48.75 \\
+Triangle & 29,877 & 13,786 & 16,091 & 2,834 & 0 & 11,265 & 0 & 0.00812 & 68.71 \\
+Edge & 59,999 & 25,871 & 34,128 & 6,049 & 0 & 24,636 & 0 & 0.02692 & 143.49 \\
+\emph{Rotation total} & 119,946 & 53,470 & 66,476 & 11,717 & 0 & 47,365 & 0 & 0.04347 & 260.96 \\
 \bottomrule
 \end{tabular}
+\par\smallskip
+\begin{minipage}{\columnwidth}
+\PaperTableFont\raggedright
+Linear times are elapsed detector times on 64 physical cores.
+Rotation times are summed detector CPU times on the paired queries
+(median of three runs). Overall speedups are $42.94\times$ for linear CCD and $6{,}004\times$ for rotational CCD.
+\end{minipage}
 \end{table}
 
 \begin{figure}[!htbp]
