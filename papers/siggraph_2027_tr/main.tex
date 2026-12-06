@@ -203,7 +203,7 @@ large-scale CCD benchmark.
 
 \removed{We design a trust region technique that utilizes CCD to allow for larger step sizes and a fully Gauss--Seidel (rather than partially Jacobi) vertex coloring. Like Chen et al. \shortcite{chen2025ogc}, we use a barrier potential and Gauss--Seidel iteration to avoid the global step size limitation in Li et al. \shortcite{li2020ipc}. However, by using CCD we remove the overly-conservative per-vertex step size restrictions of Chen et al. and Wu et al. \shortcite{chen2025ogc,wu2020repulsion}. To achieve this, we restrict vertices to move inside axis-aligned bounding boxes (AABBs) which are updated a user--controlled number of times during the iterative update. By restricting vertex motion in this way, edges and triangles move in predictable boxes created by their vertices. We can then determine worst-case vertex--triangle and edge--edge interactions so that every vertex knows a superset of collision pairs that its motion may affect over the update (see Figure~\ref{fig:boxes}). This gives us enough interaction information to create a vertex coloring that does not need to be redone until the vertex AABBs are allowed to change (see Figure~\ref{fig:coloring}). The added benefit of this coloring is that vertices in the same color do not interact through CCD, barrier potentials or elastic forces. This means that vertex--triangle and edge--edge CCD checks associated with a vertex update are done with only one moving vertex (see Figure~\ref{fig:linear_ccd}). This reduces the rounding-sensitive cubic solve for collision times to a simple linear solve, dramatically reducing run-time, code complexity and rounding sensitivity. We demonstrate that our CCD trust region technique guarantees a collision--free state and dramatically improves run-time while allowing for larger step sizes in collision intensive scenarios.}
 
-\added{Contact and collision are ubiquitous in physics-based animation, and in many
+\removed{Contact and collision are ubiquitous in physics-based animation, and in many
 applications even slight interpenetration causes unusable artifacts.
 Guaranteeing that a simulation stays collision-free typically requires 
 continuous collision detection (CCD), which checks every
@@ -218,6 +218,31 @@ collision times have no closed form. They are therefore computed with
 conservative interval arithmetic \cite{ferguson2021ipc}, or rigidity is
 relaxed to an affine motion so that standard CCD applies
 \cite{lan2022abd}.}
+
+\added{Contact and collision are ubiquitous in physics-based animation, and in
+many applications even slight interpenetration causes unusable
+artifacts. Guaranteeing that a simulation stays collision-free typically
+requires continuous collision detection (CCD), which checks every
+vertex--triangle and edge--edge pair along the motion of a step
+\cite{bridson2002cloth}. For deformable bodies, vertices are assumed to
+move linearly over the step, so all four vertices of a pair move and the
+coplanarity condition is a cubic polynomial in time. Its roots must be
+resolved reliably near degenerate configurations, where small round-off
+errors can produce missed or spurious collisions. Robust solvers
+therefore rely on careful error bounds, exact arithmetic, or
+conservative inclusion tests, each of which adds cost and implementation
+complexity
+\cite{brochu:2012:ccd,wang2021tightinclusion,Wang:2022:FastRootParity}.
+Rigid bodies are harder still. When rotation and translation are
+interpolated simultaneously, vertex trajectories are curved and
+collision times have no closed form. Ferguson et
+al.~\shortcite{ferguson2021ipc} certify them with conservative interval
+arithmetic, subdividing the time interval until the bound is tight
+enough, which becomes expensive in dense contact. Affine Body Dynamics
+\cite{lan2022abd} instead relaxes each rigid body to an affine motion so
+that vertex trajectories are linear and standard CCD applies; rigidity
+is then only approximated by a stiff orthogonality energy, and each body
+carries 12 rather than 6 degrees of freedom.}
 
 \added{Existing methods with collision-free guarantees fall into two
 families. Incremental Potential Contact (IPC) \cite{li2020ipc} uses a
