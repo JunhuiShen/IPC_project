@@ -1,6 +1,6 @@
 {
   "status": "PASS",
-  "checked_at_utc": "2026-12-07T19:46:21.952798+00:00",
+  "checked_at_utc": "2026-12-07T21:39:40.633507+00:00",
   "toolchain": "leanprover/lean4:v4.36.0",
   "mathlib_revision": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
   "source_revision": {
@@ -11,7 +11,9 @@
       "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request.",
       "Keep the full pointwise color-update proof in Lean, factor uniform separation and pair-path locality into checked Solver helpers, and add a conservative-prefix filtering theorem; the manuscript gives the result statements and Lean references.",
       "Add P27 and P29-P31: complete scalar rotational roots, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem.",
-      "Add P28 for exact finite rotational contact and safe prefixes. Extend P29 with the explicit quaternion exponential Jacobians, Hessians and zero-speed limits. Check an isolated zero-radius edge contact at the initial pose."
+      "Add P28 for exact finite rotational contact and safe prefixes. Extend P29 with the explicit quaternion exponential Jacobians, Hessians and zero-speed limits. Check an isolated zero-radius edge contact at the initial pose.",
+      "Add P32 for exact planar point-segment rotational CCD and a regression for an on-axis point already in contact.",
+      "Retire P18, the standalone cubic coplanarity expansion for general linear trajectories."
     ]
   },
   "source_sha256": {
@@ -34,7 +36,6 @@
     "Proofs/P15SweptClearance.lean": "a548e778df85700a8f96f37f38cc50a52ce76c257241c08e5ebe885a3753e4ee",
     "Proofs/P16LinearTrajectory.lean": "63202e65bec5ab0494c4ce30608d7d1037539e3fa7723bf81f610c78e72bdb6f",
     "Proofs/P17SingleVertexKinematics.lean": "c38100ba4c386eb22755904a26c458f8daaaeb78a11f6b8e92894fc2af12e940",
-    "Proofs/P18CubicExpansion.lean": "e5b82ef01a3a3920a9e96c2b901df3d6cb38ada5fc93c7938742f44dcc05ed7d",
     "Proofs/P19DistanceContinuity.lean": "0d7f07dddf30f822ec39c261048e42887ba843fbaf903505bb39f2dc6a9bf7ea",
     "Proofs/P20RigidBlueBox.lean": "e5128076f7c727e1a990230ae40ecb8505af3a25cc1cb53b6d4adaa28075ad8e",
     "Proofs/P21RigidArcContainment.lean": "8bd8834cda8a87a066152c96bf574b746e4bbcd3e4d37d06adeb411b21e95f4f",
@@ -48,16 +49,17 @@
     "Proofs/P29RigidDifferentials.lean": "bbacae5bfa0278547e2560d13a6cb5710922ada30b1a22c0666e44a14b58db26",
     "Proofs/P30RigidInertia.lean": "27740ff00586cea67ffa68e8a8f62f749b01a8d56c31de67ac0e11330e034a7c",
     "Proofs/P31RigidEnergy.lean": "767b97ac93910f48384466dbd8e274cac01e812acef8ca595253e95a59070447",
-    "Proofs/PropertyAudit.lean": "4908622caf19fe6693774d1040ae44d8ce18b5c2917f21147a00b82b687891eb",
+    "Proofs/P32PlanarPointSegmentCCD.lean": "d043b46efba5a867972b9369c27d77a78adc709233d81a28d21b4e13adaebfc2",
+    "Proofs/PropertyAudit.lean": "94f0a30e38e2b0f8fc72c7961762adee86ce50954413186d63786de9091c72a7",
     "Proofs/Rigid.lean": "ab3573a2d80d98febd74e6f4b981d9a3a61a25a2922254c1825eb2e7b7cfae02",
     "Proofs/RigidDerivatives.lean": "b8b9b7af738c2c01bedacf28ecffa3d88f954d3d98d57d786f5422c37bec5b69",
     "Proofs/RigidEnergy.lean": "d03ff0bf7ad5394d2365c2d25bc37d2b03a356eff289a62d71368c0e368681b9",
     "Proofs/RigidExpCoefficients.lean": "9600720553dc83331005bb7515b2fb41f2f9f4324fe5ddfb760ab2e6e6e2a03c",
     "Proofs/RigidExpDifferentials.lean": "1b1992c0868cb8bdf0ebb6e8035b6873bf93a22ee67d4bc2be0258def058b790",
     "Proofs/RigidTrace.lean": "a1844f9cd60b0fa4e80c32ef5f7ef3229c0bf5f3f2010a4a0634036de29b8a4a",
-    "Proofs/RotationalAngle.lean": "bfe542b7305996ee49f4c820f54d8cfec1d43196bc9fc997def5c8dc97664a6b",
-    "Proofs/RotationalContact.lean": "e2262b7c46c59636014f1967790a5a9142a0e61202f2fc68f9b9d679780b0bc2",
-    "Proofs/RotationalGeometry.lean": "e4b82407f851727075b1b7a8f23e45aeef465505a6573d1adb6c55d880357abd",
+    "Proofs/RotationalAngle.lean": "86af163138a809cb42f46615c6e7861c25d2cf1195e7927621e8b255bbca478d",
+    "Proofs/RotationalContact.lean": "ad47655726dc3bcd47f6594eec2d665c099425ac02f45b093f8148ca52e68511",
+    "Proofs/RotationalGeometry.lean": "feaba766d76e1be4c198270aa82f52d093f0f0e2dc196fa4a893ba9f95db81dc",
     "Proofs/RotationalRoots.lean": "3a68dba8d8df05f72b5844f117d499e9e9fb78ceb57d06ad3b58a2ba0169aba3",
     "Proofs/Solver.lean": "6f21ecb4d9c8668efcce698eb036ea68bfda0a0f337d9a301845c68d0956eaed",
     "Proofs/SphericalCaps.lean": "191f551382df28130d667baa5ea65c18168c97ac4e19972171936d476a532930",
@@ -65,10 +67,10 @@
     "lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
     "lakefile.lean": "c13f5c1f143eadc7fd25af17998199572a093e4551095e8ecff126ab3714b0cb",
     "lake-manifest.json": "6d21c31ee84b7d83bfcd8485d0c4e45effd80dde3c5b43230a0b44669320b66b",
-    "manifest.json": "35872119f5efd29dbddff6ba84155ad1952246f928eae11201a59737ad2053ef",
+    "manifest.json": "eeb6069eba7abd71343c180c36296646abd3f10a933a4eb3b5164bfc0667356b",
     "check_proofs.py": "cdefb787137ab18c2ced39c2c20a3cc8aafe56db009790b751cca9951804fef4",
-    "README.md": "a27d8cbdf843d15edd264ecf08305a52442d397e6f5de2b8fb82bc7ab3e0488b",
-    "PROPERTY_AUDIT.md": "f89471fe5f798e34f6e237aec337e87736dbc85bfef4519c6e37ff1e885a0d40"
+    "README.md": "968f7ed11d3b763f1ac4507b26aba4989d600dc9419e371b3457194972602020",
+    "PROPERTY_AUDIT.md": "3ea95369e189bd47411edc23ddb3dc52318f186673b3576ff31e3877ce945e2e"
   },
   "named_manuscript_proofs": 7,
   "selected": [
@@ -88,7 +90,6 @@
     "P15",
     "P16",
     "P17",
-    "P18",
     "P19",
     "P20",
     "P21",
@@ -101,7 +102,8 @@
     "P28",
     "P29",
     "P30",
-    "P31"
+    "P31",
+    "P32"
   ],
   "proofs": [
     {
@@ -122,7 +124,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.064,
+      "seconds": 6.043,
       "log": "P01.log",
       "axioms": [
         "Classical.choice",
@@ -148,7 +150,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.687,
+      "seconds": 5.518,
       "log": "P02.log",
       "axioms": [
         "Classical.choice",
@@ -174,7 +176,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.408,
+      "seconds": 5.6,
       "log": "P03.log",
       "axioms": [
         "Classical.choice",
@@ -200,7 +202,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.494,
+      "seconds": 5.31,
       "log": "P04.log",
       "axioms": [
         "Classical.choice",
@@ -226,7 +228,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.592,
+      "seconds": 5.065,
       "log": "P05.log",
       "axioms": [
         "Classical.choice",
@@ -253,7 +255,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.616,
+      "seconds": 4.871,
       "log": "P06.log",
       "axioms": [
         "Classical.choice",
@@ -280,7 +282,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.775,
+      "seconds": 5.067,
       "log": "P07.log",
       "axioms": [
         "Classical.choice",
@@ -307,7 +309,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.726,
+      "seconds": 5.69,
       "log": "P08.log",
       "axioms": [
         "Classical.choice",
@@ -334,7 +336,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.312,
+      "seconds": 6.028,
       "log": "P09.log",
       "axioms": [
         "Classical.choice",
@@ -361,7 +363,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.014,
+      "seconds": 5.733,
       "log": "P10.log",
       "axioms": [
         "Classical.choice",
@@ -387,7 +389,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.745,
+      "seconds": 5.989,
       "log": "P12.log",
       "axioms": [
         "Classical.choice",
@@ -413,7 +415,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.636,
+      "seconds": 5.712,
       "log": "P13.log",
       "axioms": [
         "Classical.choice",
@@ -440,7 +442,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.661,
+      "seconds": 5.635,
       "log": "P14.log",
       "axioms": [
         "Classical.choice",
@@ -466,7 +468,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.687,
+      "seconds": 5.723,
       "log": "P15.log",
       "axioms": [
         "Classical.choice",
@@ -492,7 +494,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.719,
+      "seconds": 5.739,
       "log": "P16.log",
       "axioms": [
         "Classical.choice",
@@ -518,34 +520,8 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.409,
+      "seconds": 5.653,
       "log": "P17.log",
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ]
-    },
-    {
-      "id": "P18",
-      "file": "Proofs/P18CubicExpansion.lean",
-      "theorem": "ProofCheck.cubic_coplanarity_expansion",
-      "manuscript_label": null,
-      "claim_kind": "property",
-      "claim_name": "General cubic expansion of the coplanarity polynomial",
-      "checked_statement": "For arbitrary p,q,r,dp,dq,dr and real t, triple(p+t*dp,q+t*dq,r+t*dr) = triple(p,q,r) + linearCoeff*t + quadraticCoeff*t^2 + cubicCoeff*t^3, with the coefficient definitions in Algebra.lean.",
-      "scope": "No single-moving-vertex assumption is made in this identity. P01 proves the higher-order coefficients vanish under that additional condition.",
-      "source_reference": "Linear Continuous Collision Detection / Vertex–triangle",
-      "status": "PASS",
-      "theorem_axioms": {
-        "ProofCheck.cubic_coplanarity_expansion": [
-          "propext",
-          "Classical.choice",
-          "Quot.sound"
-        ]
-      },
-      "seconds": 5.232,
-      "log": "P18.log",
       "axioms": [
         "Classical.choice",
         "Quot.sound",
@@ -570,7 +546,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.167,
+      "seconds": 6.036,
       "log": "P19.log",
       "axioms": [
         "Classical.choice",
@@ -597,7 +573,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.559,
+      "seconds": 5.875,
       "log": "P20.log",
       "axioms": [
         "Classical.choice",
@@ -624,7 +600,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.994,
+      "seconds": 5.862,
       "log": "P21.log",
       "axioms": [
         "Classical.choice",
@@ -650,7 +626,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.574,
+      "seconds": 5.638,
       "log": "P22.log",
       "axioms": [
         "Classical.choice",
@@ -677,7 +653,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.739,
+      "seconds": 5.761,
       "log": "P23.log",
       "axioms": [
         "Classical.choice",
@@ -703,7 +679,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.823,
+      "seconds": 5.822,
       "log": "P24.log",
       "axioms": [
         "Classical.choice",
@@ -729,7 +705,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.162,
+      "seconds": 6.262,
       "log": "P25.log",
       "axioms": [
         "Classical.choice",
@@ -755,7 +731,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.784,
+      "seconds": 5.617,
       "log": "P26.log",
       "axioms": [
         "Classical.choice",
@@ -807,7 +783,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.702,
+      "seconds": 5.903,
       "log": "P27.log",
       "axioms": [
         "Classical.choice",
@@ -877,7 +853,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.595,
+      "seconds": 5.711,
       "log": "P28.log",
       "axioms": [
         "Classical.choice",
@@ -941,7 +917,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.904,
+      "seconds": 5.82,
       "log": "P29.log",
       "axioms": [
         "Classical.choice",
@@ -993,7 +969,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.77,
+      "seconds": 5.153,
       "log": "P30.log",
       "axioms": [
         "Classical.choice",
@@ -1033,8 +1009,60 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.854,
+      "seconds": 5.438,
       "log": "P31.log",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "P32",
+      "file": "Proofs/P32PlanarPointSegmentCCD.lean",
+      "theorem": "ProofCheck.planar_point_segment_ccd",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Planar point-segment rotational CCD",
+      "checked_statement": "For a point rotating about a unit axis through 0 <= Theta < 2*pi and a nonzero segment in the plane of the orbit, the line equation and closed segment parameter recover every contact. The query always certifies the whole arc or returns the first actual impact, including endpoints. A persistent line equation is stationary and is decided by membership at time zero.",
+      "scope": "Coordinates are relative to the rotation center. The segment has endpoints p and p + e with e nonzero. Its direction is perpendicular to the axis and p has the same axial height as the initial point. This check concerns exact arithmetic for the point-segment subquery.",
+      "source_reference": "Rigid Body Continuous Collision Detection / 2D point--segment rotational CCD / par:supp_planar_point_segment_ccd",
+      "supporting_declarations": [
+        "ProofCheck.planar_segment_normal_unit",
+        "ProofCheck.planar_segment_projection",
+        "ProofCheck.planar_segment_contact_iff",
+        "ProofCheck.planar_segment_persistent_is_stationary"
+      ],
+      "status": "PASS",
+      "theorem_axioms": {
+        "ProofCheck.planar_point_segment_ccd": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.planar_segment_normal_unit": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.planar_segment_projection": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.planar_segment_contact_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.planar_segment_persistent_is_stationary": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 6.124,
+      "log": "P32.log",
       "axioms": [
         "Classical.choice",
         "Quot.sound",
@@ -1126,13 +1154,18 @@
         "Classical.choice",
         "Quot.sound"
       ],
+      "ProofCheck.PropertyAudit.planar_point_on_axis_hits_at_zero": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
       "ProofCheck.PropertyAudit.rigid_rotation_curvature_is_nonzero": [
         "propext",
         "Classical.choice",
         "Quot.sound"
       ]
     },
-    "seconds": 6.268,
+    "seconds": 6.317,
     "log": "property_audit.log"
   },
   "sources_changed_during_run": false

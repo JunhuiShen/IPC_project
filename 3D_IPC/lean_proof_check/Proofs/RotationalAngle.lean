@@ -8,23 +8,6 @@ namespace ProofCheck
 open Set
 open scoped RealInnerProductSpace
 
-private lemma axisCross_norm_sq (a r : Space) :
-    ‖axisCross a r‖ ^ 2 = ‖a‖ ^ 2 * ‖r‖ ^ 2 - ⟪a, r⟫ ^ 2 := by
-  simp [axisCross, cross3, EuclideanSpace.real_norm_sq_eq, PiLp.inner_apply, Fin.sum_univ_three]
-  ring
-
-private lemma radial_basis (a r w : Space) (ha : ‖a‖ = 1)
-    (hr : ⟪a, r⟫ = 0) (hw : ⟪a, w⟫ = 0) :
-    ⟪r, w⟫ • r + ⟪axisCross a r, w⟫ • axisCross a r = ‖r‖ ^ 2 • w := by
-  have h : (⟪a, a⟫ * ⟪r, w⟫ - ⟪a, r⟫ * ⟪a, w⟫) • r +
-      (⟪r, r⟫ * ⟪a, w⟫ - ⟪a, r⟫ * ⟪r, w⟫) • a +
-      ⟪axisCross a r, w⟫ • axisCross a r =
-      (⟪a, a⟫ * ⟪r, r⟫ - ⟪a, r⟫ ^ 2) • w := by
-    ext i
-    fin_cases i <;> simp [axisCross, cross3, EuclideanSpace.real_norm_sq_eq,
-      PiLp.inner_apply, Fin.sum_univ_three] <;> ring
-  simpa [ha, hr, hw] using h
-
 def radialPhase (axis r w : Space) : ℂ :=
   ⟨⟪r, w⟫, ⟪axisCross axis r, w⟫⟩
 
@@ -43,7 +26,7 @@ private lemma forwardAngle_components (a r w : Space) (ha : ‖a‖ = 1)
     (hr : ⟪a, r⟫ = 0) (hw : ⟪a, w⟫ = 0) (hrw : ‖r‖ ^ 2 = ‖w‖ ^ 2) (hne : r ≠ 0) :
     Real.cos (forwardAngle a r w) = ⟪r, w⟫ / ‖r‖ ^ 2 ∧
     Real.sin (forwardAngle a r w) = ⟪axisCross a r, w⟫ / ‖r‖ ^ 2 := by
-  have h := congrArg (fun x : Space => ⟪x, w⟫) (radial_basis a r w ha hr hw)
+  have h := congrArg (fun x : Space => ⟪x, w⟫) (perpendicular_plane_decomposition a r w ha hr hw)
   simp only [inner_add_left, real_inner_smul_left, real_inner_self_eq_norm_sq, ← hrw] at h
   have hsq : ‖radialPhase a r w‖ ^ 2 = (‖r‖ ^ 2) ^ 2 := by
     rw [Complex.sq_norm, Complex.normSq_apply]
@@ -95,7 +78,8 @@ private lemma radial_angle_iff (a r w : Space) (ha : ‖a‖ = 1)
     · rw [hs, eq_div_iff hn]; exact him
   · intro he
     rw [he, hc, hs]
-    have h := congrArg (fun x : Space => (‖r‖ ^ 2)⁻¹ • x) (radial_basis a r w ha hr hw)
+    have h := congrArg (fun x : Space => (‖r‖ ^ 2)⁻¹ • x)
+      (perpendicular_plane_decomposition a r w ha hr hw)
     simpa only [smul_add, smul_smul, inv_mul_cancel₀ hn, mul_comm (‖r‖ ^ 2)⁻¹, one_smul,
       div_eq_mul_inv] using h
 
@@ -123,10 +107,7 @@ lemma rotateAboutAxis_eq_iff (axis p q : Space) (ha : ‖axis‖ = 1)
         apply norm_eq_zero.mp
         have hnorm : ‖radialPart axis q‖ ^ 2 = 0 := by simpa [hz] using hr.symm
         exact mul_self_eq_zero.mp (by simpa only [pow_two] using hnorm)
-      have hx : axisCross axis 0 = 0 := by
-        ext i
-        fin_cases i <;> simp [axisCross, cross3]
-      simp [hz, hw, hx]
+      simp [hz, hw]
     · simpa only [hz, false_or] using radial_angle_iff axis (radialPart axis p)
         (radialPart axis q) ha (axialHeight_radialPart axis p ha)
         (axialHeight_radialPart axis q ha) hr hz hθ

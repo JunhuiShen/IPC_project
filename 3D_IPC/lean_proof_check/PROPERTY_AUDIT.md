@@ -55,7 +55,6 @@ checked separately.
 | P15 | The separation threshold applies to actual distance between swept containers; enclosure implies the actual primitives have at least that distance at every time. Positive thresholds give positive clearance. |
 | P16 | Convexity, both endpoints and `0 <= t <= 1` imply containment of the entire affine path. The statement applies to linear motion; it makes no endpoint-only claim about rotation. |
 | P17 | Vertex indices distinguish the isolated vertex, common triangle anchor and remaining triangle vertices. All but one original displacement vanish. The relative displacements match P01's definitions in each possible moving-index case. |
-| P18 | Constant, linear, quadratic and cubic coefficients match the explicit trilinear expansion for arbitrary moving vectors. Cancellation requires P01's additional motion hypothesis. |
 | P19 | Continuity is proved for actual Euclidean distances of the two finite convex hulls, rather than for an unrelated scalar function. Barycentric correspondence bounds movement of closest points, giving a Lipschitz estimate on all vertex coordinates. |
 | P20 | Unit native quaternions act by conjugation on pure vector quaternions; this is checked against the paper's quadratic rotation map. The relative-rotation inner-product lower bound gives cap membership, P22 gives coordinate bounds, and scaling plus center-of-mass interval addition yields the blue box. Zero offsets and unrestricted angles are handled in the proof. |
 | P21 | The proposed non-shortened quaternion arc stays unit length. Only the anchor sign is aligned. P25 derives its safe trigonometric prefix; the absolute dot-product constraint is recovered for the original anchor, and P20 encloses every vertex at every prefix parameter. Zero motion and unrestricted angular trust regions are included. |
@@ -69,6 +68,7 @@ checked separately.
 | P29 | Native quaternion conjugation is differentiated as a quadratic map, with actual first/second Frechet witnesses and an expanded constant Hessian. The quaternion exponential has the explicit scalar and vector Jacobians and Hessians in the paper. The continuous extensions of `h`, `A`, and `B` justify the zero-speed values. The normalized rotation derivative includes the correction for a nontangent lagged rate. |
 | P30 | The rotational inertial derivative and Hessian are derived from actual weighted squared vertex residuals, including the residual-weighted second kinematic term. Supporting proofs check translational mass derivatives, the angular second-order chain rule, the second-moment trace pairing, and equality of trace and vertexwise energies for an arbitrary fixed predictor matrix. |
 | P31 | Actual exponential rigid vertex maps feed a locally C2 scalar potential. The chain rule retains the full vertex-space Hessian and kinematic curvature. First and second derivative existence is proved. Separate supporting checks establish affine translation and PSD preservation of the curvature-free friction approximation, without asserting it is the exact Hessian. |
+| P32 | The normalized cross product is a unit in-plane normal. For a nonzero segment in the plane of the quaternion arc, its line equation and closed parameter bounds are equivalent to segment membership. P27 gives every finite root. A persistent line equation implies a stationary point, so membership at zero decides that branch. Both branches certify the entire arc or return its first actual impact. |
 
 ## Independent interpretation checks
 
@@ -149,9 +149,11 @@ its derivatives are not supplied as unverified witnesses. The trace identity
 connects the checked vertexwise energy to the paper's precomputed second moment.
 Local C2 smoothness is the explicit premise for a generic world-space potential.
 
-Production floating-point arithmetic, tolerance and coefficient evaluation,
-and specialized planar and persistent-equation intersection tests are outside the
-formalization. The friction curvature omission is an approximation. Cap
+Production floating-point arithmetic, tolerance and coefficient evaluation are
+outside the formalization. P32 checks the planar point–segment query. The
+composition of full coplanar vertex–triangle and edge–edge queries and the
+persistent radial edge–edge search remain unresolved in P28. The friction
+curvature omission is an approximation. Cap
 inequalities are conservative bounds; extremizer attainment remains outside scope.
 
 ## Current filtering amendment and removal
@@ -181,7 +183,8 @@ The manuscript presents the result statements and their assumptions, followed by
 
 The independent interpretation audit now also proves that a sinusoidal tangency
 at the middle of an arc is retained, that an identically zero rotational equation
-is classified as persistent, that an isolated zero-radius edge root reports
-contact at the initial pose, and that the native rigid kinematic
+is classified as persistent, that an isolated zero-radius edge root and a
+stationary point on a planar segment report contact at the initial pose, and
+that the native rigid kinematic
 Hessian is nonzero in a concrete rotation direction. The last example exposes
 why a world-space Hessian pullback alone does not give the exact rigid Hessian.

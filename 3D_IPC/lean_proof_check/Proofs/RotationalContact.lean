@@ -64,12 +64,12 @@ lemma firstRotationalCandidate_valid {contact : ℝ → Prop} {times : Finset �
     exact times.min'_le s ((h s).mpr ⟨hs, hhit⟩)
   · exact fun s hs hhit => hn ⟨s, (h s).mpr ⟨hs, hhit⟩⟩
 
-private lemma firstRotationalCandidate_resolved (times : Finset ℝ) :
+lemma firstRotationalCandidate_resolved (times : Finset ℝ) :
     firstRotationalCandidate times ≠ .unresolved := by
   unfold firstRotationalCandidate
   split_ifs <;> simp
 
-private lemma initial_impact_valid {contact : ℝ → Prop} (h : contact 0) :
+lemma initial_impact_valid {contact : ℝ → Prop} (h : contact 0) :
     (RotationalCCDResult.impact 0).Valid contact :=
   ⟨⟨le_rfl, zero_le_one⟩, h, fun _ hs hlt => (not_lt_of_ge hs.1 hlt).elim⟩
 

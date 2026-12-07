@@ -186,17 +186,6 @@
       "source_reference": "Linear Continuous Collision Detection / Vertex–triangle"
     },
     {
-      "id": "P18",
-      "file": "Proofs/P18CubicExpansion.lean",
-      "theorem": "ProofCheck.cubic_coplanarity_expansion",
-      "manuscript_label": null,
-      "claim_kind": "property",
-      "claim_name": "General cubic expansion of the coplanarity polynomial",
-      "checked_statement": "For arbitrary p,q,r,dp,dq,dr and real t, triple(p+t*dp,q+t*dq,r+t*dr) = triple(p,q,r) + linearCoeff*t + quadraticCoeff*t^2 + cubicCoeff*t^3, with the coefficient definitions in Algebra.lean.",
-      "scope": "No single-moving-vertex assumption is made in this identity. P01 proves the higher-order coefficients vanish under that additional condition.",
-      "source_reference": "Linear Continuous Collision Detection / Vertex–triangle"
-    },
-    {
       "id": "P19",
       "file": "Proofs/P19DistanceContinuity.lean",
       "theorem": "ProofCheck.primitive_distance_continuous",
@@ -374,6 +363,23 @@
         "ProofCheck.rigid_translation_potential_derivatives",
         "ProofCheck.friction_pullback_psd"
       ]
+    },
+    {
+      "id": "P32",
+      "file": "Proofs/P32PlanarPointSegmentCCD.lean",
+      "theorem": "ProofCheck.planar_point_segment_ccd",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Planar point-segment rotational CCD",
+      "checked_statement": "For a point rotating about a unit axis through 0 <= Theta < 2*pi and a nonzero segment in the plane of the orbit, the line equation and closed segment parameter recover every contact. The query always certifies the whole arc or returns the first actual impact, including endpoints. A persistent line equation is stationary and is decided by membership at time zero.",
+      "scope": "Coordinates are relative to the rotation center. The segment has endpoints p and p + e with e nonzero. Its direction is perpendicular to the axis and p has the same axial height as the initial point. This check concerns exact arithmetic for the point-segment subquery.",
+      "source_reference": "Rigid Body Continuous Collision Detection / 2D point--segment rotational CCD / par:supp_planar_point_segment_ccd",
+      "supporting_declarations": [
+        "ProofCheck.planar_segment_normal_unit",
+        "ProofCheck.planar_segment_projection",
+        "ProofCheck.planar_segment_contact_iff",
+        "ProofCheck.planar_segment_persistent_is_stationary"
+      ]
     }
   ],
   "source_title": "Supplementary Material: Continuous Collision Detection Trust Regions for Cloth Simulation",
@@ -433,6 +439,7 @@
       "ProofCheck.PropertyAudit.rotational_tangency_is_retained",
       "ProofCheck.PropertyAudit.persistent_rotation_is_identified",
       "ProofCheck.PropertyAudit.rotational_axis_hit_is_initial",
+      "ProofCheck.PropertyAudit.planar_point_on_axis_hits_at_zero",
       "ProofCheck.PropertyAudit.rigid_rotation_curvature_is_nonzero"
     ]
   },
@@ -444,12 +451,14 @@
       "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request.",
       "Keep the full pointwise color-update proof in Lean, factor uniform separation and pair-path locality into checked Solver helpers, and add a conservative-prefix filtering theorem; the manuscript gives the result statements and Lean references.",
       "Add P27 and P29-P31: complete scalar rotational roots, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem.",
-      "Add P28 for exact finite rotational contact and safe prefixes. Extend P29 with the explicit quaternion exponential Jacobians, Hessians and zero-speed limits. Check an isolated zero-radius edge contact at the initial pose."
+      "Add P28 for exact finite rotational contact and safe prefixes. Extend P29 with the explicit quaternion exponential Jacobians, Hessians and zero-speed limits. Check an isolated zero-radius edge contact at the initial pose.",
+      "Add P32 for exact planar point-segment rotational CCD and a regression for an on-axis point already in contact.",
+      "Retire P18, the standalone cubic coplanarity expansion for general linear trajectories."
     ]
   },
   "coverage_exclusions": [
     "Floating-point arithmetic, tolerance selection, coefficient/Taylor evaluation, and equivalence of the CPU/GPU implementation to the exact-real reference algorithms.",
-    "Specialized planar and persistent-equation rotational intersection algorithms. The checked reference can report these cases as unresolved and take a zero step.",
+    "Assembly of the coplanar vertex-triangle and edge-edge fallbacks from point-segment queries, and the persistent radial edge-edge search. P28 takes a zero step in unresolved branches.",
     "Optimality/attainment of the spherical-cap extrema; their conservative coordinate inequalities are proved.",
     "The friction positive-semidefinite Hessian approximation is not the exact Hessian when its kinematic curvature term is omitted."
   ]

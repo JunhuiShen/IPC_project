@@ -18,6 +18,10 @@ def radialPart (axis x : Space) : Space := x - axialHeight axis x • axis
 def axisCross (axis x : Space) : Space :=
   WithLp.toLp 2 (cross3 axis.ofLp x.ofLp)
 
+@[simp] lemma axisCross_zero (axis : Space) : axisCross axis 0 = 0 := by
+  ext i
+  fin_cases i <;> simp [axisCross, cross3]
+
 /-- The exact rotational CCD path in coordinates relative to the center of mass. -/
 def rotateAboutAxis (axis : Space) (θ : ℝ) (x : Space) : Space :=
   rotate (quaternionArc 1 axis θ 1) x
@@ -78,6 +82,24 @@ lemma axisCross_inner_left (axis x : Space) : ⟪axis, axisCross axis x⟫ = 0 :
 lemma axisCross_inner_right (axis x : Space) : ⟪x, axisCross axis x⟫ = 0 := by
   simp [axisCross, cross3, PiLp.inner_apply, Fin.sum_univ_three]
   ring
+
+lemma axisCross_norm_sq (a r : Space) :
+    ‖axisCross a r‖ ^ 2 = ‖a‖ ^ 2 * ‖r‖ ^ 2 - ⟪a, r⟫ ^ 2 := by
+  simp [axisCross, cross3, EuclideanSpace.real_norm_sq_eq, PiLp.inner_apply, Fin.sum_univ_three]
+  ring
+
+/-- Decompose a vector in the plane perpendicular to the unit axis, scaled by `‖r‖²`. -/
+lemma perpendicular_plane_decomposition (a r w : Space) (ha : ‖a‖ = 1)
+    (hr : ⟪a, r⟫ = 0) (hw : ⟪a, w⟫ = 0) :
+    ⟪r, w⟫ • r + ⟪axisCross a r, w⟫ • axisCross a r = ‖r‖ ^ 2 • w := by
+  have h : (⟪a, a⟫ * ⟪r, w⟫ - ⟪a, r⟫ * ⟪a, w⟫) • r +
+      (⟪r, r⟫ * ⟪a, w⟫ - ⟪a, r⟫ * ⟪r, w⟫) • a +
+      ⟪axisCross a r, w⟫ • axisCross a r =
+      (⟪a, a⟫ * ⟪r, r⟫ - ⟪a, r⟫ ^ 2) • w := by
+    ext i
+    fin_cases i <;> simp [axisCross, cross3, EuclideanSpace.real_norm_sq_eq,
+      PiLp.inner_apply, Fin.sum_univ_three] <;> ring
+  simpa [ha, hr, hw] using h
 
 lemma rotateAboutAxis_axialHeight (axis x : Space) (ha : ‖axis‖ = 1) (θ : ℝ) :
     axialHeight axis (rotateAboutAxis axis θ x) = axialHeight axis x := by

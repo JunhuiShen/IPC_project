@@ -42,7 +42,6 @@ The following supporting properties are also checked:
 | Positive clearance from separated swept containers | [P15SweptClearance](Proofs/P15SweptClearance.lean) |
 | Linear-trajectory enclosure from its endpoints | [P16LinearTrajectory](Proofs/P16LinearTrajectory.lean) |
 | Original vertex velocities imply the four relative-motion cases | [P17SingleVertexKinematics](Proofs/P17SingleVertexKinematics.lean) |
-| General cubic coplanarity expansion | [P18CubicExpansion](Proofs/P18CubicExpansion.lean) |
 | Continuity of finite-primitive Euclidean distance | [P19DistanceContinuity](Proofs/P19DistanceContinuity.lean) |
 | Conservative spherical-cap coordinate bounds | [P22SphericalCapBounds](Proofs/P22SphericalCapBounds.lean) |
 | Mesh-friction filtering with a zero current barrier normal force | [P23FrictionFiltering](Proofs/P23FrictionFiltering.lean) |
@@ -54,6 +53,7 @@ The following supporting properties are also checked:
 | Quaternion rotation, exponential, and normalized predictor derivatives | [P29RigidDifferentials](Proofs/P29RigidDifferentials.lean) |
 | Rigid inertial gradients, Hessians, angular pullback, and trace identity | [P30RigidInertia](Proofs/P30RigidInertia.lean) |
 | Full rigid potential gradient/Hessian and translational pullback | [P31RigidEnergy](Proofs/P31RigidEnergy.lean) |
+| Exact planar point–segment contact and earliest rotational impact | [P32PlanarPointSegmentCCD](Proofs/P32PlanarPointSegmentCCD.lean) |
 
 [manifest.json](manifest.json) records these statements, their stable references
 and the corresponding Lean declarations. Its `source_revision.sha256` identifies
@@ -172,6 +172,12 @@ equations and coplanar edge pairs that need a specialized test, the reference
 returns an unresolved result and accepts a zero step. The proof establishes
 strictly positive primitive distance on every accepted prefix from a safe start.
 
+P32 checks the planar point–segment subquery. It uses the circular line
+equation and the closed segment parameter to recover every contact, including
+endpoint hits. When the line equation holds throughout the arc, the point is
+stationary and the query decides contact at time zero. The property audit
+checks this branch with a point on the rotation axis and a segment through it.
+
 P29 checks actual quaternion rotation derivatives and the normalized predictor,
 the exponential component Jacobians and Hessians, and the continuous limits
 of the three scalar coefficients at zero angular velocity. P30 checks inertial
@@ -182,8 +188,10 @@ affine translation and PSD preservation of the friction approximation. Actual
 first/second derivative existence is checked under the local C2 potential premise.
 
 These are exact-real mathematical results. Production CPU/GPU floating-point
-arithmetic, tolerances, coefficient/Taylor evaluation, and specialized planar
-and persistent-equation intersection tests are outside the formalization. The omitted friction
+arithmetic, tolerances, and coefficient/Taylor evaluation are outside the
+formalization. P32 covers the planar point–segment subquery. P28 still records
+an unresolved result for the full coplanar fallback and persistent radial
+edge–edge search. The omitted friction
 curvature term remains an explicit Hessian approximation. Spherical-cap bounds
 are conservative; extremizer attainment is not asserted.
 
@@ -205,9 +213,8 @@ friction definitions and the inactive-neighborhood derivative proof. Friction
 uses the current barrier-derived normal force; a nonzero force frozen from an
 earlier configuration requires a separate condition.
 
-The separate elementary swept-AABB culling lemma was removed as requested. Proof
-IDs remain stable, so P11 is intentionally absent. The source-revision metadata
-records this removal and the amended filtering lemma.
+Proof IDs follow the original numbering. P11 (standalone swept-AABB culling)
+and P18 (general cubic coplanarity expansion) are retired.
 
 ## SIGGRAPH proof references
 

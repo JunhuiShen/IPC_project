@@ -626,7 +626,8 @@ arithmetic. In practice, the safety factor $\gamma<1$
 (Appendix~\ref{sec:linear_ccd}) stops each accepted step strictly
 before the computed time of impact, which leaves a margin against
 round-off.}
-Formal details, including the linear CCD derivation and the collision-free invariant, are provided in Appendix~\ref{sec:linear_ccd} and Appendix~\ref{sec:collision_free_guarantee}; the collision-free guarantee and the supporting CCD identities are machine-checked in Lean (Appendix~\ref{sec:lean}, supplemental material).
+Appendices~\ref{sec:linear_ccd} and~\ref{sec:collision_free_guarantee}
+give the linear CCD derivation and the collision-free invariant.
 We outline the entire process in Algorithm~\ref{alg:box_cons}.
 
 \begin{algorithm}[!ht]
@@ -745,7 +746,7 @@ If the swept AABBs of the two primitives do not
 intersect, the corresponding collision query is skipped.
 This test is performed for each proposed correction
 independently.
-Appendix~\ref{sec:culling_proof} states these criteria and their Lean references.
+Appendix~\ref{sec:culling_proof} gives the culling criteria.
 
 \section{Parallel Deformable Gauss--Seidel Solver}
 \label{sec:solver}
@@ -1307,7 +1308,7 @@ Since both translational and rotational corrections are
 limited by their corresponding trust regions and CCD,
 each color update preserves collision freedom under
 conservative motion bounds and CCD.
-Appendix~\ref{sec:collision_free_guarantee} states the invariant and its Lean reference.
+Appendix~\ref{sec:collision_free_guarantee} states the invariant.
 
 \section{Unified Solver}
 \label{sec:unified_solver}
@@ -1455,7 +1456,7 @@ involves at most one moving block during
 a color update. Together with conservative CCD step size
 limitation, these properties preserve collision freedom
 throughout the coupled Gauss--Seidel solve.
-Appendix~\ref{sec:collision_free_guarantee} states the invariant and its Lean reference.
+Appendix~\ref{sec:collision_free_guarantee} states the invariant.
 
 \section{Results}
 
@@ -2399,7 +2400,7 @@ Gauss--Seidel update so that no primitive pair crosses during a step.
 Two primitive pairs are considered: vertex--triangle and
 edge--edge.  In a general all-vertices-moving CCD query, the
 coplanarity condition is cubic in the time parameter
-$t\in[0,1]$.  In our local update, however, only one vertex moves while
+$t\in[0,1]$. In our local update, only one vertex moves while
 the other vertices are fixed.  Consequently, the higher-order terms vanish, and the generic
 coplanarity query reduces to a single linear equation. Persistently
 coplanar configurations are handled separately using
@@ -2468,10 +2469,6 @@ with
   &\quad +(\mathbf p_0\times\mathbf q_0)\cdot\Delta\mathbf r.
 \end{aligned}
 \]
-The complete identities for all four moving-vertex cases are checked
-by \texttt{vertex\_\allowbreak{}triangle\_\allowbreak{}linear} (P01), with the kinematic
-reduction in \texttt{single\_\allowbreak{}vertex\_\allowbreak{}kinematics} (P17).
-
 If $c\neq 0$, the only candidate time of impact is
 \[
     t^*=-\frac{d}{c}.
@@ -2485,7 +2482,6 @@ coordinates. The collision is accepted only if
     \lambda_3\ge 0,\qquad
     \lambda_1+\lambda_2+\lambda_3=1 .
 \]
-
 \paragraph{Edge--edge.}
 For an edge--edge query, we relabel the pair so that the moving
 endpoint is $\mathbf{x}_1(t)=\mathbf{x}_1+t\,\Delta\mathbf{x}_1$.
@@ -2511,9 +2507,7 @@ Then
     f(t)=((\mathbf{a}-t\mathbf{v})\times\mathbf{b})
          \cdot(\mathbf{r}-t\mathbf{v}).
 \]
-The coplanarity function is again $f(t)=d+ct$, checked by
-\texttt{edge\_\allowbreak{}edge\_\allowbreak{}linear} (P02),
-where
+The coplanarity function is again $f(t)=d+ct$, where
 \[
 \begin{aligned}
 d &=(\mathbf{a}\times\mathbf{b})\cdot\mathbf{r},\\
@@ -2558,8 +2552,6 @@ The collision is accepted if
 \]
 
 \paragraph{Degenerate cases.}
-The root classification is checked by
-\texttt{linear\_\allowbreak{}coplanarity\_\allowbreak{}roots} (P03).
 The case $c=0$ must be treated separately. If $c=0$ and $d\neq 0$, the
 primitives do not become coplanar during the local update. If $c=0$ and
 $d=0$, they remain coplanar throughout the motion, so the coplanarity
@@ -2574,8 +2566,8 @@ First clip the proposed displacement to the blue box, and parameterize
 that clipped path by $t\in[0,1]$. For each incident retained pair $r$,
 let $\tau_r$ be its first actual collision parameter, or $+\infty$ if
 the entire path is collision-free. For finite primitives on continuous
-paths with positive initial distance, first-collision existence is checked as
-\texttt{first\_\allowbreak{}collision\_\allowbreak{}exists} (P26).
+paths with positive initial distance, a first collision exists whenever
+the path contains a collision.
 
 A conservative query must either certify the entire path, or return
 a bound $\ell_r\in[0,1]$ such that the prefix $[0,\ell_r)$ is safe.
@@ -2594,12 +2586,9 @@ s_{\mathrm{ccd}}=
 If $\min\mathcal T>0$, then
 $s_{\mathrm{ccd}}<\ell_r$ for every restricted pair, so the
 entire accepted prefix is safe. If the minimum is zero, reject the
-correction and keep the current safe configuration. When the bounds
-are exact confirmed impact times, this is the step-filtering
-inequality checked by \texttt{step\_\allowbreak{}filtering} (P05). That algebraic
-result does not prove that an implementation found every impact;
-completeness and conservative numerical predicates are additional
-requirements of the CCD premise in Appendix~\ref{sec:collision_free_guarantee}.
+correction and keep the current safe configuration.
+Appendix~\ref{sec:collision_free_guarantee} states the conservative CCD
+premise required for this guarantee.
 
 \section{Rigid Body Dynamics}
 \label{sec:supp_rigid_dynamics}
@@ -2782,9 +2771,6 @@ removable, with
 \end{equation}
 We use Taylor expansions near the origin for
 numerically stable evaluation.
-P29 checks the component Jacobians and Hessians and the continuous
-limits of $h$, $A$, and $B$ at zero (Table~\ref{tab:lean_map}).
-
 Since right multiplication by the fixed quaternion
 $q^n$ is linear, the derivatives of the updated
 quaternion $q=E(\boldsymbol\omega)q^n$ follow
@@ -3024,9 +3010,6 @@ rigid body vertex belongs to its blue box in
 Eq.~\eqref{eq:supp_rigid_blue_box}.
 \end{lemma}
 
-\noindent\emph{Lean:} \texttt{\small rigid\_\allowbreak{}blue\_\allowbreak{}box\_\allowbreak{}conservative} (P20; cap bounds P22); see Appendix~\ref{sec:lean}.
-
-
 \subsubsection{Angular Trust Region Step Size Limitation}
 
 For a translational correction, the proposed center of mass is
@@ -3098,9 +3081,6 @@ satisfies the angular trust-region constraint. With the center of
 mass held fixed inside its box, all corresponding vertex positions
 remain in their blue boxes, including after further CCD truncation.
 \end{lemma}
-
-\noindent\emph{Lean:} \texttt{\small rigid\_\allowbreak{}arc\_\allowbreak{}containment} (P21; first-exit bound P25); see Appendix~\ref{sec:lean}.
-
 
 Note that this is a first-exit calculation: testing only the trial
 orientation would not exclude an arc that leaves and subsequently
@@ -3211,19 +3191,18 @@ the initial moving segment using inverse rotation. Edges in distinct
 parallel planes cannot meet. We return the earliest accepted impact
 fraction, if one exists.
 
-P27 checks the scalar candidate equations in Lean. P28 connects those
-roots to finite-primitive contact and proves that a resolved exact-real
-query certifies either the first contact or the entire arc. The checked
-reference returns an unresolved result for branches that require a
-specialized coplanar or persistent-equation test, and accepts a zero
-step in those branches (Table~\ref{tab:lean_map}).
-
-\paragraph{2D point--segment rotational CCD (degenerate cases).}
+\paragraph{2D point--segment rotational CCD (degenerate cases)}
+\label{par:supp_planar_point_segment_ccd}
 Let the moving vertex follow the circular path $\mathbf x_i(s)$ defined
 above, where $s\in[0,1]$ is the fraction of the proposed rotation $\Theta$.
 Let $\mathbf x_2,\mathbf x_3$ be the endpoints of a stationary segment
-in the same plane, with $\mathbf e=\mathbf x_3-\mathbf x_2\ne\mathbf 0$.
-Since $\mathbf a$ is the unit rotation axis,
+at the same axial height as $\mathbf x_i(0)$, with
+$\mathbf e=\mathbf x_3-\mathbf x_2\ne\mathbf 0$.
+If $\Theta=0$ or $\|\mathbf r_\perp\|=0$, the point stays fixed.
+Testing membership in the segment at $s=0$ gives either an initial
+impact or separation for the entire query.
+
+For positive angle and radius, $\mathbf a^T\mathbf e=0$ and
 $\mathbf n_e=(\mathbf a\times\mathbf e)/\|\mathbf e\|$ is an in-plane
 unit normal to the segment. The vertex reaches the line through the
 segment when $\mathbf n_e^T(\mathbf x_i(s)-\mathbf x_2)=0$.
@@ -3232,9 +3211,9 @@ $A\cos(s\Theta)+B\sin(s\Theta)+C=0$ as above, with $\mathbf n_e$ in
 place of the triangle normal and $\mathbf x_2$ in place of $\mathbf x_a$.
 For each candidate $s\in[0,1]$, we compute the segment parameter
 $u=\mathbf e^T(\mathbf x_i(s)-\mathbf x_2)/\|\mathbf e\|^2$.
-We retain the candidate if $0\le u\le 1$, so contact at either endpoint
-is included. The smallest retained $s$ is the first impact fraction.
-If no candidate passes, the arc misses the segment.
+We retain candidates with $0\le u\le 1$, including both endpoints.
+The smallest retained $s$ is the first impact fraction. If no candidate
+passes, the arc misses the segment.
 
 \section{Conservative Contact Culling}
 \label{sec:culling_proof}
@@ -3385,13 +3364,10 @@ $g(\mathbf n)>\|\mathbf n\|\hat d$ from $\mathcal R$, then
 for every admissible pair $r$ and every box-valid configuration.
 \end{theorem}
 
-\noindent\emph{Lean:} \texttt{\small convex\_\allowbreak{}hull\_\allowbreak{}culling} (P09); see Appendix~\ref{sec:lean}.
-
-
 \paragraph{Reuse until rebuilding.}
 The whole-region certificate remains valid while the blue boxes and
-projection direction stay fixed; see \texttt{convex\_\allowbreak{}hull\_\allowbreak{}culling}
-(P09). Closest points need not be recomputed until the next rebuild.
+projection direction stay fixed. Closest points need not be recomputed
+until the next rebuild.
 
 \subsection{Barrier and Friction Filtering}
 
@@ -3437,9 +3413,6 @@ current barrier-derived normal force vanish, with zero first two
 derivatives. For frozen friction data, skipping additionally requires
 that the stored normal force is zero.
 \end{lemma}
-
-\noindent\emph{Lean:} \texttt{\small conservative\_\allowbreak{}barrier\_\allowbreak{}friction\_\allowbreak{}filtering} (P10); see Appendix~\ref{sec:lean}.
-
 
 The same condition applies to current-AABB distance filtering.
 Pairs are kept in the retained set: inactivity at one configuration
@@ -3500,8 +3473,6 @@ Only valid separation certificates may be reused.
 \section{Collision-Free Guarantee}
 \label{sec:collision_free_guarantee}
 
-We state the results and their assumptions; complete proofs are checked
-in Lean (Appendix~\ref{sec:lean}).
 Let $\mathcal P=\mathcal P_{VT}\cup\mathcal P_{EE}$ be the finite set
 of admissible non-adjacent vertex--triangle and edge--edge pairs.
 Pairs internal to a rigid body are excluded. Volumetric objects use
@@ -3537,9 +3508,6 @@ For every $\mathbf x\in\mathcal Q_B$ and $r\in\mathcal P$,
 $d_r(\mathbf x)\leq\hat d$ implies $r\in\mathcal R$.
 In particular, every colliding pair is registered.
 \end{lemma}
-
-\noindent\emph{Lean:} \texttt{\small registration\_\allowbreak{}complete} (P06); see Appendix~\ref{sec:lean}.
-
 
 Let $\widetilde{\mathcal R}$ be the retained set after whole-region
 culling. Appendix~\ref{sec:culling_proof} shows that culling preserves
@@ -3585,15 +3553,8 @@ $d_r(\mathbf X_u(\alpha))>0$ for every $\alpha\in[0,1]$;
 Then $\mathbf X_C(\alpha)$ is collision-free throughout the update.
 \end{lemma}
 
-\noindent\emph{Lean:} \texttt{\small color\_\allowbreak{}update\_\allowbreak{}safe} (P07); see Appendix~\ref{sec:lean}.
-
-
-In Lean, \texttt{ColorUpdateConditions} stores the hypotheses.
-Field \texttt{box\_\allowbreak{}valid} is assumption~1; \texttt{ccd} is assumption~2;
-and \texttt{coloring} is assumption~3.
-Field \texttt{complete} is Eq.~\eqref{eq:uniform_completeness}, and
-\texttt{fixed} holds the other blocks still. CCD certifies an isolated
-block path; the lemma derives safety of the simultaneous path.
+CCD certifies an isolated block path. The lemma derives safety of the
+simultaneous path.
 
 \begin{theorem}[Collision-free invariant]
 \label{thm:collision_free_invariant}
@@ -3607,13 +3568,10 @@ the accepted paths is collision-free. In particular, the final
 configuration $\mathbf x^{n+1}$ is collision-free.
 \end{theorem}
 
-\noindent\emph{Lean:} \texttt{\small collision\_\allowbreak{}free\_\allowbreak{}invariant} (P08); see Appendix~\ref{sec:lean}.
-
-
 The result is independent of box sizes and rebuild frequency once
 these hypotheses hold. Whole-path containment follows from convexity
-for deformable segments (P16) and from the rigid blue-box and first-exit
-results for rotations (P20--P22 and P25). The guarantee concerns the
+for deformable segments and from the rigid blue-box and first-exit
+results for rotations. The guarantee concerns the
 concatenated paths checked by CCD, not an unchecked interpolation
 between time-step endpoints. It is not a convergence or floating-point
 correctness theorem.
@@ -3621,73 +3579,96 @@ correctness theorem.
 \section{Machine-Checked Proofs}
 \label{sec:lean}
 
-\begin{table*}[!htbp]
+\begin{table*}[!t]
   \PaperTableFont
-  \caption{Results in the paper and the Lean declarations that check
-  them. Each file in the supplement begins with an informal statement
-  of the checked property and its assumptions. Declaration names are
-  in namespace \texttt{ProofCheck}; the prefix-filter audit is in
+  \caption{All numbered checks in the Lean supplement and supporting
+  declarations used in the safety argument. Declaration names are in
+  namespace \texttt{ProofCheck}. The prefix-filter audit is in
   \texttt{ProofCheck.PropertyAudit}.}
   \label{tab:lean_map}
-  \setlength{\tabcolsep}{5pt}
-  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.43\textwidth}>{\raggedright\arraybackslash}p{0.53\textwidth}@{}}
+  \begin{tabular}{@{}l@{\hspace{8pt}}>{\raggedright\arraybackslash}p{0.42\textwidth}@{\hspace{8pt}}>{\raggedright\arraybackslash}p{0.50\textwidth}@{}}
     \toprule
-    Result & Lean declaration (file) \\
+    Proof ID & Result & Lean declaration \\
     \midrule
-    VT coplanarity is linear in $t$ (App.~\ref{sec:linear_ccd})
-      & \texttt{vertex\_\allowbreak{}triangle\_\allowbreak{}linear} (P01) \\
-    EE coplanarity is linear in $t$ (App.~\ref{sec:linear_ccd})
-      & \texttt{edge\_\allowbreak{}edge\_\allowbreak{}linear} (P02) \\
-    Root cases of the linear equation (App.~\ref{sec:linear_ccd})
-      & \texttt{linear\_\allowbreak{}coplanarity\_\allowbreak{}roots} (P03) \\
-    EE intersection parameters (App.~\ref{sec:linear_ccd})
-      & \texttt{edge\_\allowbreak{}parameters} (P04) \\
-    Step filtering with safety factor $\gamma$
-      & \texttt{step\_\allowbreak{}filtering} (P05) \\
-    Lemma~\ref{lem:registration_complete}
-      & \texttt{registration\_\allowbreak{}complete} (P06) \\
-    Lemma~\ref{lem:color_update_safe}
-      & \texttt{color\_\allowbreak{}update\_\allowbreak{}safe} (P07) \\
-    Theorem~\ref{thm:collision_free_invariant}
-      & \texttt{collision\_\allowbreak{}free\_\allowbreak{}invariant} (P08) \\
+    P01 & VT coplanarity is linear in $t$ (App.~\ref{sec:linear_ccd})
+      & \texttt{vertex\_\allowbreak{}triangle\_\allowbreak{}linear} \\
+    P02 & EE coplanarity is linear in $t$ (App.~\ref{sec:linear_ccd})
+      & \texttt{edge\_\allowbreak{}edge\_\allowbreak{}linear} \\
+    P03 & Root cases of the linear equation (App.~\ref{sec:linear_ccd})
+      & \texttt{linear\_\allowbreak{}coplanarity\_\allowbreak{}roots} \\
+    P04 & EE intersection parameters (App.~\ref{sec:linear_ccd})
+      & \texttt{edge\_\allowbreak{}parameters} \\
+    P05 & Step filtering with safety factor $\gamma$
+      & \texttt{step\_\allowbreak{}filtering} \\
+    P06 & Lemma~\ref{lem:registration_complete}
+      & \texttt{registration\_\allowbreak{}complete} \\
+    P07 & Lemma~\ref{lem:color_update_safe}
+      & \texttt{color\_\allowbreak{}update\_\allowbreak{}safe} \\
+    P08 & Theorem~\ref{thm:collision_free_invariant}
+      & \texttt{collision\_\allowbreak{}free\_\allowbreak{}invariant} \\
+    P09 & Theorem~\ref{thm:pruning_complete}
+      & \texttt{convex\_\allowbreak{}hull\_\allowbreak{}culling} \\
+    P10 & Lemma~\ref{lem:barrier_filtering}
+      & \texttt{conservative\_\allowbreak{}barrier\_\allowbreak{}friction\_\allowbreak{}filtering} \\
+    P12 & Reuse of separation certificates for a single-vertex correction
+      & \texttt{separation\_\allowbreak{}reuse} \\
+    P13 & Barycentric characterization of primitive containment
+      & \texttt{barycentric\_\allowbreak{}containment} \\
+    P14 & Supporting-plane and supporting-line distance bounds
+      & \texttt{supporting\_\allowbreak{}distance\_\allowbreak{}bounds} \\
+    P15 & Positive clearance from separated swept containers
+      & \texttt{swept\_\allowbreak{}positive\_\allowbreak{}clearance} \\
+    P16 & Linear-path containment from its endpoints
+      & \texttt{linear\_\allowbreak{}trajectory\_\allowbreak{}containment} \\
+    P17 & Relative kinematics with one moving vertex
+      & \texttt{single\_\allowbreak{}vertex\_\allowbreak{}kinematics} \\
+    P19 & Continuity of distance between finite primitives
+      & \texttt{primitive\_\allowbreak{}distance\_\allowbreak{}continuous} \\
+    P20 & Lemma~\ref{lem:rigid_blue_box}
+      & \texttt{rigid\_\allowbreak{}blue\_\allowbreak{}box\_\allowbreak{}conservative} \\
+    P21 & Lemma~\ref{lem:rigid_arc_containment}
+      & \texttt{rigid\_\allowbreak{}arc\_\allowbreak{}containment} \\
+    P22 & Conservative spherical-cap coordinate bounds
+      & \texttt{spherical\_\allowbreak{}cap\_\allowbreak{}coordinate\_\allowbreak{}bounds} \\
+    P23 & Mesh friction filtering with zero current normal force
+      & \texttt{friction\_\allowbreak{}filtering} \\
+    P24 & Affine coplanarity under rigid translation
+      & \texttt{rigid\_\allowbreak{}translation\_\allowbreak{}coplanarity} \\
+    P25 & Containment of the arc clipped at its first exit
+      & \texttt{first\_\allowbreak{}exit\_\allowbreak{}arc\_\allowbreak{}prefix} \\
+    P26 & First collision for finitely many continuous pair distances
+      & \texttt{first\_\allowbreak{}collision\_\allowbreak{}exists} \\
+    P27 & Rotational scalar candidate roots
+      & \texttt{rotational\_\allowbreak{}candidate\_\allowbreak{}roots} \\
+    P28 & Exact rotational contact and safe prefixes
+      & \texttt{rotational\_\allowbreak{}contact\_\allowbreak{}and\_\allowbreak{}safe\_\allowbreak{}prefixes} \\
+    P29 & Quaternion rotation, exponential, and predictor derivatives
+      & \texttt{rigid\_\allowbreak{}rotation\_\allowbreak{}differentials} \\
+    P30 & Rigid inertial gradients, Hessians, and trace form
+      & \texttt{rigid\_\allowbreak{}inertial\_\allowbreak{}derivatives} \\
+    P31 & Rigid potential gradient and full Hessian
+      & \texttt{rigid\_\allowbreak{}energy\_\allowbreak{}derivatives} \\
+    P32 & Planar point--segment rotational CCD
+      & \texttt{planar\_\allowbreak{}point\_\allowbreak{}segment\_\allowbreak{}ccd} \\
     \midrule
-    Unretained pair is separated throughout the boxes
+    \multicolumn{3}{@{}l@{}}{\emph{Supporting declarations}} \\
+    & Unretained pair is separated throughout the boxes
       & \texttt{unretained\_\allowbreak{}pair\_\allowbreak{}separated} (Solver) \\
-    Pair agrees with its checked single-block path
+    & Pair agrees with its checked single-block path
       & \texttt{color\_\allowbreak{}update\_\allowbreak{}pair\_\allowbreak{}locality} (Solver) \\
-    Conservative prefix bounds imply an accepted safe path
+    & Conservative prefix bounds imply an accepted safe path
       & \texttt{conservative\_\allowbreak{}prefix\_\allowbreak{}filter\_\allowbreak{}is\_\allowbreak{}safe} (PropertyAudit) \\
-    Theorem~\ref{thm:pruning_complete}
-      & \texttt{convex\_\allowbreak{}hull\_\allowbreak{}culling} (P09) \\
-    Lemma~\ref{lem:barrier_filtering}
-      & \texttt{conservative\_\allowbreak{}barrier\_\allowbreak{}friction\_\allowbreak{}filtering} (P10) \\
-    Lemma~\ref{lem:rigid_blue_box}
-      & \texttt{rigid\_\allowbreak{}blue\_\allowbreak{}box\_\allowbreak{}conservative} (P20) \\
-    Lemma~\ref{lem:rigid_arc_containment}
-      & \texttt{rigid\_\allowbreak{}arc\_\allowbreak{}containment} (P21) \\
-    Rotational scalar candidate roots
-      & \texttt{rotational\_\allowbreak{}candidate\_\allowbreak{}roots} (P27) \\
-    Exact rotational contact and safe prefixes
-      & \texttt{rotational\_\allowbreak{}contact\_\allowbreak{}and\_\allowbreak{}safe\_\allowbreak{}prefixes} (P28) \\
-    Quaternion rotation, exponential, and predictor derivatives
-      & \texttt{rigid\_\allowbreak{}rotation\_\allowbreak{}differentials} (P29) \\
-    Rigid inertial gradients, Hessians, and trace form
-      & \texttt{rigid\_\allowbreak{}inertial\_\allowbreak{}derivatives} (P30) \\
-    Rigid potential gradient and full Hessian
-      & \texttt{rigid\_\allowbreak{}energy\_\allowbreak{}derivatives} (P31) \\
     \bottomrule
   \end{tabular}
 \end{table*}
 
-The collision-free invariant, supporting geometry, linear and
-rotational root results, and rigid energy derivative identities
-are formalized in Lean~4 (v4.36.0) with
-Mathlib (v4.36.0) and provided as supplemental material
-\cite{demoura2021lean4,mathlib2020}. Table~\ref{tab:lean_map} maps
-each principal result to its Lean declaration. Each numbered file
-begins with an informal statement of the checked property, its
-assumptions, and its correspondence to the mathematical argument.
+We checked the collision-free invariant, pair registration and culling,
+trajectory enclosures, linear and rotational CCD results, and rigid-body
+energy derivatives in Lean. Table~\ref{tab:lean_map} lists the results
+and their declarations.
 
+The supplement gives the full proofs and states their assumptions. It
+uses Lean~4 (v4.36.0) and Mathlib (v4.36.0)~\cite{demoura2021lean4,mathlib2020}.
 The included \texttt{check\_\allowbreak{}proofs.py} script checks each numbered
 declaration and its listed supporting results in a fresh Lean invocation,
 audits their transitive axioms, and compares declaration names and the
@@ -3700,47 +3681,21 @@ reproducible from the supplied Lean project using
 \texttt{lake exe cache get}, \texttt{lake build}, and
 \texttt{python3 check\_\allowbreak{}proofs.py}.
 
-\paragraph{Proof correspondence.}
-Each stated result names its checked Lean declaration. The full proof
-terms and informal file headers are supplied with the Lean project.
-The helper declarations \texttt{color\_\allowbreak{}update\_\allowbreak{}pair\_\allowbreak{}locality} and
-\texttt{unretained\_\allowbreak{}pair\_\allowbreak{}separated} expose the geometry facts used by
-P07; P08 handles the sequence of certified updates. The property audit
-also connects conservative prefix bounds to safety of the accepted
-step. Table~\ref{tab:lean_map} gives the result-to-declaration mapping.
-
 \paragraph{Scope.}
-The formalization concerns the mathematical model in exact real
-arithmetic. Conservative CCD, trajectory containment within
-the trust-region boxes, complete pair registration, and a valid coloring
-appear as explicit hypotheses; the theorems show that these conditions
-imply collision freedom. Correspondingly, \texttt{step\_\allowbreak{}filtering}
-is checked relative to supplied positive impact times or bounds.
-\texttt{edge\_\allowbreak{}parameters} concerns the supporting lines; the
-additional range checks on the segment parameters are part of the
-algorithm. P20--P22 and P25 check the rigid trust-region enclosures.
-P27 checks the complete scalar root classifications.
-P28 checks finite-candidate contact, earliest impact, and safe prefixes
-for the exact-real rotational reference queries. Specialized coplanar
-and persistent-equation branches are represented by an unresolved result.
-P29--P31 check the normalized predictor, rotation
-and exponential differentials, inertial derivatives and trace identity, and the full
-rigid energy pullback through the actual exponential orientation map.
-The potential pullback requires a $C^2$ vertex-space potential at the
-current configuration.
-P10's friction statement uses the current
-barrier-derived normal force; it does not discard a nonzero frozen load.
+The proofs use exact real arithmetic. The collision-free invariant
+assumes conservative CCD, whole-path containment in the trust-region
+boxes, complete pair registration, and a valid coloring. Step filtering
+uses positive supplied impact times or bounds. The edge intersection
+formulas give parameters on the supporting lines, with segment contact
+determined by the parameter ranges.
 
+The rotational checks cover scalar roots, finite-candidate contacts and
+safe prefixes, and the planar point--segment query. The rotational
+reference takes a zero step for unresolved coplanar and persistent
+radial edge--edge cases. The rigid potential pullback assumes a $C^2$
+vertex-space potential at the current pose. Friction filtering applies
+to the current barrier-derived normal force.
 
-
-Additional numbered checks establish separation-certificate reuse
-(P12), barycentric containment (P13), supporting-distance bounds
-(P14), swept-container clearance (P15), linear-path containment (P16),
-the four one-moving-vertex kinematic cases (P17), the general cubic
-expansion (P18), primitive-distance continuity (P19), spherical-cap
-bounds (P22), current-force friction filtering (P23), rigid translational
-coplanarity (P24), first-exit arc clipping (P25), and existence of a
-first collision on a finite continuous pair-distance path (P26).
 \texttt{PropertyAudit.lean} also checks the geometric interpretation
 of the coordinate formulas and counterexamples showing the need for
 coloring, whole-arc containment, and retaining nonzero frozen loads.

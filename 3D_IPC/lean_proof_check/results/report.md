@@ -13,6 +13,8 @@ Current amendments:
 - Keep the full pointwise color-update proof in Lean, factor uniform separation and pair-path locality into checked Solver helpers, and add a conservative-prefix filtering theorem; the manuscript gives the result statements and Lean references.
 - Add P27 and P29-P31: complete scalar rotational roots, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem.
 - Add P28 for exact finite rotational contact and safe prefixes. Extend P29 with the explicit quaternion exponential Jacobians, Hessians and zero-speed limits. Check an isolated zero-radius edge contact at the initial pose.
+- Add P32 for exact planar point-segment rotational CCD and a regression for an on-axis point already in contact.
+- Retire P18, the standalone cubic coplanarity expansion for general linear trajectories.
 
 Each row used a separate, fresh Lean invocation after building its imports.
 
@@ -34,7 +36,6 @@ Each row used a separate, fresh Lean invocation after building its imports.
 | [P15SweptClearance.lean](../Proofs/P15SweptClearance.lean) | PASS | Classical.choice, Quot.sound, propext | [P15](P15.log) |
 | [P16LinearTrajectory.lean](../Proofs/P16LinearTrajectory.lean) | PASS | Classical.choice, Quot.sound, propext | [P16](P16.log) |
 | [P17SingleVertexKinematics.lean](../Proofs/P17SingleVertexKinematics.lean) | PASS | Classical.choice, Quot.sound, propext | [P17](P17.log) |
-| [P18CubicExpansion.lean](../Proofs/P18CubicExpansion.lean) | PASS | Classical.choice, Quot.sound, propext | [P18](P18.log) |
 | [P19DistanceContinuity.lean](../Proofs/P19DistanceContinuity.lean) | PASS | Classical.choice, Quot.sound, propext | [P19](P19.log) |
 | [P20RigidBlueBox.lean](../Proofs/P20RigidBlueBox.lean) | PASS | Classical.choice, Quot.sound, propext | [P20](P20.log) |
 | [P21RigidArcContainment.lean](../Proofs/P21RigidArcContainment.lean) | PASS | Classical.choice, Quot.sound, propext | [P21](P21.log) |
@@ -48,6 +49,7 @@ Each row used a separate, fresh Lean invocation after building its imports.
 | [P29RigidDifferentials.lean](../Proofs/P29RigidDifferentials.lean) | PASS | Classical.choice, Quot.sound, propext | [P29](P29.log) |
 | [P30RigidInertia.lean](../Proofs/P30RigidInertia.lean) | PASS | Classical.choice, Quot.sound, propext | [P30](P30.log) |
 | [P31RigidEnergy.lean](../Proofs/P31RigidEnergy.lean) | PASS | Classical.choice, Quot.sound, propext | [P31](P31.log) |
+| [P32PlanarPointSegmentCCD.lean](../Proofs/P32PlanarPointSegmentCCD.lean) | PASS | Classical.choice, Quot.sound, propext | [P32](P32.log) |
 
 ## Property interpretation checks
 
@@ -69,6 +71,7 @@ Status: **PASS**. [Lean audit module](../Proofs/PropertyAudit.lean); [log](prope
 - `ProofCheck.PropertyAudit.rotational_tangency_is_retained`
 - `ProofCheck.PropertyAudit.persistent_rotation_is_identified`
 - `ProofCheck.PropertyAudit.rotational_axis_hit_is_initial`
+- `ProofCheck.PropertyAudit.planar_point_on_axis_hits_at_zero`
 - `ProofCheck.PropertyAudit.rigid_rotation_curvature_is_nonzero`
 
 The descriptions and assumptions were reviewed in [PROPERTY_AUDIT.md](../PROPERTY_AUDIT.md).

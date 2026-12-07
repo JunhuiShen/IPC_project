@@ -8,6 +8,7 @@ public import Proofs.P10BarrierFiltering
 public import Proofs.P27RotationalCandidates
 public import Proofs.P28RotationalContact
 public import Proofs.P29RigidDifferentials
+public import Proofs.P32PlanarPointSegmentCCD
 public import Mathlib.LinearAlgebra.CrossProduct
 
 @[expose] public section
@@ -264,6 +265,25 @@ theorem rotational_axis_hit_is_initial :
       fin_cases i <;> norm_num [p, d, q, e, edgePoint]
     simp [rotationalEdgeEdgeCCD, h]
 
+/-- A point on the axis stays in contact with the segment through the axis. -/
+theorem planar_point_on_axis_hits_at_zero :
+    let axis : Space := WithLp.toLp 2 ![0, 0, 1]
+    let p : Space := WithLp.toLp 2 ![-1, 0, 0]
+    let e : Space := WithLp.toLp 2 ![2, 0, 0]
+    planarSegmentLineRoots axis 0 p e 1 = none ∧ planarPointSegmentCCD axis 0 p e 1 = .impact 0 := by
+  intro axis p e
+  have hz : (⟨0, 0⟩ : ℂ) = 0 := rfl
+  have hroots : planarSegmentLineRoots axis 0 p e 1 = none := by
+    norm_num [axis, p, e, planarSegmentLineRoots, planarSegmentNormal, radialPart, axialHeight,
+      axisCross, cross3, PiLp.inner_apply, Fin.sum_univ_three, rotationalRoots, arcMagnitude, hz]
+  have hcontact : planarPointSegmentContact axis 0 p e 1 0 := by
+    rw [planarPointSegmentContact, zero_mul, rotateAboutAxis_zero_angle,
+      segment_eq_image', add_sub_cancel_left, Set.mem_image]
+    refine ⟨1 / 2, by norm_num [Set.mem_Icc], ?_⟩
+    ext i
+    fin_cases i <;> norm_num [p, e]
+  exact ⟨hroots, by simp [planarPointSegmentCCD, hroots, hcontact]⟩
+
 /-- The kinematic second derivative is nonzero even for a linear world-space
 potential, so dropping it does not give the exact energy Hessian. -/
 theorem rigid_rotation_curvature_is_nonzero :
@@ -294,5 +314,6 @@ theorem rigid_rotation_curvature_is_nonzero :
 #print axioms rotational_tangency_is_retained
 #print axioms persistent_rotation_is_identified
 #print axioms rotational_axis_hit_is_initial
+#print axioms planar_point_on_axis_hits_at_zero
 #print axioms rigid_rotation_curvature_is_nonzero
 end ProofCheck.PropertyAudit
