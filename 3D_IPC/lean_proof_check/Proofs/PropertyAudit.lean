@@ -6,6 +6,7 @@ public import Proofs.P05StepFiltering
 public import Proofs.P21RigidArcContainment
 public import Proofs.P10BarrierFiltering
 public import Proofs.P27RotationalCandidates
+public import Proofs.P28RotationalContact
 public import Proofs.P29RigidDifferentials
 public import Mathlib.LinearAlgebra.CrossProduct
 
@@ -242,6 +243,27 @@ theorem persistent_rotation_is_identified :
   have hz : (⟨0, 0⟩ : ℂ) = 0 := rfl
   simp [rotationalRoots, arcMagnitude, quadraticRoots, hz]
 
+/-- The unique radial root has zero radius: both segments already meet on the rotation axis. -/
+theorem rotational_axis_hit_is_initial :
+    let axis : Space := WithLp.toLp 2 ![0, 0, 1]
+    let p : Space := WithLp.toLp 2 ![-1, 0, -1]
+    let d : Space := WithLp.toLp 2 ![2, 0, 2]
+    let q : Space := WithLp.toLp 2 ![0, -1, 0]
+    let e : Space := WithLp.toLp 2 ![0, 2, 0]
+    edgeRadialRoots axis p d q e = some {(1 / 2 : ℝ)} ∧
+      rotationalEdgeEdgeCCD axis p d q e (Real.pi / 4) = .impact 0 := by
+  intro axis p d q e
+  constructor
+  · norm_num [axis, p, d, q, e, edgeRadialRoots, radialPart, axialHeight, PiLp.inner_apply,
+      EuclideanSpace.real_norm_sq_eq, Fin.sum_univ_three, quadraticRoots]
+  · have h : rotationalEEContact axis p d q e (Real.pi / 4) 0 := by
+      apply (rotational_ee_contact_iff axis p d q e _ _).mpr
+      refine ⟨1 / 2, by norm_num [Set.mem_Icc], 1 / 2, by norm_num [Set.mem_Icc], ?_⟩
+      rw [zero_mul, rotateAboutAxis_zero_angle]
+      ext i
+      fin_cases i <;> norm_num [p, d, q, e, edgePoint]
+    simp [rotationalEdgeEdgeCCD, h]
+
 /-- The kinematic second derivative is nonzero even for a linear world-space
 potential, so dropping it does not give the exact energy Hessian. -/
 theorem rigid_rotation_curvature_is_nonzero :
@@ -271,5 +293,6 @@ theorem rigid_rotation_curvature_is_nonzero :
 #print axioms inactive_barrier_does_not_cancel_a_frozen_force
 #print axioms rotational_tangency_is_retained
 #print axioms persistent_rotation_is_identified
+#print axioms rotational_axis_hit_is_initial
 #print axioms rigid_rotation_curvature_is_nonzero
 end ProofCheck.PropertyAudit

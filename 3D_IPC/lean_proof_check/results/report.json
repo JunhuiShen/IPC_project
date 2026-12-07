@@ -1,6 +1,6 @@
 {
   "status": "PASS",
-  "checked_at_utc": "2026-12-06T00:37:35.292757+00:00",
+  "checked_at_utc": "2026-12-07T19:46:21.952798+00:00",
   "toolchain": "leanprover/lean4:v4.36.0",
   "mathlib_revision": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
   "source_revision": {
@@ -10,7 +10,8 @@
       "Replace lem:barrier_filtering with Conservative barrier and friction filtering, including the explicit point–plane and edge–edge bounds.",
       "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request.",
       "Keep the full pointwise color-update proof in Lean, factor uniform separation and pair-path locality into checked Solver helpers, and add a conservative-prefix filtering theorem; the manuscript gives the result statements and Lean references.",
-      "Add P27 and P29-P31: complete scalar rotational roots, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem."
+      "Add P27 and P29-P31: complete scalar rotational roots, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem.",
+      "Add P28 for exact finite rotational contact and safe prefixes. Extend P29 with the explicit quaternion exponential Jacobians, Hessians and zero-speed limits. Check an isolated zero-radius edge contact at the initial pose."
     ]
   },
   "source_sha256": {
@@ -43,15 +44,20 @@
     "Proofs/P25ArcFirstExit.lean": "ba5717df564bdf19c5c868dd21e97ec5d9487f94687e940c69c4dfd51c0ab06e",
     "Proofs/P26FirstCollision.lean": "22984c93224ec894f1caa02c9619e61d21a995fcd289969133b363ed3775b627",
     "Proofs/P27RotationalCandidates.lean": "1cfe9c0b0a3a69319c2dd332a3a42afd954fefc5177fb90b67dbd64daf6b9290",
-    "Proofs/P29RigidDifferentials.lean": "b639eb62df9862122c5097440f850fa78b6fc7069a49cc13632a366421092f23",
+    "Proofs/P28RotationalContact.lean": "d3f283295a5308f1306e52d4bc2d4785d60ca9772e1d3a7e9874438e865d8c7b",
+    "Proofs/P29RigidDifferentials.lean": "bbacae5bfa0278547e2560d13a6cb5710922ada30b1a22c0666e44a14b58db26",
     "Proofs/P30RigidInertia.lean": "27740ff00586cea67ffa68e8a8f62f749b01a8d56c31de67ac0e11330e034a7c",
     "Proofs/P31RigidEnergy.lean": "767b97ac93910f48384466dbd8e274cac01e812acef8ca595253e95a59070447",
-    "Proofs/PropertyAudit.lean": "62bf3d94402f563e1a4b6cc4ee7be7799d98a6b8c53f2bcc04b3623d0d1a9eaa",
+    "Proofs/PropertyAudit.lean": "4908622caf19fe6693774d1040ae44d8ce18b5c2917f21147a00b82b687891eb",
     "Proofs/Rigid.lean": "ab3573a2d80d98febd74e6f4b981d9a3a61a25a2922254c1825eb2e7b7cfae02",
     "Proofs/RigidDerivatives.lean": "b8b9b7af738c2c01bedacf28ecffa3d88f954d3d98d57d786f5422c37bec5b69",
     "Proofs/RigidEnergy.lean": "d03ff0bf7ad5394d2365c2d25bc37d2b03a356eff289a62d71368c0e368681b9",
+    "Proofs/RigidExpCoefficients.lean": "9600720553dc83331005bb7515b2fb41f2f9f4324fe5ddfb760ab2e6e6e2a03c",
+    "Proofs/RigidExpDifferentials.lean": "1b1992c0868cb8bdf0ebb6e8035b6873bf93a22ee67d4bc2be0258def058b790",
     "Proofs/RigidTrace.lean": "a1844f9cd60b0fa4e80c32ef5f7ef3229c0bf5f3f2010a4a0634036de29b8a4a",
-    "Proofs/RotationalGeometry.lean": "dd98ea4fe5ca6b640bb0f77b91b14210c6d244b6391064f465338f0a117dae3c",
+    "Proofs/RotationalAngle.lean": "bfe542b7305996ee49f4c820f54d8cfec1d43196bc9fc997def5c8dc97664a6b",
+    "Proofs/RotationalContact.lean": "e2262b7c46c59636014f1967790a5a9142a0e61202f2fc68f9b9d679780b0bc2",
+    "Proofs/RotationalGeometry.lean": "e4b82407f851727075b1b7a8f23e45aeef465505a6573d1adb6c55d880357abd",
     "Proofs/RotationalRoots.lean": "3a68dba8d8df05f72b5844f117d499e9e9fb78ceb57d06ad3b58a2ba0169aba3",
     "Proofs/Solver.lean": "6f21ecb4d9c8668efcce698eb036ea68bfda0a0f337d9a301845c68d0956eaed",
     "Proofs/SphericalCaps.lean": "191f551382df28130d667baa5ea65c18168c97ac4e19972171936d476a532930",
@@ -59,10 +65,10 @@
     "lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
     "lakefile.lean": "c13f5c1f143eadc7fd25af17998199572a093e4551095e8ecff126ab3714b0cb",
     "lake-manifest.json": "6d21c31ee84b7d83bfcd8485d0c4e45effd80dde3c5b43230a0b44669320b66b",
-    "manifest.json": "327bc7eaaf280a668ebbb6202e2cb4854aecf912306f97f6f0c8a443a36b6522",
+    "manifest.json": "35872119f5efd29dbddff6ba84155ad1952246f928eae11201a59737ad2053ef",
     "check_proofs.py": "cdefb787137ab18c2ced39c2c20a3cc8aafe56db009790b751cca9951804fef4",
-    "README.md": "9f5a57af5445ba251eaca61a4930ad49ed827ebfae4bd50f1a811f54e6c7c30a",
-    "PROPERTY_AUDIT.md": "fbd2938b0593a89ce785d14676eeaa871f462fc5174ddfcd8bb0a2feee21d98a"
+    "README.md": "a27d8cbdf843d15edd264ecf08305a52442d397e6f5de2b8fb82bc7ab3e0488b",
+    "PROPERTY_AUDIT.md": "f89471fe5f798e34f6e237aec337e87736dbc85bfef4519c6e37ff1e885a0d40"
   },
   "named_manuscript_proofs": 7,
   "selected": [
@@ -92,6 +98,7 @@
     "P25",
     "P26",
     "P27",
+    "P28",
     "P29",
     "P30",
     "P31"
@@ -115,7 +122,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 7.628,
+      "seconds": 6.064,
       "log": "P01.log",
       "axioms": [
         "Classical.choice",
@@ -141,7 +148,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.225,
+      "seconds": 5.687,
       "log": "P02.log",
       "axioms": [
         "Classical.choice",
@@ -167,7 +174,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.955,
+      "seconds": 5.408,
       "log": "P03.log",
       "axioms": [
         "Classical.choice",
@@ -193,7 +200,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.336,
+      "seconds": 5.494,
       "log": "P04.log",
       "axioms": [
         "Classical.choice",
@@ -219,7 +226,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.952,
+      "seconds": 5.592,
       "log": "P05.log",
       "axioms": [
         "Classical.choice",
@@ -246,7 +253,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.002,
+      "seconds": 5.616,
       "log": "P06.log",
       "axioms": [
         "Classical.choice",
@@ -273,7 +280,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.781,
+      "seconds": 5.775,
       "log": "P07.log",
       "axioms": [
         "Classical.choice",
@@ -300,7 +307,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.072,
+      "seconds": 5.726,
       "log": "P08.log",
       "axioms": [
         "Classical.choice",
@@ -327,7 +334,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.351,
+      "seconds": 6.312,
       "log": "P09.log",
       "axioms": [
         "Classical.choice",
@@ -354,7 +361,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.076,
+      "seconds": 6.014,
       "log": "P10.log",
       "axioms": [
         "Classical.choice",
@@ -380,7 +387,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.35,
+      "seconds": 5.745,
       "log": "P12.log",
       "axioms": [
         "Classical.choice",
@@ -406,7 +413,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.07,
+      "seconds": 5.636,
       "log": "P13.log",
       "axioms": [
         "Classical.choice",
@@ -433,7 +440,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.084,
+      "seconds": 5.661,
       "log": "P14.log",
       "axioms": [
         "Classical.choice",
@@ -459,7 +466,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.035,
+      "seconds": 5.687,
       "log": "P15.log",
       "axioms": [
         "Classical.choice",
@@ -485,7 +492,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.083,
+      "seconds": 5.719,
       "log": "P16.log",
       "axioms": [
         "Classical.choice",
@@ -511,7 +518,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.91,
+      "seconds": 5.409,
       "log": "P17.log",
       "axioms": [
         "Classical.choice",
@@ -537,7 +544,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.902,
+      "seconds": 5.232,
       "log": "P18.log",
       "axioms": [
         "Classical.choice",
@@ -563,7 +570,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.365,
+      "seconds": 6.167,
       "log": "P19.log",
       "axioms": [
         "Classical.choice",
@@ -590,7 +597,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.112,
+      "seconds": 5.559,
       "log": "P20.log",
       "axioms": [
         "Classical.choice",
@@ -617,7 +624,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.236,
+      "seconds": 5.994,
       "log": "P21.log",
       "axioms": [
         "Classical.choice",
@@ -643,7 +650,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 5.926,
+      "seconds": 5.574,
       "log": "P22.log",
       "axioms": [
         "Classical.choice",
@@ -670,7 +677,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.195,
+      "seconds": 5.739,
       "log": "P23.log",
       "axioms": [
         "Classical.choice",
@@ -696,7 +703,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.055,
+      "seconds": 5.823,
       "log": "P24.log",
       "axioms": [
         "Classical.choice",
@@ -722,7 +729,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.567,
+      "seconds": 6.162,
       "log": "P25.log",
       "axioms": [
         "Classical.choice",
@@ -748,7 +755,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.141,
+      "seconds": 5.784,
       "log": "P26.log",
       "axioms": [
         "Classical.choice",
@@ -800,8 +807,78 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.119,
+      "seconds": 5.702,
       "log": "P27.log",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "P28",
+      "file": "Proofs/P28RotationalContact.lean",
+      "theorem": "ProofCheck.rotational_contact_and_safe_prefixes",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Exact rotational contact and safe prefixes",
+      "checked_statement": "On a fixed unit-axis arc with 0 <= Theta < 2*pi, the reference vertex-triangle and edge-edge queries certify separation on a clear result and exact earliest finite-primitive contact on an impact result. With positive initial distance and 0 < gamma < 1, every point in the accepted prefix has positive primitive distance. An unresolved result takes a zero step.",
+      "scope": "The arc comes from quaternion rotation. The finite query branches use the plane or radial roots, primitive membership and the forward angle. Initial contact is reported at zero, including a zero-radius edge match. Inverting the motion handles a constant-height moving edge against a varying-height stationary edge. Persistent equations and coplanar edges can remain unresolved. The specialized fallback algorithms and floating-point implementation are outside this check.",
+      "source_reference": "Rigid Body Continuous Collision Detection / Rotational CCD / eq:supp_rotational_path, eq:supp_rotation_roots and eq:supp_rotation_radial.",
+      "supporting_declarations": [
+        "ProofCheck.rotate_quaternion_arc",
+        "ProofCheck.rotateAboutAxis_eq_iff",
+        "ProofCheck.rotational_vt_contact_candidates",
+        "ProofCheck.rotational_ee_contact_candidates",
+        "ProofCheck.rotational_ee_inverse_iff",
+        "ProofCheck.rotational_vertex_triangle_finite",
+        "ProofCheck.rotational_edge_edge_finite"
+      ],
+      "status": "PASS",
+      "theorem_axioms": {
+        "ProofCheck.rotational_contact_and_safe_prefixes": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rotate_quaternion_arc": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rotateAboutAxis_eq_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rotational_vt_contact_candidates": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rotational_ee_contact_candidates": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rotational_ee_inverse_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rotational_vertex_triangle_finite": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rotational_edge_edge_finite": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "seconds": 5.595,
+      "log": "P28.log",
       "axioms": [
         "Classical.choice",
         "Quot.sound",
@@ -815,12 +892,16 @@
       "manuscript_label": null,
       "claim_kind": "property",
       "claim_name": "Quaternion rotation and normalized predictor derivatives",
-      "checked_statement": "The native quadratic quaternion rotation has the stated Frechet Jacobian and constant second derivative. The actual exponential orientation map is smooth at every angular velocity, including zero, and its incremental exponential is unit length. At a unit quaternion, the normalized rotation derivative in any direction w is J*w - 2*inner(q,w)*R(q)*X.",
-      "scope": "The normalization correction is proved for arbitrary w, including a nontangent lagged rate. Supporting checks give the trigonometric exponential representation and the expanded quaternion rotation Hessian. Q and its second derivatives are the actual Frechet derivatives of the exponential orientation map; numerical coefficient evaluation and Taylor truncation are outside the model.",
+      "checked_statement": "The native quadratic quaternion rotation has the stated Frechet Jacobian and constant second derivative. The actual exponential orientation map is smooth at every angular velocity, including zero, and its incremental exponential is unit length. At a unit quaternion, the normalized rotation derivative in any direction w is J*w - 2*inner(q,w)*R(q)*X. Supporting checks establish the manuscript's scalar and vector exponential Jacobians and Hessians and the continuous limits of h, A and B.",
+      "scope": "The normalization correction is proved for arbitrary w, including a nontangent lagged rate. The exponential component formulas use a nonnegative time scale and hold at rest as well as at nonzero speed. Supporting checks give the trigonometric exponential representation and the expanded quaternion rotation Hessian. Numerical coefficient evaluation and Taylor truncation are outside the model.",
       "source_reference": "Rigid Body Dynamics / Rotational Inertial Predictor and Gradient and Hessian Calculations",
       "supporting_declarations": [
         "ProofCheck.rigidExp_closed_form",
-        "ProofCheck.rotation_hessian_formula"
+        "ProofCheck.rotation_hessian_formula",
+        "ProofCheck.rigid_exp_coefficients_continuous",
+        "ProofCheck.rigid_exp_first_derivatives",
+        "ProofCheck.rigid_exp_second_derivatives",
+        "ProofCheck.rigid_exp_derivatives_at_rest"
       ],
       "status": "PASS",
       "theorem_axioms": {
@@ -838,9 +919,29 @@
           "propext",
           "Classical.choice",
           "Quot.sound"
+        ],
+        "ProofCheck.rigid_exp_coefficients_continuous": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rigid_exp_first_derivatives": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rigid_exp_second_derivatives": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "ProofCheck.rigid_exp_derivatives_at_rest": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
         ]
       },
-      "seconds": 6.384,
+      "seconds": 5.904,
       "log": "P29.log",
       "axioms": [
         "Classical.choice",
@@ -892,7 +993,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.135,
+      "seconds": 5.77,
       "log": "P30.log",
       "axioms": [
         "Classical.choice",
@@ -932,7 +1033,7 @@
           "Quot.sound"
         ]
       },
-      "seconds": 6.302,
+      "seconds": 5.854,
       "log": "P31.log",
       "axioms": [
         "Classical.choice",
@@ -1020,13 +1121,18 @@
         "Classical.choice",
         "Quot.sound"
       ],
+      "ProofCheck.PropertyAudit.rotational_axis_hit_is_initial": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
       "ProofCheck.PropertyAudit.rigid_rotation_curvature_is_nonzero": [
         "propext",
         "Classical.choice",
         "Quot.sound"
       ]
     },
-    "seconds": 6.591,
+    "seconds": 6.268,
     "log": "property_audit.log"
   },
   "sources_changed_during_run": false

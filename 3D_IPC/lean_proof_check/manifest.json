@@ -305,18 +305,42 @@
       ]
     },
     {
+      "id": "P28",
+      "file": "Proofs/P28RotationalContact.lean",
+      "theorem": "ProofCheck.rotational_contact_and_safe_prefixes",
+      "manuscript_label": null,
+      "claim_kind": "property",
+      "claim_name": "Exact rotational contact and safe prefixes",
+      "checked_statement": "On a fixed unit-axis arc with 0 <= Theta < 2*pi, the reference vertex-triangle and edge-edge queries certify separation on a clear result and exact earliest finite-primitive contact on an impact result. With positive initial distance and 0 < gamma < 1, every point in the accepted prefix has positive primitive distance. An unresolved result takes a zero step.",
+      "scope": "The arc comes from quaternion rotation. The finite query branches use the plane or radial roots, primitive membership and the forward angle. Initial contact is reported at zero, including a zero-radius edge match. Inverting the motion handles a constant-height moving edge against a varying-height stationary edge. Persistent equations and coplanar edges can remain unresolved. The specialized fallback algorithms and floating-point implementation are outside this check.",
+      "source_reference": "Rigid Body Continuous Collision Detection / Rotational CCD / eq:supp_rotational_path, eq:supp_rotation_roots and eq:supp_rotation_radial.",
+      "supporting_declarations": [
+        "ProofCheck.rotate_quaternion_arc",
+        "ProofCheck.rotateAboutAxis_eq_iff",
+        "ProofCheck.rotational_vt_contact_candidates",
+        "ProofCheck.rotational_ee_contact_candidates",
+        "ProofCheck.rotational_ee_inverse_iff",
+        "ProofCheck.rotational_vertex_triangle_finite",
+        "ProofCheck.rotational_edge_edge_finite"
+      ]
+    },
+    {
       "id": "P29",
       "file": "Proofs/P29RigidDifferentials.lean",
       "theorem": "ProofCheck.rigid_rotation_differentials",
       "manuscript_label": null,
       "claim_kind": "property",
       "claim_name": "Quaternion rotation and normalized predictor derivatives",
-      "checked_statement": "The native quadratic quaternion rotation has the stated Frechet Jacobian and constant second derivative. The actual exponential orientation map is smooth at every angular velocity, including zero, and its incremental exponential is unit length. At a unit quaternion, the normalized rotation derivative in any direction w is J*w - 2*inner(q,w)*R(q)*X.",
-      "scope": "The normalization correction is proved for arbitrary w, including a nontangent lagged rate. Supporting checks give the trigonometric exponential representation and the expanded quaternion rotation Hessian. Q and its second derivatives are the actual Frechet derivatives of the exponential orientation map; numerical coefficient evaluation and Taylor truncation are outside the model.",
+      "checked_statement": "The native quadratic quaternion rotation has the stated Frechet Jacobian and constant second derivative. The actual exponential orientation map is smooth at every angular velocity, including zero, and its incremental exponential is unit length. At a unit quaternion, the normalized rotation derivative in any direction w is J*w - 2*inner(q,w)*R(q)*X. Supporting checks establish the manuscript's scalar and vector exponential Jacobians and Hessians and the continuous limits of h, A and B.",
+      "scope": "The normalization correction is proved for arbitrary w, including a nontangent lagged rate. The exponential component formulas use a nonnegative time scale and hold at rest as well as at nonzero speed. Supporting checks give the trigonometric exponential representation and the expanded quaternion rotation Hessian. Numerical coefficient evaluation and Taylor truncation are outside the model.",
       "source_reference": "Rigid Body Dynamics / Rotational Inertial Predictor and Gradient and Hessian Calculations",
       "supporting_declarations": [
         "ProofCheck.rigidExp_closed_form",
-        "ProofCheck.rotation_hessian_formula"
+        "ProofCheck.rotation_hessian_formula",
+        "ProofCheck.rigid_exp_coefficients_continuous",
+        "ProofCheck.rigid_exp_first_derivatives",
+        "ProofCheck.rigid_exp_second_derivatives",
+        "ProofCheck.rigid_exp_derivatives_at_rest"
       ]
     },
     {
@@ -408,6 +432,7 @@
       "ProofCheck.PropertyAudit.inactive_barrier_does_not_cancel_a_frozen_force",
       "ProofCheck.PropertyAudit.rotational_tangency_is_retained",
       "ProofCheck.PropertyAudit.persistent_rotation_is_identified",
+      "ProofCheck.PropertyAudit.rotational_axis_hit_is_initial",
       "ProofCheck.PropertyAudit.rigid_rotation_curvature_is_nonzero"
     ]
   },
@@ -418,12 +443,13 @@
       "Replace lem:barrier_filtering with Conservative barrier and friction filtering, including the explicit point–plane and edge–edge bounds.",
       "Remove the separate swept-AABB CCD-pruning lemma lem:swept_culling at the user’s request.",
       "Keep the full pointwise color-update proof in Lean, factor uniform separation and pair-path locality into checked Solver helpers, and add a conservative-prefix filtering theorem; the manuscript gives the result statements and Lean references.",
-      "Add P27 and P29-P31: complete scalar rotational roots, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem."
+      "Add P27 and P29-P31: complete scalar rotational roots, normalized quaternion predictor and rotation differentials, inertial energy derivatives and trace identities, and the full second-order rigid potential pullback. Audit each supporting declaration as well as each principal theorem.",
+      "Add P28 for exact finite rotational contact and safe prefixes. Extend P29 with the explicit quaternion exponential Jacobians, Hessians and zero-speed limits. Check an isolated zero-radius edge contact at the initial pose."
     ]
   },
   "coverage_exclusions": [
     "Floating-point arithmetic, tolerance selection, coefficient/Taylor evaluation, and equivalence of the CPU/GPU implementation to the exact-real reference algorithms.",
-    "Specialized finite-primitive intersection tests for persistent rotational equations in production code.",
+    "Specialized planar and persistent-equation rotational intersection algorithms. The checked reference can report these cases as unresolved and take a zero step.",
     "Optimality/attainment of the spherical-cap extrema; their conservative coordinate inequalities are proved.",
     "The friction positive-semidefinite Hessian approximation is not the exact Hessian when its kinematic curvature term is omitted."
   ]

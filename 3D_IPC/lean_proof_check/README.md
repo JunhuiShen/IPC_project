@@ -50,7 +50,8 @@ The following supporting properties are also checked:
 | Entire-prefix safety of the first-exit arc clipping formula | [P25ArcFirstExit](Proofs/P25ArcFirstExit.lean) |
 | First collision on a finite continuous pair-distance path | [P26FirstCollision](Proofs/P26FirstCollision.lean) |
 | Complete rotational sinusoidal and quadratic candidate roots | [P27RotationalCandidates](Proofs/P27RotationalCandidates.lean) |
-| Quaternion rotation and normalized predictor derivatives | [P29RigidDifferentials](Proofs/P29RigidDifferentials.lean) |
+| Earliest finite-candidate rotational contact and safe prefixes | [P28RotationalContact](Proofs/P28RotationalContact.lean) |
+| Quaternion rotation, exponential, and normalized predictor derivatives | [P29RigidDifferentials](Proofs/P29RigidDifferentials.lean) |
 | Rigid inertial gradients, Hessians, angular pullback, and trace identity | [P30RigidInertia](Proofs/P30RigidInertia.lean) |
 | Full rigid potential gradient/Hessian and translational pullback | [P31RigidEnergy](Proofs/P31RigidEnergy.lean) |
 
@@ -160,18 +161,29 @@ proof is instantiated at the revised `gamma = 9/10`.
 
 P27 checks complete sinusoidal and quadratic root classifications, including
 zero motion, tangency, affine/constant cases, and persistent equations.
+P28 connects the roots to the quaternion arc and to actual finite primitives.
+The vertex–triangle query filters plane roots by triangle membership. The
+edge–edge query matches axial heights and squared radii, checks the segment
+parameters, and recovers the forward angle. Inverse rotation covers a
+constant-height moving edge against a varying-height stationary edge. Initial
+intersection, including an on-axis match, gives impact at zero. A resolved
+query returns the earliest impact or certifies the entire arc. For persistent
+equations and coplanar edge pairs that need a specialized test, the reference
+returns an unresolved result and accepts a zero step. The proof establishes
+strictly positive primitive distance on every accepted prefix from a safe start.
 
 P29 checks actual quaternion rotation derivatives and the normalized predictor,
-and proves smoothness of the exponential orientation map even at zero angular
-velocity. P30 checks inertial energy gradients/Hessians, the angular pullback,
+the exponential component Jacobians and Hessians, and the continuous limits
+of the three scalar coefficients at zero angular velocity. P30 checks inertial
+energy gradients/Hessians, the angular pullback,
 and the second-moment trace identity. P31 checks the full second-order potential
 pullback, including cross-vertex coupling and kinematic curvature, as well as
 affine translation and PSD preservation of the friction approximation. Actual
 first/second derivative existence is checked under the local C2 potential premise.
 
 These are exact-real mathematical results. Production CPU/GPU floating-point
-arithmetic, tolerances, coefficient/Taylor evaluation, and specialized intersection
-tests for persistent equations are outside the formalization. The omitted friction
+arithmetic, tolerances, coefficient/Taylor evaluation, and specialized planar
+and persistent-equation intersection tests are outside the formalization. The omitted friction
 curvature term remains an explicit Hessian approximation. Spherical-cap bounds
 are conservative; extremizer attainment is not asserted.
 
@@ -199,4 +211,4 @@ records this removal and the amended filtering lemma.
 
 ## SIGGRAPH proof references
 
-The manuscript states the mathematical results and assumptions and refers readers to the complete Lean proofs. `Solver.lean` exposes `unretained_pair_separated` (uniform separation of omitted pairs) and `color_update_pair_locality` (equality with the isolated path actually checked by CCD), and P07 uses these helpers. `PropertyAudit.conservative_prefix_filter_is_safe` connects positive supplied prefix bounds to the entire accepted path; conservative CCD remains an explicit premise. The property manifest and checker cover these additions without weakening existing statements. P27 covers rotational candidate equations. P29-P31 cover quaternion and predictor differentiation and rigid energy derivatives. The checker also audits every supporting declaration listed in the property manifest.
+The manuscript states the mathematical results and assumptions and refers readers to the complete Lean proofs. `Solver.lean` exposes `unretained_pair_separated` (uniform separation of omitted pairs) and `color_update_pair_locality` (equality with the isolated path actually checked by CCD), and P07 uses these helpers. `PropertyAudit.conservative_prefix_filter_is_safe` connects positive supplied prefix bounds to the entire accepted path. Conservative CCD remains an explicit premise of the solver invariant. P27 and P28 cover rotational candidate equations and the exact-real rotational query contract. P29–P31 cover quaternion and predictor differentiation and rigid energy derivatives. The checker audits every supporting declaration listed in the property manifest and matches each informal Lean file header to its manifest entry.
