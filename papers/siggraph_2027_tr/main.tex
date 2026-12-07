@@ -243,7 +243,7 @@ that vertex trajectories are linear and standard CCD applies; rigidity
 is then only approximated by a stiff orthogonality energy, and each body
 carries 12 rather than 6 degrees of freedom.}
 
-\added{Existing methods with collision-free guarantees fall into two
+\removed{Existing methods with collision-free guarantees fall into two
 families. Incremental Potential Contact (IPC) \cite{li2020ipc} uses a
 barrier potential and a CCD-informed line search: the entire step is
 scaled by the earliest time of impact found anywhere in the scene, so a
@@ -262,14 +262,33 @@ them would need frequent recomputation; existing methods instead color
 by mesh connectivity alone, so that vertices coupled through contact
 may be updated simultaneously \cite{chen2024vbd,chen2025ogc}.}
 
-\added{Our method rests on a simple observation: if a single vertex
-moves while all others are fixed, the coplanarity condition of CCD is
-affine in time, and the cubic reduces to a linear equation. The same
-holds for any one-parameter motion of a rigid body. A rigid
-translation again gives a linear equation, and a rotation about a fixed
-axis gives closed-form equations from the intersection of a circle with
-a plane (vertex--triangle) or of a line with a hyperboloid
-(edge--edge). The difficulty is to arrange that every CCD query sees
+%These methods are typically paired with Gauss--Seidel solvers colored by
+%mesh connectivity alone, so vertices coupled through contact may be
+%updated simultaneously \cite{chen2024vbd,chen2025ogc}.
+
+\added{Recent techniques avoid CCD altogether by using trust-region methods.
+\cite{wu2020repulsion,chen2025ogc,chen2026dat} bound how far each vertex
+may move based on nearby geometry, so that no collision can occur within the bound. 
+Isotropic bounds \cite{wu2020repulsion,chen2025ogc} restrict a vertex to remain within a sphere with 
+radius chosen based on worst-case nearby geometry (even when unrestricted motion would be separating 
+or sliding). DAT \cite{chen2026dat} improves on this and only restricts motion toward nearby 
+primitives. However, this restriction is only based on separating planes between primitives and it 
+can be overly damped when applied to motion that would cross the plane but not cause collision.
+Furthermore, their approach requires a notion of proximity and motion outside this distance must still 
+be capped to a sphere of the proximity radius in an isotropic fashion. Large steps are therefore damped, and
+convergence slows. We take a hybrid approach: like these methods, we confine each move to a trust region, however we provide 
+collision-free guarantees with CCD that is simplified based on optimizations engendered by motion restriction.
+We therefore allow for aribtrarily large regions without the possibilty of missed collision which dramatically reduces 
+damping and allows for larger steps.} 
+
+\added{Our method rests on a simple observation: if a single deformable vertex, 
+rigid translation or rigid rotation is changed while all others are fixed, the 
+coplanarity condition of CCD is  dramatically simplified. For deformable 
+objeccts (and for the translational  component of rigid body motion), 
+the check is affine in time and the cubic reduces to a linear equation. 
+A rigid rotation gives quadratic equations from 
+the intersection of a circle with a plane (vertex--triangle) or of a 
+line with a hyperboloid (edge--edge). The difficulty is to arrange so that every CCD query sees
 only one such move, while still updating many moves in parallel and
 without missing any interaction. We achieve this with trust regions.}
 
@@ -324,6 +343,11 @@ However, the most challenging aspect of cloth simulation is the detection and re
 Acceleration structures are needed for efficient collision proximity queries \cite{Tang2018PSCC,Tang2011CollisionStreams}.
 Ericson~\shortcite{ericson2004collision} provides a comprehensive reference for bounding volume hierarchies and swept AABBs.
 Bridson et al.~\shortcite{bridson2002cloth} established the standard CCD framework based on coplanarity tests and impulsive collision correction.
+\added{Impulses are applied pair by pair, so resolving one pair can
+introduce collisions in neighboring pairs; dense contact therefore
+requires many iterations, and a fail-safe that merges persistent
+regions into rigid impact zones guarantees termination at the cost of
+locally freezing the motion.}
 However, these tests require the solution of a cubic polynomial which is sensitive to rounding error, particularly
 in near-planar configurations \cite{brochu:2012:ccd,Wang2014DefendingCCD,Tang2014BSC,Wang:2022:FastRootParity}.
 Wang et al.~\shortcite{wang2021tightinclusion} introduced a large-scale CCD benchmark and a method supporting conservative, gap-free collision detection with support for minimum separation. Lan et al. \shortcite{lan2023stencil} use a block Gauss–Seidel approach in which each block consists of four vertices arising from a tetrahedral mesh element and/or vertex–triangle and edge–edge pairs.
