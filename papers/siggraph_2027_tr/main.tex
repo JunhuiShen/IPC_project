@@ -135,16 +135,15 @@
 
 \begin{abstract}
 We present a continuous collision detection (CCD) trust-region
-method that keeps simulations of deformable and rigid bodies
-collision-free. Standard CCD for deformable bodies requires solving a 
-cubic polynomial that is costly and sensitive to rounding error. 
-Rigid bodies produce curved trajectories with no closed-form
-collision times, so prior methods resort to interval arithmetic or relax
-rigid bodies to affine ones. Our method requires only
-linear solves for deformable CCD and closed-form quadratic solves for rigid CCD.
-In particular, we perform exact CCD on rigid bodies without interval
-arithmetic and without relaxing them to affine bodies.
-To achieve this, we split any proposed update, whether from a Gauss--Seidel sweep, 
+method for preserving collision-free configurations in simulations of
+deformable and rigid bodies. Standard CCD for deformable bodies requires
+solving a cubic polynomial that is costly and sensitive to rounding error.
+Prior methods for curved rigid-body trajectories use interval arithmetic
+or affine relaxation. Our decomposition yields linear solves for
+deformable CCD and closed-form solutions for fixed-axis rotational
+candidates, including a quadratic solve for edge--edge candidates.
+Our collision-free invariant assumes conservative CCD.
+We split any proposed update, whether from a Gauss--Seidel sweep,
 a Newton step, or another solver, into one-parameter moves: the displacement of a
 single vertex, or the translation or fixed-axis rotation of a single
 rigid body. Each move is confined to an axis-aligned trust-region box,
@@ -154,9 +153,9 @@ the moves so that no registered pair is shared by two moves of the same
 color, allowing each color to be updated efficiently in parallel. 
 In deformable and rigid-body simulations with barrier potentials, our
 method permits large steps in dense contact and achieves substantial
-computational savings over the state-of-the-art. Furthermore, we demonstrate that 
-the simplicity of our CCD solves improves robustness to rounding error on a
-large-scale CCD benchmark.
+computational savings over the state-of-the-art. We evaluate the
+floating-point detectors against exact reference labels on linear and
+rotational CCD benchmarks.
 \end{abstract}
 
 % Generate CCS concepts at https://dl.acm.org/ccs
@@ -1899,19 +1898,23 @@ In other cases, we consider qualitative behavior,
 such as the spreading of falling cloth sheets or the
 formation of folds in the twisting cloth examples.
 
-For the baseline methods, we initially adopt the
-substep and iteration counts used in their respective
-papers.
-When these settings do not adequately reproduce the
-expected physical behavior, we explore alternative
-combinations of substeps and iterations.
-For example, in the layered objects example, we
-increase the computational budget during the initial
-free-fall phase to better reproduce the gravitational
-acceleration.
-For rigid body examples without corresponding settings in the DAT paper,
-we select the substep and iteration counts empirically based on the expected
-motion.
+For the baseline methods, we initially adopt the substep and iteration counts 
+reported in their respective papers. When these settings do not adequately 
+reproduce the expected physical behavior, we evaluate alternative combinations 
+of substeps and iterations. For example, in the layered objects scene, 
+we increase the computational budget during the initial free-fall phase 
+to better capture the expected gravity-driven motion.
+
+For rigid-body examples without corresponding settings in the DAT paper,
+we evaluate substep and iteration counts based on task-specific motion
+criteria. In the bolt-and-nut scene, the bolt must descend along the
+threads until its head seats against the nut. Both solvers achieve this
+outcome, although our method reaches the seated configuration earlier
+in the sequence. In the anchor-and-chain scene, the chain must wind
+onto the spool and lift the anchor to the top of its prescribed travel.
+Our method achieves this motion, whereas Planar-DAT, even with 48
+substeps per frame and 40 iterations per substep, does not reach the
+target height by the end of the simulation.
 
 \paragraph{Convergence.}
 We sample representative frames of cloth self-contact and anchor winding.
@@ -2033,30 +2036,42 @@ $\eta=1.5$ & 0.266 & $3.82\times 10^{-1}$ & 0.021 & $3.86\times 10^{-1}$ & $2.19
   \end{tabular}
 \end{table*}
 
-\paragraph{Accuracy of linear CCD}
-We adapted the vertex--triangle and edge--edge queries from the
-benchmark of Wang et al.~\shortcite{wang2021tightinclusion}.
-For each query, we moved each vertex in turn along its supplied
-trajectory, held the other three fixed, and skipped choices with zero
-displacement. We recomputed the reference label for each resulting
-query using exact predicates. A collision occurs if the primitives
-touch at any time in $[0,1]$, including either endpoint.
-We tested our linear CCD and Tight Inclusion v1.0.6 with zero minimum
-separation and used Tight Inclusion's default benchmark tolerance of
-$10^{-6}$.
-Both detected every reference
-collision. Our detector reported 646 false positives and Tight
-Inclusion reported 2,956 (Table~\ref{tab:ccd_accuracy}).
+\paragraph{Accuracy and performance of CCD}
+We evaluate linear and fixed-axis rotational CCD using reference labels
+computed with exact predicates. A collision occurs if the primitives
+touch at any time in $[0,1]$, including either endpoint. 
 
-\paragraph{Accuracy of rotational CCD}
-We compare our fixed-axis rotational CCD with Rigid
-IPC~\cite{ferguson2021ipc} on identical motions of one rigid primitive.
-We generate contact witnesses, nearby perturbations, and controls with
-positive separation using fixed random seeds and compute exact reference
-labels before replay. We use Rigid IPC v1.0.0 at zero minimum separation
-and its default time-of-impact tolerance of $10^{-4}$.
-The rotation rows of Table~\ref{tab:ccd_accuracy} report paired outcomes,
-excluding 54 queries that reached Rigid IPC's time limit.
+For the linear comparison, we adapt the vertex--triangle and edge--edge queries from
+the benchmark of Wang et al.~\shortcite{wang2021tightinclusion}. For
+each query, we move each vertex in turn along its supplied trajectory,
+hold the other three fixed, and skip choices with zero displacement.
+With one moving vertex, our contact equations reduce to linear solves.
+Tight Inclusion v1.0.6 uses inclusion tests to subdivide intervals in
+time and in the primitive parameters. 
+
+For the rotational comparison,
+we generate contact witnesses, nearby perturbations, and controls with
+positive separation using fixed random seeds. Each query rotates one
+primitive about a fixed axis and holds the other stationary. Separating
+translation from rotation makes the moving vertices trace circular arcs,
+so we can solve the contact equations in closed form
+(Section~\ref{sec:rigid_ccd}). We replay the same queries with Rigid IPC
+v1.0.0~\cite{ferguson2021ipc}. Its piecewise-linear detector handles
+coupled translation and rotation by subdividing curved trajectories
+and checking the linearized segments with a separation margin based
+on a bound on the linearization error. 
+
+Both comparisons use zero
+minimum separation. We use Tight Inclusion's default benchmark
+tolerance of $10^{-6}$ and Rigid IPC's default time-of-impact tolerance
+of $10^{-4}$. Both linear detectors found every reference collision,
+with 646 false positives for our detector and 2,956 for Tight Inclusion.
+Table~\ref{tab:ccd_accuracy} reports these counts and the paired
+rotational outcomes, excluding 54 rotational queries that reached
+Rigid IPC's time limit. On the paired workloads, our detector is 42.94$\times$ faster 
+for linear CCD and 6,004$\times$ faster for fixed-axis rotational CCD. 
+These timings measure the CCD kernels on the specified restricted motions, 
+rather than complete simulation performance.
 
 \begin{table}[!t]
 \centering
@@ -2094,7 +2109,9 @@ Edge & 59,999 & 25,871 & 34,128 & 6,049 & 0 & 24,636 & 0 & 0.02692 & 143.49 \\
 \PaperTableFont\raggedright
 Linear times are elapsed detector times on 64 physical cores.
 Rotation times are summed detector CPU times on the paired queries
-(median of three runs). Overall speedups are $42.94\times$ for linear CCD and $6{,}004\times$ for rotational CCD.
+(median of three runs). On these replay inputs, the speedups are
+$42.94\times$ for the one-moving-vertex linear queries and
+$6{,}004\times$ for the fixed-axis rotational queries.
 \end{minipage}
 \end{table}
 
