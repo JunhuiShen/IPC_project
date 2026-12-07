@@ -3218,6 +3218,24 @@ reference returns an unresolved result for branches that require a
 specialized coplanar or persistent-equation test, and accepts a zero
 step in those branches (Table~\ref{tab:lean_map}).
 
+\paragraph{2D point--segment rotational CCD (degenerate cases).}
+Let the moving vertex follow the circular path $\mathbf x_i(s)$ defined
+above, where $s\in[0,1]$ is the fraction of the proposed rotation $\Theta$.
+Let $\mathbf x_2,\mathbf x_3$ be the endpoints of a stationary segment
+in the same plane, with $\mathbf e=\mathbf x_3-\mathbf x_2\ne\mathbf 0$.
+Since $\mathbf a$ is the unit rotation axis,
+$\mathbf n_e=(\mathbf a\times\mathbf e)/\|\mathbf e\|$ is an in-plane
+unit normal to the segment. The vertex reaches the line through the
+segment when $\mathbf n_e^T(\mathbf x_i(s)-\mathbf x_2)=0$.
+Substituting the circular path gives the same scalar equation
+$A\cos(s\Theta)+B\sin(s\Theta)+C=0$ as above, with $\mathbf n_e$ in
+place of the triangle normal and $\mathbf x_2$ in place of $\mathbf x_a$.
+For each candidate $s\in[0,1]$, we compute the segment parameter
+$u=\mathbf e^T(\mathbf x_i(s)-\mathbf x_2)/\|\mathbf e\|^2$.
+We retain the candidate if $0\le u\le 1$, so contact at either endpoint
+is included. The smallest retained $s$ is the first impact fraction.
+If no candidate passes, the arc misses the segment.
+
 \section{Conservative Contact Culling}
 \label{sec:culling_proof}
 
