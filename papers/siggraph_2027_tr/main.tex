@@ -1187,14 +1187,22 @@ We therefore use the linear CCD queries described in
 Section~\ref{sec:pair_registration}.
 
 \paragraph{Rotational CCD}
-\textcolor{red}{This is from Codex, but need a careful check}\par
-With the center of mass fixed, each moving vertex follows a circular
-arc. Vertex--triangle queries reduce to a sinusoidal plane equation;
-edge--edge queries match axial heights and radial distances, yielding
-a quadratic in a segment parameter. We retain candidates within the
-proposed angular interval and the finite primitives, then take the
-earliest contact. Coplanar cases use lower-dimensional intersection tests.
-Appendix~\ref{sec:supp_rigid_ccd} gives the essential equations.
+With the center of mass fixed, each moving vertex follows a circular arc
+about the rotation axis. For a vertex--triangle pair, we express the
+motion relative to the triangle, solve a sinusoidal equation for the
+angles at which the vertex reaches its plane, and check whether the
+vertex lies inside the triangle or on its boundary at those angles.
+If the entire arc lies in the triangle's plane, we first check whether
+the point starts inside the triangle or on its boundary. If it starts
+outside, we test its arc against each of the three edges.
+For an edge--edge pair, rotation preserves axial height and distance
+from the axis. When the moving edge's endpoints have different axial
+heights, matching heights and squared radii gives a polynomial of degree
+at most two in a segment parameter. When the moving edge has constant
+axial height, we use planar intersection tests. In each case, we return
+the earliest accepted impact fraction within the proposed rotation, if
+one exists. Appendix~\ref{sec:supp_rigid_ccd} gives the equations and
+special cases.
 
 \paragraph{CCD step size limitation.}
 We limit each trust-region-limited correction using
@@ -3124,7 +3132,6 @@ Section~\ref{sec:linear_ccd} apply, with the same finite-primitive
 intersection checks and conservative handling of degenerate cases.
 
 \paragraph{Rotational CCD}
-\textcolor{red}{This is from Codex, but need a careful check}\par
 Let $\mathbf a$ be the unit rotation axis and $0\le\Theta<2\pi$ the
 proposed relative angle of the well-defined quaternion arc.
 For a moving vertex $i$ on body $b$, let the initial offset be
@@ -3138,7 +3145,7 @@ The actual path is
  +\sin(s\Theta)(\mathbf a\times\mathbf r_\perp),\quad s\in[0,1].
  \label{eq:supp_rotational_path}
 \end{equation}
-For a stationary triangle with plane normal $\mathbf n$ and vertex
+For a stationary triangle with unit plane normal $\mathbf n$ and vertex
 $\mathbf x_a$, its plane equation becomes
 \begin{equation}
  A\cos(s\Theta)+B\sin(s\Theta)+C=0,
@@ -3152,35 +3159,51 @@ $s=(\phi\pm\arccos(-C/M)+2\pi k)/\Theta$, where
 $\phi=\operatorname{atan2}(B,A)$ and $k\in\mathbb Z$.
 We keep candidates in $[0,1]$ whose barycentric coordinates lie in
 the triangle. A rotating triangle against a fixed vertex uses inverse
-relative rotation. The case $M=0$ distinguishes constant separation
-from persistent coplanarity; $\Theta=0$ gives a stationary path.
+relative rotation. When $\Theta=0$, the path is stationary.
+When $M=0$, both $A$ and $B$ vanish, so the signed distance to the
+triangle's plane is constant and equals $C$. If $C\ne 0$, the arc
+misses the plane. If $C=0$, the entire arc lies in the plane.
+We return $s=0$ if the point starts inside the triangle or on its
+boundary. Otherwise, we test the planar circular arc against all three
+triangle edges and return the earliest hit in $[0,1]$, if one exists.
 
-For edge--edge queries, write the moving and stationary edges relative
-to $\mathbf c_b$ as $\mathbf p+t\mathbf d$ and $\mathbf q+u\mathbf e$,
-with segment parameters $t,u\in[0,1]$. Define
-$h_0=\mathbf a^T\mathbf p$,
-$h_1=\mathbf a^T(\mathbf p+\mathbf d)$,
-$h_2=\mathbf a^T\mathbf q$, and $e_\parallel=\mathbf a^T\mathbf e$.
-Their axial heights are $h_0+t(h_1-h_0)$ and $h_2+u e_\parallel$.
-If $h_1\ne h_0$, equal heights determine
-$t(u)=(h_2+u e_\parallel-h_0)/(h_1-h_0)$. Set
-$\mathbf p'=\mathbf p_\perp+(h_2-h_0)\mathbf d_\perp/(h_1-h_0)$ and
-$\mathbf v=e_\parallel\mathbf d_\perp/(h_1-h_0)$. Their perpendicular components
-then have the form $\mathbf p'+u\mathbf v$ and
-$\mathbf q_\perp+u\mathbf e_\perp$, so equal radii give the quadratic
+For edge--edge queries, let $\mathbf x_0,\mathbf x_1$ be the initial
+endpoints of the moving edge and $\mathbf x_2,\mathbf x_3$ the endpoints
+of the stationary edge. Relative to the moving body's center of mass
+$\mathbf c_b$, we write the edges as $\mathbf P(t)=\mathbf p+t\mathbf d$
+and $\mathbf Q(u)=\mathbf q+u\mathbf e$, where
+$\mathbf p=\mathbf x_0-\mathbf c_b$, $\mathbf d=\mathbf x_1-\mathbf x_0$,
+$\mathbf q=\mathbf x_2-\mathbf c_b$, and $\mathbf e=\mathbf x_3-\mathbf x_2$.
+The parameters $t,u\in[0,1]$ select points on the two edges, while
+$s\in[0,1]$ denotes the fraction of the proposed rotation. Rotation
+about the unit axis $\mathbf a$ preserves each point's axial height
+and distance from the axis. Let $h_i=\mathbf a^{\T}(\mathbf x_i-\mathbf c_b)$.
+If $h_1\ne h_0$, matching heights gives
+\[
+ t(u)=\frac{h_2+u(h_3-h_2)-h_0}{h_1-h_0}.
+\]
+Matching squared distances from the axis then gives
 \begin{equation}
- \|\mathbf q_\perp+u\mathbf e_\perp\|^2
- -\|\mathbf p'+u\mathbf v\|^2=0.
+ \|\mathbf P_\perp(t(u))\|^2=\|\mathbf Q_\perp(u)\|^2,
  \label{eq:supp_rotation_radial}
 \end{equation}
-When the radial polynomial is nonzero, we solve for its roots in
-closed form. For each root with $t,u\in[0,1]$, the oriented angle
-between the radial vectors gives a candidate $s$. An edge at
-constant axial height sweeps a planar region and admits planar
-tests. If the radial polynomial vanishes identically, we check the
-endpoints and angular extrema of the continuous family of matches,
-including events at zero angle or zero radius. We take the earliest
-valid candidate within the proposed arc.
+an equation of degree at most two in $u$, where $\perp$ denotes the
+component perpendicular to $\mathbf a$. For each root with both segment
+parameters in $[0,1]$ and nonzero radius, we compute the forward angle
+$\theta$ from $\mathbf P_\perp(t(u))$ to $\mathbf Q_\perp(u)$. If
+$\theta$ lies within the proposed rotation $\Theta$, the candidate
+impact fraction is $s=\theta/\Theta$. If the radial equation holds
+identically, we check the endpoints of the feasible parameter interval,
+extrema of the forward angle, and events at zero angle or zero radius.
+If $h_1=h_0$, the moving edge remains in a single plane. When the
+stationary edge crosses this plane, we check whether the crossing point
+lies within the moving edge's radial bounds, then rotate that point
+backward against the initial moving segment in a 2D point--segment
+query. When both edges lie in the plane, we test each moving endpoint
+against the stationary segment and each stationary endpoint against
+the initial moving segment using inverse rotation. Edges in distinct
+parallel planes cannot meet. We return the earliest accepted impact
+fraction, if one exists.
 
 P27 checks the scalar candidate equations in Lean
 (Table~\ref{tab:lean_map}).
