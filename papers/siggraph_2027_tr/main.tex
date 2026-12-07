@@ -1837,9 +1837,9 @@ Falling cloth sheets
 \multicolumn{9}{l}{\textit{Rigid body simulation}}\\
 
 Bolt and nut
-& $10\times2$ & 0.343
+& $10\times2$ & 0.376
 & -- & -- & --
-& -- & -- & -- \\
+& $32\times18$ & 11.153 & $29.68\times$ \\
 
 Wrecking ball
 & \shortstack{$18\times160$\\$14\times280$} & 3.402
@@ -1909,10 +1909,9 @@ For example, in the layered objects example, we
 increase the computational budget during the initial
 free-fall phase to better reproduce the gravitational
 acceleration.
-For rigid body examples without corresponding
-experimental settings in the DAT paper, we empirically
-select the substep and iteration counts to achieve
-the desired physical behavior while minimizing runtime.
+For rigid body examples without corresponding settings in the DAT paper,
+we select the substep and iteration counts empirically based on the expected
+motion.
 
 \paragraph{Convergence.}
 We sample representative frames of cloth self-contact and anchor winding.

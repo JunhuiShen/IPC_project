@@ -682,6 +682,7 @@ and motion-box controls.
 | Example | Substeps × iterations |
 |---|---|
 | 1 | 10 × 10 |
+| 9 | 32 × 18 |
 | 10, phase 1 (frames 1–20) | 64 × 32 |
 | 10, phase 2 (frames 21–200) | 20 × 10 |
 | 11 | 10 × 10 |
@@ -701,6 +702,14 @@ OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=ACTIVE OMP_PROC_BIND=spread
   --d_hat 0.005 --k_barrier 100 \
   --use_simd true --use_parallel true \
   --outdir twisting_cloth_dat_output --format geo
+
+# Example 9 with DAT 32 × 18.
+taskset --cpu-list 0-63 env OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE \
+  OMP_WAIT_POLICY=PASSIVE OMP_PROC_BIND=close OMP_PLACES=cores \
+  ./build/3D_sim --example 9 --use_dat --fixed_iters --fps 30 --num_frames 150 \
+  --substeps 32 --max_substep_iters 18 --d_hat 0.00058 \
+  --dat_collision_detection_interval 6 --exact_computation_fallback false \
+  --use_parallel true --use_simd false --format geo --outdir example9_dat_s32_i18
 
 # Example 10, phase 1: layered mixed scene, DAT 64 × 32 through frame 20
 OMP_NUM_THREADS=64 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=ACTIVE OMP_PROC_BIND=spread OMP_PLACES=cores \
