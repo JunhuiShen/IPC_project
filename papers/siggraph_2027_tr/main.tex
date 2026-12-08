@@ -192,33 +192,8 @@ rotational CCD benchmarks.
 \maketitle
 
 \section{Introduction}
-\removed{The simulation of thin elastic materials in close contact is ever present in physics-based animation. In many applications, even slight interpenetration can cause unusable visual artifacts. Indeed many collision models have been developed to address this. While elastic constitutive forces in cloth naturally use the static structure of the simulation mesh, collision forces utilize different portions of the mesh at different times and are generally much more challenging to resolve \cite{Baraff1998LargeSteps}. Furthermore, the continuous collision detection (CCD) problem where each vertex--triangle and edge--edge mesh pair is prevented from colliding over the course of each time step is also required to guarantee a collision--free state \cite{bridson2002cloth}. In this problem, mesh vertices are assumed to follow linear trajectories over a time step, which reduces the determination of if and when a vertex--triangle or edge--edge pair will collide to examining their proximity at the roots of a cubic that lie in the time step interval. This problem is both costly and sensitive to rounding errors \cite{brochu:2012:ccd,Wang:2022:FastRootParity}. Despite these complications, cloth simulators must navigate these challenges when collision-free guarantees are required.}
 
-\removed{Simulation techniques use a wide variety of models for the collision forces and for solving the CCD problem. The most common collision forces are based on simple quadratic potential energy springs, but they are limited in their ability to prevent all collision \cite{chen2024xpbd}. Incremental potential contact (IPC) techniques have shown that a singular potential can be used to better prevent collision \cite{li2020ipc}. However, these require the addition of a CCD-informed line search to backtrack and prevent crossing the singularity. Li et al. \shortcite{li2020ipc} create a hypothetical step direction using Newton's method and then examine the first time that a collision would occur between vertex--triangle and/or edge--edge pairs. The step size is then uniformly truncated across all vertices based on this worst-case collision time. Impulse-based techniques avoid issues associated with singular barrier potentials and instead iteratively resolve collision pairs by adding momentum conserving impulses one pair at a time \cite{bridson2002cloth}. However, because each impulsive correction only considers one pair at a time, it can cause collision in neighboring pairs. This is addressed by iterating over all pairs over and over, but it is not guaranteed to converge to a collision--free state in practice. Indeed large iteration counts for these techniques can lead to excessive run times.}
-
-\removed{Recently, trust region techniques have been adopted that circumvent the need for the CCD check \cite{wu2020repulsion,chen2025ogc}. In these approaches, each mesh vertex computes a safe radius that it is allowed to move within. By conservatively examining the proximity between each vertex--triangle and edge--edge pair in the mesh (and assuming a collision--free state), a safe step size can be determined for each vertex (e.g. less than half the minimum distance between the vertex--triangle and edge--edge pairs it is in). Chen et al. \shortcite{chen2025ogc} use this idea with a barrier potential. They use the Vertex Block Descent (VBD) Gauss--Seidel technique \cite{chen2024vbd} and allow each vertex to move independently (within its trust region). This avoids the problem of Li et al. \shortcite{li2020ipc} where step size is based on a distant/worst case colliding pair. However, the safe radius can be overly small and convergence limiting in practice (e.g. consider regions of the mesh in close proximity, but with separating velocities).}
-
-\removed{While the Gauss--Seidel nature of VBD allows for localized collision step limiting, a coloring technique is needed for efficient parallel implementation \cite{fratarcangeli2016vivace,chen2024xpbd,chen2024vbd}. A greedy coloring of vertices based on elastic mesh and collision interactions is needed so that vertices in a given color do not interact (via elastic or collision forces). However, this is costly with the introduction of the barrier potential. As a vertex changes position during the Gauss-Seidel iteration, it will potentially cause barrier interactions between different vertex--triangle and edge--edge pairs. When this happens, the coloring information needs to be updated, which is costly given the frequency with which this can occur. Chen et al. \shortcite{chen2024vbd,chen2025ogc} avoid re-coloring based on new barrier interactions, however this degrades the iteration from Gauss--Seidel to the slower-converging Jacobi iteration. Chen et al. \shortcite{chen2024xpbd} preserve the Gauss--Seidel behavior but avoid this problem by using a simple quadratic spring barrier potential that changes once per time step (and therefore loses all collision-free guarantees).}
-
-\removed{We design a trust region technique that utilizes CCD to allow for larger step sizes and a fully Gauss--Seidel (rather than partially Jacobi) vertex coloring. Like Chen et al. \shortcite{chen2025ogc}, we use a barrier potential and Gauss--Seidel iteration to avoid the global step size limitation in Li et al. \shortcite{li2020ipc}. However, by using CCD we remove the overly-conservative per-vertex step size restrictions of Chen et al. and Wu et al. \shortcite{chen2025ogc,wu2020repulsion}. To achieve this, we restrict vertices to move inside axis-aligned bounding boxes (AABBs) which are updated a user--controlled number of times during the iterative update. By restricting vertex motion in this way, edges and triangles move in predictable boxes created by their vertices. We can then determine worst-case vertex--triangle and edge--edge interactions so that every vertex knows a superset of collision pairs that its motion may affect over the update (see Figure~\ref{fig:boxes}). This gives us enough interaction information to create a vertex coloring that does not need to be redone until the vertex AABBs are allowed to change (see Figure~\ref{fig:coloring}). The added benefit of this coloring is that vertices in the same color do not interact through CCD, barrier potentials or elastic forces. This means that vertex--triangle and edge--edge CCD checks associated with a vertex update are done with only one moving vertex (see Figure~\ref{fig:linear_ccd}). This reduces the rounding-sensitive cubic solve for collision times to a simple linear solve, dramatically reducing run-time, code complexity and rounding sensitivity. We demonstrate that our CCD trust region technique guarantees a collision--free state and dramatically improves run-time while allowing for larger step sizes in collision intensive scenarios.}
-
-\removed{Contact and collision are ubiquitous in physics-based animation, and in many
-applications even slight interpenetration causes unusable artifacts.
-Guaranteeing that a simulation stays collision-free typically requires 
-continuous collision detection (CCD), which checks every
-vertex--triangle and edge--edge pair along the motion of a step
-\cite{bridson2002cloth}. Recently, approaches that use conservative bounds on how far each
-primitive may move have been used to prevent collision \cite{chen2025ogc,chen2026dat}. With linear vertex trajectories, CCD reduces to
-finding the roots of a cubic polynomial per pair, which is costly and
-requires care to handle round-off \cite{brochu:2012:ccd,Wang:2022:FastRootParity}.
-Rigid bodies are harder still: when rotation and translation are
-interpolated simultaneously, vertex trajectories are curved and
-collision times have no closed form. They are therefore computed with
-conservative interval arithmetic \cite{ferguson2021ipc}, or rigidity is
-relaxed to an affine motion so that standard CCD applies
-\cite{lan2022abd}.}
-
-\added{Contact and collision are ubiquitous in physics-based animation, and in
+Contact and collision are ubiquitous in physics-based animation, and in
 many applications even slight interpenetration causes unusable
 artifacts. Guaranteeing that a simulation stays collision-free typically
 requires continuous collision detection (CCD), which checks every
@@ -241,47 +216,34 @@ enough, which becomes expensive in dense contact. Affine Body Dynamics
 \cite{lan2022abd} instead relaxes each rigid body to an affine motion so
 that vertex trajectories are linear and standard CCD applies; rigidity
 is then only approximated by a stiff orthogonality energy, and each body
-carries 12 rather than 6 degrees of freedom.}
-
-\removed{Existing methods with collision-free guarantees fall into two
-families. Incremental Potential Contact (IPC) \cite{li2020ipc} uses a
-barrier potential and a CCD-informed line search: the entire step is
-scaled by the earliest time of impact found anywhere in the scene, so a
-single close pair limits the motion of every vertex. Trust-region
-methods \cite{wu2020repulsion,chen2025ogc,chen2026dat} instead bound
-the motion of each vertex using proximity alone and avoid CCD. Their
-bounds are either isotropic, which is overly restrictive for nearby
-primitives that are separating or sliding \cite{chen2025ogc}, or, in
-the planar variant of Chen et al. \shortcite{chen2026dat}, capped by
-a fixed query radius for every vertex between collision detections. A
-further difficulty arises with Gauss--Seidel solvers, which are
-attractive for local, per-vertex step limiting but must be colored for
-parallel execution \cite{fratarcangeli2016vivace,chen2024vbd}. Barrier
-interactions change as vertices move, so a coloring that accounts for
-them would need frequent recomputation; existing methods instead color
-by mesh connectivity alone, so that vertices coupled through contact
-may be updated simultaneously \cite{chen2024vbd,chen2025ogc}.}
+carries 12 rather than 6 degrees of freedom.
 
 %These methods are typically paired with Gauss--Seidel solvers colored by
 %mesh connectivity alone, so vertices coupled through contact may be
 %updated simultaneously \cite{chen2024vbd,chen2025ogc}.
 
-\added{Recent techniques avoid CCD altogether by using trust-region methods.
-\cite{wu2020repulsion,chen2025ogc,chen2026dat} bound how far each vertex
-may move based on nearby geometry, so that no collision can occur within the bound. 
-Isotropic bounds \cite{wu2020repulsion,chen2025ogc} restrict a vertex to remain within a sphere with 
-radius chosen based on worst-case nearby geometry (even when unrestricted motion would be separating 
-or sliding). DAT \cite{chen2026dat} improves on this and only restricts motion toward nearby 
-primitives. However, this restriction is only based on separating planes between primitives and it 
-can be overly damped when applied to motion that would cross the plane but not cause collision.
-Furthermore, their approach requires a notion of proximity and motion outside this distance must still 
-be capped to a sphere of the proximity radius in an isotropic fashion. Large steps are therefore damped, and
-convergence slows. We take a hybrid approach: like these methods, we confine each move to a trust region, however we provide 
-collision-free guarantees with CCD that is simplified based on optimizations engendered by motion restriction.
-We therefore allow for aribtrarily large regions without the possibilty of missed collision which dramatically reduces 
-damping and allows for larger steps.} 
+Recent techniques avoid CCD altogether with trust regions: they
+bound how far each vertex may move based on nearby geometry, so that no
+collision can occur within the bound
+\cite{wu2020repulsion,chen2025ogc,chen2026dat}. Isotropic bounds
+\cite{wu2020repulsion,chen2025ogc} confine a vertex to a sphere whose
+radius is set by the worst-case nearby geometry, even when the
+unrestricted motion would be separating or sliding. DAT
+\cite{chen2026dat} improves on this by restricting only motion toward
+nearby primitives. However, this restriction is based solely on
+separating planes between primitives, so it also truncates motion that
+would cross a plane without causing a collision. Furthermore, DAT relies
+on a proximity query, and to account for primitives outside the query
+radius, every displacement must still be capped isotropically to a
+fraction of that radius. Large steps are therefore damped, and
+convergence slows. We take a hybrid approach: like these methods, we
+confine each move to a trust region, but we guarantee collision-free
+motion with CCD, which the restricted motion makes simple. Because the
+guarantee comes from CCD rather than from the size of the region,
+regions can be arbitrarily large without missing collisions, which
+greatly reduces damping and permits larger steps.
 
-\added{Our method rests on a simple observation: if a single deformable vertex, 
+Our method rests on a simple observation: if a single deformable vertex, 
 rigid translation or rigid rotation is changed while all others are fixed, the 
 coplanarity condition of CCD is  dramatically simplified. For deformable 
 objeccts (and for the translational  component of rigid body motion), 
@@ -290,47 +252,75 @@ A rigid rotation gives quadratic equations from
 the intersection of a circle with a plane (vertex--triangle) or of a 
 line with a hyperboloid (edge--edge). The difficulty is to arrange so that every CCD query sees
 only one such move, while still updating many moves in parallel and
-without missing any interaction. We achieve this with trust regions.}
+without missing any interaction. We achieve this with trust regions.
 
-\added{Given a proposed update from any solver, we split it into
+Given a proposed update from any solver, we split it into
 one-parameter moves: the displacement of a single vertex, or the
 translation or rotation of a single rigid body. Each move is confined
 to an axis-aligned bounding box (AABB), which in turn bounds the region
 reachable by every edge and triangle (Figure~\ref{fig:boxes}). From
 these boxes we register a conservative set of vertex--triangle and
 edge--edge pairs that contains every pair that can come within the
-barrier activation distance during the update; it therefore covers
-both collisions and barrier forces. We then color the moves so that no
+threshold distance during the update. We then color the moves so that no
 registered pair is affected by two moves of the same color
 (Figure~\ref{fig:coloring}). Moves of one color are applied in
 parallel, each limited by CCD over its registered pairs, and every CCD
 query involves exactly one moving vertex or rigid body
-(Figure~\ref{fig:linear_ccd}). We present the method first for a
-sequential sweep, in which each move is its own color, and then extend
-it to parallel coloring. Within our nonlinear Gauss--Seidel solver, the
-moves are the per-vertex updates themselves; because the coloring
-includes every registered pair, it remains a true Gauss--Seidel
-iteration, and boxes are sized by the expected motion and typically
-rebuilt once per time step.}
+(Figure~\ref{fig:linear_ccd}).
 
-\added{Our contributions are:
+Although our method can be used with any solver, we demonstrate
+its efficacy with a nonlinear Gauss--Seidel solver
+\cite{fratarcangeli2016vivace,chen2024xpbd,chen2024vbd} and the barrier
+potentials of Incremental Potential Contact (IPC) \cite{li2020ipc}.
+Within the Gauss--Seidel solver, the one-parameter moves are the
+per-vertex updates themselves, and the threshold distance for pair
+registration is the barrier activation distance. Every barrier pair a
+vertex can enter during the update is therefore known before the sweep
+begins and is included in the coloring. This matters for convergence.
+Parallel Gauss--Seidel updates all vertices of one color simultaneously,
+and it remains a true Gauss--Seidel iteration only if no two vertices of
+the same color share an energy term. Existing parallel solvers with
+contact potentials color by mesh connectivity alone
+\cite{chen2024vbd,chen2025ogc,chen2026dat}, because barrier pairs
+change as vertices move and recoloring after every change would be
+prohibitively expensive. Two vertices on opposite sides of a contact may
+then share a color, and each is updated against the other's stale
+position. For the contact terms, the iteration is therefore Jacobi
+rather than Gauss--Seidel: both vertices respond to the same barrier
+force at once, their corrections overlap and can overshoot, and the
+stiffer the barrier, the more iterations are needed to converge. Because
+our coloring includes every registered pair, vertices coupled through
+elasticity or contact never share a color, and each update sees the
+latest positions of all of its neighbors.
+
+We summarize our contributions as:
 \begin{itemize}
   \item a CCD trust-region framework that keeps every intermediate
   configuration collision-free for any solver's proposed update,
-  independent of the box sizes and rebuild frequency, with proofs
-  machine-checked in Lean;
+  independent of the box sizes and rebuild frequency;
   \item a decomposition into one-parameter moves that reduces CCD to
   linear equations for vertex displacements and rigid translations and
-  to closed-form equations for rigid rotations, keeping rigid bodies
-  exactly rigid;
+  to quadratic equations for rigid rotations, so that rigid-body CCD
+  requires neither interval arithmetic nor a relaxation to affine
+  bodies;
+  \item numerical evidence, on over 218 million linear and 119 thousand
+  rotational CCD queries with exact reference labels, that our
+  one-parameter CCD misses no collisions, reports 75--78\% fewer false
+  positives than conservative cubic (Tight Inclusion
+  \cite{wang2021tightinclusion}) and rigid-trajectory (Rigid IPC
+  \cite{ferguson2021ipc}) detectors, and runs $43\times$ and
+  $6{,}004\times$ faster, respectively;
   \item pair registration that is complete for the barrier potential
   over each update, which yields a coloring under which parallel
   updates are equivalent to sequential ones; and
-  \item an evaluation on cloth and rigid-body scenes with comparisons
-  against OGC, DAT, and IPC-style CCD line search.
-  % TODO: update the comparisons and add speedup numbers once the new
-  % experiments are complete.
-\end{itemize}}
+  \item an evaluation on deformable, rigid-body, and coupled scenes
+  against the isotropic \cite{chen2025ogc} and planar
+  \cite{chen2026dat} variants of DAT, in which our method is
+  $5.9$--$13.7\times$ faster on deformable scenes, $17.3\times$ faster
+  on a coupled scene, and $30$--$107\times$ faster on rigid-body
+  scenes, and at matched iteration budgets reaches gradient norms
+  $5$--$114\times$ smaller.
+\end{itemize}
 
 \input{figures/figure2.tex}
 
@@ -339,6 +329,17 @@ Cloth simulation in physics-based animation has been studied for many years.
 Implicit Euler integration was first introduced to increase efficiency by Baraff and Witkin \shortcite{Baraff1998LargeSteps}.
 Optimization-based solution of the implicit time stepping equations is commonly adopted \cite{gast2015optimization,chen2025ogc,li2020ipc}.
 Gauss--Seidel-based techniques have also been adopted for solving the implicit equations \cite{macklin2016xpbd,fratarcangeli2016vivace,chen2024vbd,chen2024xpbd,lan2025jgs2,chen2025ogc}.
+\added{Parallel Gauss--Seidel requires a graph coloring in which vertices
+of the same color share no energy term
+\cite{fratarcangeli2016vivace,chen2024xpbd,chen2024vbd}. Contact
+couplings change as vertices move, so Chen et al.
+\shortcite{chen2024vbd,chen2025ogc} color by mesh connectivity alone;
+contact-coupled vertices may then be updated simultaneously, which makes
+the iteration Jacobi rather than Gauss--Seidel for the contact terms.
+Chen et al. \shortcite{chen2024xpbd} preserve the Gauss--Seidel ordering
+by using quadratic penalty springs whose contact pairs are fixed once
+per time step and can therefore be included in the coloring, but
+penalty springs cannot guarantee a collision-free state.}
 However, the most challenging aspect of cloth simulation is the detection and resolution of collisions.
 Acceleration structures are needed for efficient collision proximity queries \cite{Tang2018PSCC,Tang2011CollisionStreams}.
 Ericson~\shortcite{ericson2004collision} provides a comprehensive reference for bounding volume hierarchies and swept AABBs.
@@ -355,18 +356,28 @@ Wang et al.~\shortcite{wang2021tightinclusion} introduced a large-scale CCD benc
 Our method builds most directly on the per-vertex limits of Chen et al. \shortcite{chen2025ogc} and Wu et al. \shortcite{wu2020repulsion}, however these ideas are similar to Lin \shortcite{Lin1993CollisionDetection} and Mirtich \shortcite{Mirtich2000Timewarp} who pioneered the use of distance-based motion bounds for collision prevention in rigid body simulations.
 These techniques are often termed Conservative Advancement (CA).
 While the initial works supported convex polyhedra, Zhang et al. \shortcite{Zhang2006CCD} generalized CA to non-convex polyhedra.
-Tang et al. \shortcite{Conn2000TrustRegion} further generalized CA using swept sphere volumes for general polygon soups.
+Tang et al. \shortcite{Tang2009C2A} further generalized CA using swept sphere volumes for general polygon soups.
 However, all of these techniques are for rigid body simulation.
 Similar techniques have been used with deformable bodies.
 Wu et al. \shortcite{wu2020repulsion} and Wang et al. \shortcite{Wang2023TwoWayCCD} use minimum distance calculations for cloth simulation to limit vertex step sizes for collision.
 This approach notably prevents the need for CCD.
 Chen et al. \shortcite{chen2025ogc} use this estimate with barrier potentials and introduce this approach as a trust region technique.
+\added{They pair it with the Vertex Block Descent (VBD) Gauss--Seidel
+solver \cite{chen2024vbd} and bound each vertex by a fraction (e.g.,
+one half) of its minimum distance to nearby primitives, so that each
+vertex moves independently within its own bound. Because the bound is
+isotropic, it can be overly small in practice, for example in regions
+of the mesh that are close together but separating.}
 Trust region methods are often used to minimize a local model of the objective function within a region near the current iterate.
 This region is typically expanded or contracted based on how well the objective decreases \cite{Nocedal2006NumericalOptimization} and these techniques are often used with barrier methods \cite{Conn2000TrustRegion}.
 Chen et al. \shortcite{chen2025ogc} point out that line-search methods are used similarly, and the method of Tang et al. \shortcite{Tang2018ICloth} and Li et al. \shortcite{li2020ipc} are representative examples.
 Chen et al. \shortcite{chen2025ogc} are motivated by the overly-conservative global CCD line search step size limit in Li et al. \shortcite{li2020ipc}.
 
 Li et al.~\shortcite{li2020ipc,li2021cipc} introduced Incremental Potential Contact (IPC) to guarantee intersection- and inversion-free dynamics using log-barrier energies and continuous collision detection.
+\added{The barrier is singular at contact, so IPC filters each Newton
+step with a CCD-informed line search: the entire step is scaled by the
+earliest time of impact found anywhere in the scene, and a single close
+pair limits the motion of every vertex.}
 This approach is very effective and has been generalized to GPU optimization \cite{huang2024gipc}, stiff problems \cite{huang2025stiffgipc} and subspace preconditioning \cite{li2023subspace}.
 Chen et al. \shortcite{chen2025ogc} identify and address a geometric limitation of IPC in their Offset Geometric Contact (OGC) method.
 The IPC barrier gradient force is not always orthogonal to the cloth surface and Chen et al. instead create barriers by offsetting the surface which resolves the issue.
